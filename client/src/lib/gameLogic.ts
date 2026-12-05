@@ -117,6 +117,7 @@ export const SIM_LAP_COUNTS: { [circuitId: string]: number } = {
   brazil: 71,
   lasvegas: 50,
   qatar: 57,
+  abudhabi: 58,
 };
 
 export const getRaceLength = (circuitId: string, simMode: boolean): number => {
@@ -414,6 +415,14 @@ export const CIRCUITS: Circuit[] = [
     name: "QATAR",
     type: "Variables",
     description: "Lusail International Circuit, Lusail",
+    mapUrl: "",
+    paths: { s1: "", s2: "", s3: "" }
+  },
+  {
+    id: "abudhabi",
+    name: "ABU DHABI",
+    type: "Variables",
+    description: "Yas Marina Circuit, Yas Island",
     mapUrl: "",
     paths: { s1: "", s2: "", s3: "" }
   }

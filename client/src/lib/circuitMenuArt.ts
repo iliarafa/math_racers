@@ -17,6 +17,7 @@ import mexicoSetupTrack from '@/assets/mexico_setup_track.png';
 import brazilSetupTrack from '@/assets/brazil_setup_track.png';
 import lasVegasSetupTrack from '@/assets/lasvegas_setup_track.png';
 import qatarSetupTrack from '@/assets/qatar_setup_track.png';
+import abuDhabiSetupTrack from '@/assets/abudhabi_setup_track.png';
 
 import flagBelgium from '@/assets/flag_belgium.png';
 import flagMonaco from '@/assets/flag_monaco.png';
@@ -33,6 +34,7 @@ import flagUS from '@/assets/flag_us.png';
 import flagMexico from '@/assets/flag_mexico.png';
 import flagBrazil from '@/assets/flag_brazil.png';
 import flagQatar from '@/assets/flag_qatar.png';
+import flagUAE from '@/assets/flag_uae.png';
 
 export interface CircuitMenuArt {
   /** Thin-line `_black` silhouette, rendered inverted on the dark setup card. */
@@ -87,6 +89,8 @@ export const CIRCUIT_MENU_ART: Record<string, CircuitMenuArt> = {
   lasvegas: { image: lasVegasSetupTrack, flag: flagUS, invert: false },
   // Qatar (Lusail), like the rounds before it, uses the full-colour setup map — never inverted.
   qatar: { image: qatarSetupTrack, flag: flagQatar, invert: false },
+  // Abu Dhabi (Yas Marina), like the rounds before it, uses the full-colour setup map — never inverted.
+  abudhabi: { image: abuDhabiSetupTrack, flag: flagUAE, invert: false },
 };
 
 /**

@@ -15,7 +15,7 @@
 export const CURRENT_SEASON = 2026;
 
 /** This week's round. */
-export const CURRENT_ROUND = 22;
+export const CURRENT_ROUND = 23;
 
 export type MapRegion = 'americas' | 'europe' | 'middle-east' | 'asia-pacific';
 
@@ -295,7 +295,13 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
   },
   {
     round: 23, circuitId: 'abudhabi', name: 'ABU DHABI', circuitName: 'Yas Marina Circuit', country: 'UAE',
-    lat: 24.4672, lng: 54.6031, region: 'middle-east', raceDate: '2026-12-06',
+    lat: 24.4672, lng: 54.6031, region: 'middle-east',
+    weekend: {
+      rainProbability: 0.02, simLapCount: 58,
+      gradient: 'linear-gradient(90deg, #C8102E 0%, #00843D 50%, #000000 100%)',
+      bannerTextColor: '#ffffff',
+      welcomeBlurb: 'This week we head to Abu Dhabi — the last race of the season, a twilight race that starts in daylight and finishes under floodlights, where the cars leave the pits through a tunnel under the track — for the Abu Dhabi Grand Prix.',
+    },
   },
 ];
 

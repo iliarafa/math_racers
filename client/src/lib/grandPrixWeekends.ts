@@ -22,6 +22,7 @@ import circuitMexico from '@/assets/circuit_mexico.png';
 import circuitBrazil from '@/assets/circuit_brazil.png';
 import circuitLasVegas from '@/assets/circuit_lasvegas.png';
 import circuitQatar from '@/assets/circuit_qatar.png';
+import circuitAbuDhabi from '@/assets/circuit_abudhabi.png';
 
 import melbourneSetupTrack from '@/assets/melbourne_setup_track.png';
 import chinaSetupTrack from '@/assets/china_setup_track.png';
@@ -45,6 +46,7 @@ import mexicoSetupTrack from '@/assets/mexico_setup_track.png';
 import brazilSetupTrack from '@/assets/brazil_setup_track.png';
 import lasVegasSetupTrack from '@/assets/lasvegas_setup_track.png';
 import qatarSetupTrack from '@/assets/qatar_setup_track.png';
+import abuDhabiSetupTrack from '@/assets/abudhabi_setup_track.png';
 
 import flagAustralia from '@/assets/flag_australia.png';
 import flagChina from '@/assets/flag_china.png';
@@ -65,6 +67,7 @@ import flagSingapore from '@/assets/flag_singapore.png';
 import flagMexico from '@/assets/flag_mexico.png';
 import flagBrazil from '@/assets/flag_brazil.png';
 import flagQatar from '@/assets/flag_qatar.png';
+import flagUAE from '@/assets/flag_uae.png';
 
 /**
  * A raced round's art, keyed by circuitId. Flags are imported here directly, not from
@@ -105,6 +108,7 @@ const WEEKEND_ART: Record<string, WeekendArt> = {
   brazil: { trackImage: circuitBrazil, setupTrackImage: brazilSetupTrack, flagImage: flagBrazil },
   lasvegas: { trackImage: circuitLasVegas, setupTrackImage: lasVegasSetupTrack, flagImage: flagUS },
   qatar: { trackImage: circuitQatar, setupTrackImage: qatarSetupTrack, flagImage: flagQatar },
+  abudhabi: { trackImage: circuitAbuDhabi, setupTrackImage: abuDhabiSetupTrack, flagImage: flagUAE },
 };
 
 /** Everything a Grand Prix weekend needs: the calendar row, its text settings and its art. */

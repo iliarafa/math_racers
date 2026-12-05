@@ -14,6 +14,7 @@ import mexicoDetail from "@/assets/mexico_detail_track.png";
 import brazilDetail from "@/assets/brazil_detail_track.png";
 import lasVegasDetail from "@/assets/lasvegas_detail_track.png";
 import qatarDetail from "@/assets/qatar_detail_track.png";
+import abuDhabiDetail from "@/assets/abudhabi_detail_track.png";
 
 export type Driver = { name: string; team: string };
 export type PodiumEntry = Driver & { time?: string };
@@ -934,6 +935,71 @@ export const GP_HISTORY: Record<string, GrandPrixHistory> = {
         { name: 'Lewis Hamilton', team: 'Ferrari', time: '1:20.907' },
         { name: 'Lance Stroll', team: 'Aston Martin', time: '1:21.058' },
         { name: 'Franco Colapinto', team: 'Alpine', time: '1:21.137' },
+      ],
+    },
+  },
+  abudhabi: {
+    officialName: 'FORMULA 1 ETIHAD AIRWAYS ABU DHABI GRAND PRIX 2026',
+    firstHeld: 2009,
+    trackLength: '5.281 km',
+    laps: 58,
+    lapRecord: { driver: 'Kevin Magnussen', time: '1:25.637', year: 2024 },
+    mostWins: { driver: 'Hamilton & Verstappen', count: 5 },
+    summary:
+      'The Abu Dhabi Grand Prix is the last race of the season, held at the Yas Marina Circuit on Yas Island. It starts in the late afternoon and finishes in the dark under bright floodlights, so the sun sets while the cars are racing. The track winds past a glowing hotel beside the marina, and when the cars leave the pits they dive through a tunnel under the track. In 2021 the corners were reshaped to give drivers more chances to overtake, and in 2025 the race decided the championship: Max Verstappen won, but third place was enough to make Lando Norris World Champion.',
+    detailMapImage: abuDhabiDetail,
+    lastYear: {
+      season: 2025,
+      // Verstappen won from pole, but third place made Lando Norris World Champion by two points
+      // (Norris 423, Verstappen 421, Piastri 410). All 20 cars finished. Five-second penalties:
+      // Stroll (crossed the line 9th, classified 10th) and Bearman (crossed 10th, classified 12th)
+      // for more than one change of direction; Albon (pit-lane speeding) and Gasly (track limits)
+      // kept their places. Fastest lap: Leclerc, 1:26.725.
+      race: [
+        { name: 'Max Verstappen', team: 'Red Bull', time: '1:26:07.469' },
+        { name: 'Oscar Piastri', team: 'McLaren', time: '+12.594' },
+        { name: 'Lando Norris', team: 'McLaren', time: '+16.572' },
+        { name: 'Charles Leclerc', team: 'Ferrari', time: '+23.279' },
+        { name: 'George Russell', team: 'Mercedes', time: '+48.563' },
+        { name: 'Fernando Alonso', team: 'Aston Martin', time: '+1:07.562' },
+        { name: 'Esteban Ocon', team: 'Haas', time: '+1:09.876' },
+        { name: 'Lewis Hamilton', team: 'Ferrari', time: '+1:12.670' },
+        { name: 'Nico Hülkenberg', team: 'Kick Sauber', time: '+1:19.014' },
+        { name: 'Lance Stroll', team: 'Aston Martin', time: '+1:19.523' },
+        { name: 'Gabriel Bortoleto', team: 'Kick Sauber', time: '+1:21.043' },
+        { name: 'Oliver Bearman', team: 'Haas', time: '+1:21.166' },
+        { name: 'Carlos Sainz', team: 'Williams', time: '+1:22.158' },
+        { name: 'Yuki Tsunoda', team: 'Red Bull', time: '+1:23.794' },
+        { name: 'Kimi Antonelli', team: 'Mercedes', time: '+1:24.399' },
+        { name: 'Alexander Albon', team: 'Williams', time: '+1:30.327' },
+        { name: 'Isack Hadjar', team: 'Racing Bulls', time: '+1 lap' },
+        { name: 'Liam Lawson', team: 'Racing Bulls', time: '+1 lap' },
+        { name: 'Pierre Gasly', team: 'Alpine', time: '+1 lap' },
+        { name: 'Franco Colapinto', team: 'Alpine', time: '+1 lap' },
+      ],
+      // The grid matched qualifying. Tsunoda reached Q3 but set no time there (his Q2 time was
+      // 1:23.034).
+      quali: [
+        { name: 'Max Verstappen', team: 'Red Bull', time: '1:22.207' },
+        { name: 'Lando Norris', team: 'McLaren', time: '1:22.408' },
+        { name: 'Oscar Piastri', team: 'McLaren', time: '1:22.437' },
+        { name: 'George Russell', team: 'Mercedes', time: '1:22.645' },
+        { name: 'Charles Leclerc', team: 'Ferrari', time: '1:22.730' },
+        { name: 'Fernando Alonso', team: 'Aston Martin', time: '1:22.902' },
+        { name: 'Gabriel Bortoleto', team: 'Kick Sauber', time: '1:22.904' },
+        { name: 'Esteban Ocon', team: 'Haas', time: '1:22.913' },
+        { name: 'Isack Hadjar', team: 'Racing Bulls', time: '1:23.072' },
+        { name: 'Yuki Tsunoda', team: 'Red Bull', time: 'No time' },
+        { name: 'Oliver Bearman', team: 'Haas', time: '1:23.041' },
+        { name: 'Carlos Sainz', team: 'Williams', time: '1:23.042' },
+        { name: 'Liam Lawson', team: 'Racing Bulls', time: '1:23.077' },
+        { name: 'Kimi Antonelli', team: 'Mercedes', time: '1:23.080' },
+        { name: 'Lance Stroll', team: 'Aston Martin', time: '1:23.097' },
+        { name: 'Lewis Hamilton', team: 'Ferrari', time: '1:23.394' },
+        { name: 'Alexander Albon', team: 'Williams', time: '1:23.416' },
+        { name: 'Nico Hülkenberg', team: 'Kick Sauber', time: '1:23.450' },
+        { name: 'Pierre Gasly', team: 'Alpine', time: '1:23.468' },
+        { name: 'Franco Colapinto', team: 'Alpine', time: '1:23.890' },
       ],
     },
   },
