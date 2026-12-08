@@ -51,7 +51,14 @@ export type RaceReportProps = {
   actions: FinishAction[];
   notes: string[];              // leaderboard notice and local-tier note, already filtered
   onLapsClick?: () => void;     // opens the Debrief (Quick Race, Race Day)
-  hold: boolean;                // name prompt or trophy splash pending: the report waits
+  /**
+   * A dialog is open over the finish screen: the name prompt, the trophy splash or the Debrief.
+   * Before the report settles it waits after the moment (`held`) until this turns false. At any
+   * stage, while this is true the report ignores keys and taps, its buttons and lap strip
+   * included. Turning it on or off once the report is building or settled moves no stage,
+   * replays nothing and leaves the buttons' guard where it was.
+   */
+  hold: boolean;
   onMomentEnd: () => void;      // called once, when the verdict is in or on a skip
   soundEnabled: boolean;
   /** Treat the device as prefers-reduced-motion (the dev preview; the browser pane cannot emulate it). */
@@ -140,7 +147,8 @@ const MOMENT_EXIT: Variants = {
  * screen), then the race report: header, lap strip, race control messages and buttons. It
  * mounts when the flag already covers the screen. Skippable by tap, click, Enter or Space; on
  * desktop Enter then presses the primary button. `hold` keeps it waiting after the moment
- * (name prompt, trophy splash) before the report builds in.
+ * (name prompt, trophy splash) before the report builds in, and keeps every key and tap away
+ * from it while a dialog (the Debrief too) is open over it.
  */
 export function RaceReport(props: RaceReportProps) {
   const {
@@ -214,7 +222,9 @@ export function RaceReport(props: RaceReportProps) {
     else primary.onSelect?.();
   };
 
+  // A dialog open over the report (hold) disarms its buttons too, without touching their guard's clock.
   const armed = () => {
+    if (holdRef.current) return false;
     const shownAt = buttonsShownAtRef.current;
     return buttonsArmed(shownAt === null ? null : performance.now() - shownAt);
   };
@@ -223,7 +233,9 @@ export function RaceReport(props: RaceReportProps) {
     const now = performance.now();
     const shownAt = buttonsShownAtRef.current;
     const action = finishInputAction(input, {
-      stage: stageRef.current,
+      // While a dialog is open the input model sees 'held', whatever the stage: nothing acts.
+      // The stage itself is left alone, so a Debrief opened over a settled report changes nothing.
+      stage: holdRef.current ? 'held' : stageRef.current,
       sinceFlagMs: now - (flagStartRef.current ?? now),
       sinceButtonsMs: shownAt === null ? null : now - shownAt,
     });

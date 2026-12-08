@@ -48,7 +48,7 @@ const log = (id: string) => () => console.log(`[dev-finish] ${id}`);
 const devHref = (id: string) => `/dev/finish?went=${id}`;
 
 /** The per-mode buttons from the Task 4 table, with logging stand-ins for Game's handlers. */
-function fixtureActions(mode: FinishMode): FinishAction[] {
+function fixtureActions(mode: FinishMode, openDebrief: () => void): FinishAction[] {
   const raceAgain: FinishAction = {
     id: "race-again", label: "Race Again", tone: "green", icon: RotateCcw, primary: true,
     onSelect: log("race-again"), testId: "button-race-again",
@@ -57,7 +57,11 @@ function fixtureActions(mode: FinishMode): FinishAction[] {
     id: "leaderboard", label: "Leaderboard", tone: "yellow", href: devHref("leaderboard"), testId: "button-leaderboard",
   };
   const debrief: FinishAction = {
-    id: "debrief", label: "Debrief", tone: "dark", icon: BarChart3, onSelect: log("debrief"), testId: "button-debrief",
+    id: "debrief", label: "Debrief", tone: "dark", icon: BarChart3, testId: "button-debrief",
+    onSelect: () => {
+      log("debrief")();
+      openDebrief();
+    },
   };
   const startOver: FinishAction = {
     id: "start-over", label: "Start Over", tone: "dark", icon: RotateCcw, onSelect: log("start-over"), testId: "button-start-over",
@@ -183,6 +187,8 @@ export default function DevFinish() {
   const [covered, setCovered] = useState(false);
   const [momentEnded, setMomentEnded] = useState(false);
   const [holdClosed, setHoldClosed] = useState(false);
+  // Stand-in for Game's Debrief (showAnalytics): a dialog over the settled report, so it holds too.
+  const [debriefOpen, setDebriefOpen] = useState(false);
   const systemReduced = useReducedMotion() ?? false;
   const reduced = reducedOn || systemReduced;
 
@@ -200,13 +206,16 @@ export default function DevFinish() {
     levelLabel: mode === "gp-practice" ? "F2" : mode === "free-practice" ? "F3" : null,
     cycles,
   });
-  const hold = holdOn && !holdClosed;
+  const promptOpen = holdOn && !holdClosed;
+  const hold = promptOpen || debriefOpen;
+  const openDebrief = () => setDebriefOpen(true);
 
   // As in Game: the race screen stays up with the flag sweeping over it until the flag covers it.
   useEffect(() => {
     setCovered(false);
     setMomentEnded(false);
     setHoldClosed(false);
+    setDebriefOpen(false);
     if (reduced) {
       setCovered(true);
       return;
@@ -242,9 +251,16 @@ export default function DevFinish() {
           statsLine={finishStatsLine({ mode, mistakes, raceLength: lapCount })}
           laps={laps}
           messages={messages}
-          actions={fixtureActions(mode)}
+          actions={fixtureActions(mode, openDebrief)}
           notes={notesOn ? [fixtureNote(mode, lapCount)] : []}
-          onLapsClick={mode === "quick-race" || mode === "race-day" ? log("laps-debrief") : undefined}
+          onLapsClick={
+            mode === "quick-race" || mode === "race-day"
+              ? () => {
+                  log("laps-debrief")();
+                  openDebrief();
+                }
+              : undefined
+          }
           hold={hold}
           onMomentEnd={() => {
             console.log("[dev-finish] moment-end");
@@ -256,7 +272,7 @@ export default function DevFinish() {
       )}
 
       {/* Stand-in for the name prompt: appears after the moment and holds the report until closed. */}
-      {hold && momentEnded && (
+      {promptOpen && momentEnded && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-6" data-testid="dev-hold-dialog">
           <div className="w-full max-w-sm space-y-3 rounded-2xl bg-zinc-900 p-5 text-white">
             <div className="text-sm font-bold uppercase tracking-[0.2em]">Name prompt (stand-in)</div>
@@ -271,6 +287,24 @@ export default function DevFinish() {
               onClick={() => setHoldClosed(true)}
               className="h-10 w-full rounded-lg bg-white text-sm font-bold uppercase tracking-wider text-black web-hover-darken"
               data-testid="dev-hold-close"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Stand-in for the Debrief. Its backdrop lets taps through to the report on purpose, so the
+          report's own hold handling is what keeps a tap on the background from acting. */}
+      {debriefOpen && (
+        <div className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-6" data-testid="dev-debrief-dialog">
+          <div className="pointer-events-auto w-full max-w-sm space-y-3 rounded-2xl bg-zinc-900 p-5 text-white">
+            <div className="text-sm font-bold uppercase tracking-[0.2em]">Debrief (stand-in)</div>
+            <button
+              type="button"
+              onClick={() => setDebriefOpen(false)}
+              className="h-10 w-full rounded-lg bg-white text-sm font-bold uppercase tracking-wider text-black web-hover-darken"
+              data-testid="dev-debrief-close"
             >
               Close
             </button>
@@ -390,6 +424,14 @@ export default function DevFinish() {
             options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
             onChange={change((v: string) => setHoldOn(v === "on"))}
             testId="dev-hold"
+          />
+          {/* No replay: it opens over the report as it stands, as the Debrief does. */}
+          <Seg
+            label="Debrief open"
+            value={debriefOpen ? "on" : "off"}
+            options={[{ value: "off", label: "Off" }, { value: "on", label: "On" }]}
+            onChange={(v: string) => setDebriefOpen(v === "on")}
+            testId="dev-debrief"
           />
           <Seg
             label="Reduced motion"
