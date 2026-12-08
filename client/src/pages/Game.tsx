@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import confetti from "canvas-confetti";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { getMapLapLength } from "@/components/LiveCircuitMap";
@@ -29,7 +28,7 @@ import { loadSetupOperation, saveSetupOperation } from "@/lib/gameLogic";
 import { RaceSetupCard, type SetupRowSpec } from "@/components/setup/RaceSetupCard";
 import { operationRow, levelRow } from "@/components/setup/setupRows";
 import { submitFpLeaderboardEntry, submitGpWeekendEntry, submitQuickRaceEntry, GpWeekendLeaderboardSubmission, QuickRaceLeaderboardSubmission } from "@/lib/supabase";
-import { localBestKey, fpSessionForLaps, sessionLabel, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
+import { localBestKey, fpSessionForLaps, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { X, RotateCcw, Home, Timer, Pause, Play, BarChart3, ChevronLeft, Download, Share2, Trophy, RotateCw, Map as MapIcon } from "lucide-react";
@@ -38,9 +37,17 @@ import { Paywall } from "@/components/Paywall";
 import { grandPrixDevBypass } from "@/lib/drivingSchoolLicence";
 import { factKey, pickCallout } from "@/lib/factMastery";
 import { trophyId, weekendTrophyTier } from "@/lib/trophies";
-import { announceRewards } from "@/lib/announceRewards";
-import { RewardStrip, type RewardOutcome } from "@/components/RewardStrip";
-import { formatRaceTime as formatTime } from "@/lib/raceReport";
+import {
+  FINISH_TIMING,
+  finishHeadline,
+  finishStatsLine,
+  formatRaceTime as formatTime,
+  raceControlMessages,
+  type FinishMode,
+  type RewardOutcome,
+} from "@/lib/raceReport";
+import { FlagSweep } from "@/components/finish/FlagSweep";
+import { RaceReport, type FinishAction } from "@/components/finish/RaceReport";
 import { TrophySplash } from "@/components/TrophySplash";
 
 /** Temporary QA: force purple-lap lit (level → ALL PURPLE) as soon as Free Practice starts. */
@@ -589,8 +596,6 @@ export default function Game() {
       ...streak.badges,
       ...settleMilestones({ allPurpleRaceDay: isRaceDay && lapResults.length > 0 && lapResults.every((r) => r.sectorColor === 'purple') }),
     ];
-    announceRewards({ badges: newBadges, saved: streak.saved, pitStopEarned: streak.pitStopEarned });
-
     setRewardOutcome({
       trophy,
       badges: newBadges,
@@ -605,6 +610,25 @@ export default function Game() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameStatus]);
+
+  // The finish: the chequered flag sweeps in over the race screen, which swaps to the race report
+  // once the flag covers it. Reduced motion skips the sweep and swaps at once.
+  const reducedMotion = useReducedMotion();
+  const [finishCovered, setFinishCovered] = useState(false);   // the flag covers the screen: swap to the finish screen
+  const [finishMomentDone, setFinishMomentDone] = useState(false); // headline and verdict shown: prompts may appear
+  useEffect(() => {
+    if (gameStatus !== 'finished') {
+      setFinishCovered(false);
+      setFinishMomentDone(false);
+      return;
+    }
+    if (reducedMotion) {
+      setFinishCovered(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setFinishCovered(true), FINISH_TIMING.flagCoverMs);
+    return () => window.clearTimeout(timer);
+  }, [gameStatus, reducedMotion]);
 
   // Sync raceMode with selectedTab - race mode always uses bot, practice uses solo
   useEffect(() => {
@@ -740,6 +764,8 @@ export default function Game() {
       // Cleared on every start so a race that ended paused can't shift the next one
       pauseStartTimeRef.current = null;
       interval = setInterval(() => {
+        // Frozen at the final answer: Race Day's hand-off keeps the status at 'racing' a little longer.
+        if (playerCrossedLineRef.current) return;
         const baseTime = Date.now() - raceStartTimeRef.current!;
         setElapsedTime(baseTime + penaltyTimeRef.current);
       }, 10);
@@ -1393,7 +1419,7 @@ export default function Game() {
             }).then(handleWriteResult).catch(handleWriteError);
           }
 
-          setTimeout(() => finishRace(mistakes), 600);
+          setTimeout(() => finishRace(mistakes), FINISH_TIMING.raceDayFlashMs);
         } else if (isQuickRace) {
           // Quick Race: every finish posts to the Quick Race board (always Addition,
           // one row per player per circuit). Beating the bot is a badge, not a bonus.
@@ -1594,11 +1620,11 @@ export default function Game() {
 
   const finishRace = (mistakeCount: number) => {
     setFinalMistakes(mistakeCount);
-    setFeedback('idle');
+    // Feedback stays as the final answer left it while the flag sweeps over the race screen: the
+    // answer stays green and the keypad stays locked. restartRace / restartToSelectingScreen reset it.
     setGameStatus('finished');
     const beatBot = raceMode === 'bot' && !botFinished;
     if (beatBot) {
-       confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
        incrementRacesWon();
        if (selectedDriver?.difficulty === 'hard' && state.soundEnabled) {
          playSimplyLovely();
@@ -2398,95 +2424,112 @@ export default function Game() {
     );
   }
 
-  // Local leaderboard tier rows shared by the Free Practice and Grand Prix finish screens.
-  const localBestNote = localBestOutcome ? localTierNote(localBestOutcome.board, localBestOutcome.session) : null;
-  const localBestFlash = localBestOutcome?.isNew ? (
-    <div className="text-sm font-bold text-green-500 animate-pulse" data-testid="local-best-flash">
-      NEW PERSONAL BEST!
-    </div>
-  ) : null;
-  const localBestRows = localBestOutcome ? (
-    <>
-      <div className="flex justify-between items-center">
-        <span className="text-muted-foreground">Score</span>
-        <span className="font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }} data-testid="local-best-score">
-          {localBestOutcome.entry.score.toLocaleString()} pts
-        </span>
-      </div>
-      <div className="flex justify-between items-center">
-        <span className="text-muted-foreground">Personal Best · {sessionLabel(localBestOutcome.board, localBestOutcome.session)}</span>
-        <span className={cn("font-bold", localBestOutcome.isNew && "text-green-500")} style={{ fontFamily: 'Oxanium, sans-serif' }} data-testid="local-best-pb">
-          {(localBestOutcome.isNew ? localBestOutcome.entry : localBestOutcome.previous!).score.toLocaleString()} pts
-        </span>
-      </div>
-    </>
-  ) : null;
-  const localBestNoteEl = localBestNote ? (
-    <p className="text-xs text-white/50 text-center" data-testid="local-best-note">{localBestNote}</p>
-  ) : null;
-  // What this session earned (trophy, badges, streak, mastery); shared by every finish screen.
-  const rewardStrip = rewardOutcome ? <RewardStrip outcome={rewardOutcome} /> : null;
+  // One finish screen for every mode: the race report, with the name prompt, the trophy splash and
+  // the Debrief over it. It takes over from the race screen once the flag covers it.
+  if (gameStatus === 'finished' && finishCovered) {
+    const finishMode: FinishMode = isPreSeasonTesting ? 'free-practice'
+      : !isGrandPrix ? 'quick-race'
+      : grandPrixPhase === 'rw_practice' ? 'gp-practice'
+      : grandPrixPhase === 'rw_qualifying' ? 'qualifying'
+      : 'race-day';
+    const levelLabel = finishMode === 'gp-practice'
+      ? DRIVERS.find(d => d.difficulty === (grandPrixLockedDifficulty || 'beginner'))?.label || 'Karting'
+      : finishMode === 'free-practice'
+        ? DRIVERS.find(d => d.difficulty === (dynamicDifficultyRef.current?.currentDifficulty || dynamicDifficultyDisplay))?.label || 'Karting'
+        : null;
+    const messages = raceControlMessages({
+      mode: finishMode,
+      rewards: rewardOutcome,
+      localBest: localBestOutcome && {
+        isNew: localBestOutcome.isNew,
+        score: localBestOutcome.entry.score,
+        previousScore: localBestOutcome.previous?.score ?? null,
+      },
+      levelLabel,
+      cycles: pstCycleCount,
+    });
+    const notes = [leaderboardNotice, localBestOutcome && localTierNote(localBestOutcome.board, localBestOutcome.session)]
+      .filter((note): note is string => Boolean(note));
+    const trophyPending = showTrophySplash && !!rewardOutcome?.trophy && rewardOutcome.trophy.status !== 'unchanged';
 
-  // Pre-Season Testing Finish Screen
-  if (gameStatus === 'finished' && isPreSeasonTesting) {
-    const achievedLabel = DRIVERS.find(d => d.difficulty === (dynamicDifficultyRef.current?.currentDifficulty || dynamicDifficultyDisplay))?.label || 'Karting';
+    const raceAgain: FinishAction = {
+      id: 'race-again', label: 'Race Again', tone: 'green', icon: RotateCcw, primary: true,
+      onSelect: restartRace, testId: 'button-race-again',
+    };
+    const leaderboard: FinishAction = {
+      id: 'leaderboard', label: 'Leaderboard', tone: 'yellow', href: leaderboardHref, testId: 'button-leaderboard',
+    };
+    const debrief: FinishAction = {
+      id: 'debrief', label: 'Debrief', tone: 'dark', icon: BarChart3, onSelect: () => setShowAnalytics(true), testId: 'button-debrief',
+    };
+    const startOver: FinishAction = {
+      id: 'start-over', label: 'Start Over', tone: 'dark', icon: RotateCcw, onSelect: restartRace, testId: 'button-start-over',
+    };
+    const continueTo = (phase: 'rw_qualifying' | 'rw_race') => () => {
+      restartToSelectingScreen();
+      setSelectedTab(phase);
+      setGrandPrixPhase(phase);
+      setIsPracticeMode(false);
+      setRaceMode('bot');
+    };
+    const actions: FinishAction[] =
+      finishMode === 'quick-race' ? [raceAgain, leaderboard, debrief, {
+        id: 'paddock', label: 'Back to Paddock', tone: 'dark', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
+      }]
+      : finishMode === 'race-day' ? [raceAgain, leaderboard, debrief, mapWeekend ? {
+        id: 'map', label: 'Back to Map', tone: 'dark', icon: MapIcon, onSelect: quitToPaddock, testId: 'button-back-to-map',
+      } : {
+        id: 'main-menu', label: 'Main Menu', tone: 'dark', icon: Home, href: '/', testId: 'button-main-menu',
+      }]
+      : finishMode === 'qualifying' ? [{
+        id: 'continue', label: 'Continue to Race', tone: 'red', pulse: true, primary: true,
+        onSelect: continueTo('rw_race'), testId: 'button-continue',
+      }, startOver]
+      : finishMode === 'gp-practice' ? [{
+        id: 'continue', label: 'Continue to Qualifying', tone: 'amber', pulse: true, primary: true,
+        onSelect: continueTo('rw_qualifying'), testId: 'button-continue',
+      }, startOver]
+      : [{
+        id: 'leaderboard', label: 'View Leaderboard', tone: 'yellow', primary: true, href: leaderboardHref, testId: 'button-leaderboard',
+      }, {
+        id: 'paddock', label: 'Back to Paddock', tone: 'dark', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
+      }];
+
     return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport>
-        <div className="flex-1 min-h-0 flex flex-col items-center max-w-xl mx-auto w-full overflow-y-auto p-4">
-          <div className="rounded-xl p-6 w-full text-center space-y-6 my-auto">
-            <div className="space-y-2">
-              <div className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Pre-Season Testing</div>
-              <div className="text-5xl font-bold tracking-tighter" style={{ fontFamily: 'Oxanium, sans-serif' }}>Testing Complete</div>
-              {localBestFlash}
-              {rewardStrip}
-            </div>
-            <div className="py-6 space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Achieved Level</span>
-                <span className="font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{achievedLabel}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Total Time</span>
-                <span className="font-bold font-mono">{formatTime(elapsedTime)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Questions</span>
-                <span className="font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{progress}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Mistakes</span>
-                <span className={cn("font-bold", finalMistakes === 0 ? "text-green-600" : "text-red-600")}>{finalMistakes}</span>
-              </div>
-              {localBestRows}
-              {pstCycleCount > 0 && (
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">Cycles Completed</span>
-                  <span className="font-bold text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>{pstCycleCount}</span>
-                </div>
-              )}
-            </div>
-            <div className="grid gap-3">
-              <Link href={leaderboardHref}>
-                <button className="w-full bg-yellow-400 text-black h-12 rounded-lg font-bold hover:bg-yellow-300 transition-all flex items-center justify-center gap-2 uppercase tracking-wider" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                  View Leaderboard
-                </button>
-              </Link>
-              {leaderboardNotice && (
-                <p className="text-xs text-white/50 text-center">{leaderboardNotice}</p>
-              )}
-              {localBestNoteEl}
-              <button onClick={quitToPaddock} className="w-full bg-secondary text-secondary-foreground h-12 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center justify-center gap-2 web-hover-darken">
-                <Home className="w-4 h-4" /> Back to Paddock
-              </button>
-            </div>
-          </div>
-        </div>
-        {showNamePrompt && (
+      <GameLayout trackName={gp.name} lockViewport hideHeader hideGarageButton wideContent={isDesktop}>
+        {/* Not keyed: opening and closing the Debrief or the trophy splash never replays it. */}
+        <RaceReport
+          mode={finishMode}
+          circuitName={gp.name}
+          timeMs={elapsedTime}
+          headline={finishHeadline({ mode: finishMode, position: getRaceResult().position, pole: grandPrixPolePosition })}
+          statsLine={finishStatsLine({ mode: finishMode, mistakes: finalMistakes, raceLength })}
+          laps={lapResults}
+          messages={messages}
+          actions={actions}
+          notes={notes}
+          onLapsClick={finishMode === 'quick-race' || finishMode === 'race-day' ? () => setShowAnalytics(true) : undefined}
+          hold={showNamePrompt || trophyPending || showAnalytics}
+          onMomentEnd={() => setFinishMomentDone(true)}
+          soundEnabled={state.soundEnabled}
+        />
+        {/* Waits for the leaderboard name prompt: leaving for /trophies from above it would drop the pending entry. */}
+        {finishMomentDone && showTrophySplash && !showNamePrompt && rewardOutcome?.trophy && rewardOutcome.trophy.status !== 'unchanged' && (
+          <TrophySplash
+            tier={rewardOutcome.trophy.tier}
+            status={rewardOutcome.trophy.status}
+            name={rewardOutcome.trophy.name}
+            round={gp.round}
+            onClose={() => setShowTrophySplash(false)}
+          />
+        )}
+        {/* After the moment, never over it. */}
+        {finishMomentDone && showNamePrompt && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
             <div className="bg-[#111] rounded-2xl p-6 w-full max-w-sm mx-4 space-y-4">
               <div className="text-center space-y-1">
                 <h2 className="text-xl font-bold text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>Enter Your Name</h2>
-                <p className="text-sm text-white/50">This will appear on the global leaderboard</p>
+                <p className="text-sm text-white/50">This will appear on the {isPreSeasonTesting ? 'global' : isQuickRace ? 'Quick Race' : 'Grand Prix'} leaderboard</p>
               </div>
               <input
                 type="text"
@@ -2537,405 +2580,116 @@ export default function Game() {
             </div>
           </div>
         )}
-      </GameLayout>
-    );
-  }
 
-  // Grand Prix Practice Finish Screen
-  if (gameStatus === 'finished' && isGrandPrix && grandPrixPhase === 'rw_practice') {
-    const difficultyLabel = DRIVERS.find(d => d.difficulty === (grandPrixLockedDifficulty || 'beginner'))?.label || 'Karting';
-    return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport>
-        <div className="flex-1 min-h-0 flex flex-col items-center max-w-xl mx-auto w-full overflow-y-auto p-4">
-          <div className="rounded-xl p-6 w-full text-center space-y-6 my-auto">
-            <div className="space-y-2">
-              <div className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Grand Prix</div>
-              <div className="text-5xl font-bold tracking-tighter" style={{ fontFamily: 'Oxanium, sans-serif' }}>Practice Complete</div>
-              {localBestFlash}
-              {rewardStrip}
-            </div>
-            <div className="py-6 space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Achieved Level</span>
-                <span className="font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{difficultyLabel}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Total Time</span>
-                <span className="font-bold font-mono">{formatTime(elapsedTime)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Mistakes</span>
-                <span className={cn("font-bold", finalMistakes === 0 ? "text-green-600" : "text-red-600")}>{finalMistakes}</span>
-              </div>
-              {localBestRows}
-            </div>
-            <div className="grid gap-3">
-              {localBestNoteEl}
-              <button
-                onClick={() => {
-                  restartToSelectingScreen();
-                  setSelectedTab('rw_qualifying');
-                  setGrandPrixPhase('rw_qualifying');
-                  setIsPracticeMode(false);
-                  setRaceMode('bot');
-                }}
-                className="w-full py-4 rounded-xl font-bold text-lg uppercase tracking-wider text-white web-hover-brighten"
-                style={{
-                  fontFamily: 'Oxanium, sans-serif',
-                  backgroundColor: '#f59e0b',
-                  animation: 'pulse-amber 2s infinite'
-                }}
-              >
-                Continue to Qualifying
-              </button>
-              <button onClick={restartRace} className="w-full bg-secondary text-secondary-foreground h-12 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center justify-center gap-2 web-hover-darken">
-                <RotateCcw className="w-4 h-4" /> Start Over
-              </button>
-            </div>
-          </div>
-          <style>{`
-            @keyframes pulse-amber {
-              0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
-              50% { box-shadow: 0 0 20px 10px rgba(245, 158, 11, 0.3); }
-            }
-          `}</style>
-        </div>
-      </GameLayout>
-    );
-  }
-
-  // Grand Prix Qualifying Finish Screen
-  if (gameStatus === 'finished' && isGrandPrix && grandPrixPhase === 'rw_qualifying') {
-    const gotPole = grandPrixPolePosition;
-    return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport>
-        <div className="flex-1 min-h-0 flex flex-col items-center max-w-xl mx-auto w-full overflow-y-auto p-4">
-          <div className="rounded-xl p-6 w-full text-center space-y-6 my-auto">
-            <div className="space-y-2">
-              <div className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Qualifying Result</div>
-              <div className="text-8xl font-bold tracking-tighter" style={{ fontFamily: 'Oxanium, sans-serif' }}>{gotPole ? 'P1' : 'P2'}</div>
-              <div className="text-xl font-medium" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                {gotPole ? 'POLE POSITION' : 'Front Row'}
-              </div>
-              {localBestFlash}
-              {rewardStrip}
-            </div>
-            <div className="py-6 space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Total Time</span>
-                <span className="font-bold font-mono">{formatTime(elapsedTime)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Mistakes</span>
-                <span className={cn("font-bold", finalMistakes === 0 ? "text-green-600" : "text-red-600")}>{finalMistakes}</span>
-              </div>
-              {localBestRows}
-            </div>
-            <div className="grid gap-3">
-              {localBestNoteEl}
-              <button
-                onClick={() => {
-                  restartToSelectingScreen();
-                  setSelectedTab('rw_race');
-                  setGrandPrixPhase('rw_race');
-                  setIsPracticeMode(false);
-                  setRaceMode('bot');
-                }}
-                className="w-full py-4 rounded-xl font-bold text-lg uppercase tracking-wider text-white web-hover-brighten"
-                style={{
-                  fontFamily: 'Oxanium, sans-serif',
-                  backgroundColor: '#dc2626',
-                  animation: 'pulse-red 2s infinite'
-                }}
-              >
-                Continue to Race
-              </button>
-              <button onClick={restartRace} className="w-full bg-secondary text-secondary-foreground h-12 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center justify-center gap-2 web-hover-darken">
-                <RotateCcw className="w-4 h-4" /> Start Over
-              </button>
-            </div>
-          </div>
-          <style>{`
-            @keyframes pulse-red {
-              0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
-              50% { box-shadow: 0 0 20px 10px rgba(220, 38, 38, 0.3); }
-            }
-          `}</style>
-        </div>
-      </GameLayout>
-    );
-  }
-
-  if (gameStatus === 'finished') {
-    const { position } = getRaceResult();
-    const isWinner = position === 1;
-    const pbKey = selectedCircuit ? (selectedDriver?.difficulty ? `${selectedCircuit.id}:${selectedDriver.difficulty}` : selectedCircuit.id) : null;
-    const previousBest = pbKey ? state.personalBests[pbKey] : null;
-    const isNewBest = previousBest ? elapsedTime < previousBest : true;
-
-    return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport>
-        {/* Waits for the leaderboard name prompt: leaving for /trophies from above it would drop the pending entry. */}
-        {showTrophySplash && !showNamePrompt && rewardOutcome?.trophy && rewardOutcome.trophy.status !== 'unchanged' && (
-          <TrophySplash
-            tier={rewardOutcome.trophy.tier}
-            status={rewardOutcome.trophy.status}
-            name={rewardOutcome.trophy.name}
-            round={gp.round}
-            onClose={() => setShowTrophySplash(false)}
-          />
-        )}
-        <div className="flex-1 flex flex-col items-center justify-start max-w-xl mx-auto w-full overflow-y-auto p-4">
-          <div className="rounded-xl p-6 w-full text-center space-y-6">
-
-            <div className="space-y-2">
-               <div className="text-sm font-medium text-muted-foreground uppercase tracking-widest">Race Result</div>
-               <div className="text-8xl font-bold tracking-tighter">P{position}</div>
-               <div className="text-xl font-medium">{isWinner ? "World Champion" : "Finish Position"}</div>
-               {isNewBest && !isPracticeMode && !isGrandPrix && !isQuickRace && (
-                 <div className="text-sm font-bold text-green-500 animate-pulse">
-                   NEW PERSONAL BEST!
-                 </div>
-               )}
-               {(isGrandPrix || isQuickRace) && localBestFlash}
-               {rewardStrip}
-            </div>
-
-            <div className="py-6 space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Circuit</span>
-                <span className="font-bold">{selectedCircuit?.name}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Total Time</span>
-                <span className="font-bold font-mono">{formatTime(elapsedTime)}</span>
-              </div>
-              {previousBest && !isNewBest && !isGrandPrix && !isQuickRace && (
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">Personal Best</span>
-                  <span className="font-bold font-mono text-green-500">{formatTime(previousBest)}</span>
-                </div>
-              )}
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Mistakes</span>
-                <span className={cn("font-bold", finalMistakes === 0 ? "text-green-600" : "text-red-600")}>{finalMistakes}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-muted-foreground">Accuracy</span>
-                <span className="font-bold">{Math.max(0, Math.round(((raceLength - finalMistakes) / raceLength) * 100))}%</span>
-              </div>
-              {(isGrandPrix || isQuickRace) && localBestRows}
-            </div>
-
-            <div className="grid gap-3">
-              {(isGrandPrix || isQuickRace) && (
-                <>
-                  <Link href={leaderboardHref}>
-                    <button className="w-full bg-yellow-400 text-black h-12 rounded-lg font-bold hover:bg-yellow-300 transition-all flex items-center justify-center gap-2 uppercase tracking-wider" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                      View Leaderboard
-                    </button>
-                  </Link>
-                  {leaderboardNotice && (
-                    <p className="text-xs text-white/50 text-center">{leaderboardNotice}</p>
-                  )}
-                </>
-              )}
-              <button
-                onClick={() => setShowAnalytics(true)}
-                className="w-full bg-black hover:bg-black/80 text-yellow-400 h-12 rounded-lg font-medium transition-all flex items-center justify-center gap-2"
-                data-testid="button-debrief"
-              >
-                <BarChart3 className="w-4 h-4" /> Debrief
-              </button>
-              <button onClick={restartRace} className="w-full bg-green-600 hover:bg-green-700 text-white h-12 rounded-lg font-medium transition-all flex items-center justify-center gap-2" data-testid="button-race-again">
-                <RotateCcw className="w-4 h-4" /> Race Again
-              </button>
-              {isQuickRace ? (
-                <button onClick={quitToPaddock} className="w-full bg-secondary text-secondary-foreground h-12 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center justify-center gap-2 web-hover-darken" data-testid="button-main-menu">
-                  <Home className="w-4 h-4" /> Back to Paddock
+        {/* Debrief Modal */}
+        {showAnalytics && (
+          <div className="fixed inset-0 bg-black z-50 flex items-center justify-center p-4">
+            <div className="bg-black p-6 w-full max-w-2xl max-h-[calc(var(--stage-h)*0.8)] overflow-y-auto">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold uppercase tracking-wider text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>Debrief</h2>
+                <button
+                  onClick={() => setShowAnalytics(false)}
+                  className="p-2 hover:bg-white/10 rounded-full transition-colors"
+                  data-testid="button-close-debrief"
+                >
+                  <X className="w-6 h-6 text-white" />
                 </button>
-              ) : mapWeekend ? (
-                <button onClick={quitToPaddock} className="w-full bg-secondary text-secondary-foreground h-12 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center justify-center gap-2 web-hover-darken" data-testid="button-back-to-map">
-                  <MapIcon className="w-4 h-4" /> Back to Map
-                </button>
-              ) : (
-                <Link href="/">
-                  <button className="w-full bg-secondary text-secondary-foreground h-12 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center justify-center gap-2 web-hover-darken" data-testid="button-main-menu">
-                    <Home className="w-4 h-4" /> Main Menu
-                  </button>
-                </Link>
-              )}
-            </div>
+              </div>
 
-          </div>
-
-          {/* Debrief Modal */}
-          {showAnalytics && (
-            <div className="absolute inset-0 bg-black z-50 flex items-center justify-center p-4">
-              <div className="bg-black p-6 w-full max-w-2xl max-h-[calc(var(--stage-h)*0.8)] overflow-y-auto">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold uppercase tracking-wider text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>Debrief</h2>
-                  <button
-                    onClick={() => setShowAnalytics(false)}
-                    className="p-2 hover:bg-white/10 rounded-full transition-colors"
-                    data-testid="button-close-debrief"
-                  >
-                    <X className="w-6 h-6 text-white" />
-                  </button>
+              {/* Sector Summary */}
+              <div className="grid grid-cols-4 gap-2 md:gap-3 mb-6">
+                <div className="bg-purple-600/20 rounded-lg p-2 md:p-4 text-center">
+                  <div className="text-2xl font-bold text-purple-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
+                    {lapResults.filter(l => l.sectorColor === 'purple').length}
+                  </div>
+                  <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Purple</div>
                 </div>
-
-                {/* Sector Summary */}
-                <div className="grid grid-cols-4 gap-2 md:gap-3 mb-6">
-                  <div className="bg-purple-600/20 rounded-lg p-2 md:p-4 text-center">
-                    <div className="text-2xl font-bold text-purple-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                      {lapResults.filter(l => l.sectorColor === 'purple').length}
-                    </div>
-                    <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Purple</div>
+                <div className="bg-green-600/20 rounded-lg p-2 md:p-4 text-center">
+                  <div className="text-2xl font-bold text-green-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
+                    {lapResults.filter(l => l.sectorColor === 'green').length}
                   </div>
-                  <div className="bg-green-600/20 rounded-lg p-2 md:p-4 text-center">
-                    <div className="text-2xl font-bold text-green-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                      {lapResults.filter(l => l.sectorColor === 'green').length}
-                    </div>
-                    <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Green</div>
-                  </div>
-                  <div className="bg-yellow-600/20 rounded-lg p-2 md:p-4 text-center">
-                    <div className="text-2xl font-bold text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                      {lapResults.filter(l => l.sectorColor === 'yellow').length}
-                    </div>
-                    <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Yellow</div>
-                  </div>
-                  <div className="bg-red-600/20 rounded-lg p-2 md:p-4 text-center">
-                    <div className="text-2xl font-bold text-red-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                      {lapResults.filter(l => l.sectorColor === 'red').length}
-                    </div>
-                    <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Red</div>
-                  </div>
+                  <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Green</div>
                 </div>
+                <div className="bg-yellow-600/20 rounded-lg p-2 md:p-4 text-center">
+                  <div className="text-2xl font-bold text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
+                    {lapResults.filter(l => l.sectorColor === 'yellow').length}
+                  </div>
+                  <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Yellow</div>
+                </div>
+                <div className="bg-red-600/20 rounded-lg p-2 md:p-4 text-center">
+                  <div className="text-2xl font-bold text-red-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
+                    {lapResults.filter(l => l.sectorColor === 'red').length}
+                  </div>
+                  <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Red</div>
+                </div>
+              </div>
 
-                {/* Lap-by-lap breakdown */}
-                <div className="space-y-2">
-                  {lapResults.map((lap, index) => {
-                    const hasWrong = lap.wrongAttempts && lap.wrongAttempts.length > 0;
-                    const revealed = hasWrong && revealedAttempts.has(String(index));
-                    return (
-                      <div
-                        key={index}
-                        className={cn(
-                          "flex items-center gap-3 bg-white/5 rounded-lg p-3",
-                          hasWrong && "cursor-pointer web-hover-glass"
-                        )}
-                        onClick={hasWrong ? () => setRevealedAttempts(prev => {
-                          const next = new Set(prev);
-                          const k = String(index);
-                          if (next.has(k)) next.delete(k); else next.add(k);
-                          return next;
-                        }) : undefined}
-                      >
-                        <div className={cn(
-                          "w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm text-white",
-                          lap.sectorColor === 'purple' && "bg-purple-600",
-                          lap.sectorColor === 'green' && "bg-green-600",
-                          lap.sectorColor === 'yellow' && "bg-yellow-600",
-                          lap.sectorColor === 'red' && "bg-red-600"
-                        )} style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                          {index + 1}
-                        </div>
-                        <div className="flex-1">
-                          <div className={cn("text-lg font-bold", revealed ? "text-green-500" : "text-white")} style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                            {revealed ? `${lap.question} = ${lap.correctAnswer}` : lap.question}
-                          </div>
-                        </div>
-                        <div className="text-right flex items-center gap-3">
-                          <span className="text-xs text-gray-400 font-mono">
-                            {(lap.responseTime / 1000).toFixed(3)}s
-                          </span>
-                          {!revealed && (
-                            hasWrong
-                              ? lap.wrongAttempts!.map((a, i) => (
-                                  <span key={i} className="text-red-500 font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{i > 0 ? ',' : ''}{a}</span>
-                                ))
-                              : <span className="text-green-500 font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{lap.playerAnswer}</span>
-                          )}
+              {/* Lap-by-lap breakdown */}
+              <div className="space-y-2">
+                {lapResults.map((lap, index) => {
+                  const hasWrong = lap.wrongAttempts && lap.wrongAttempts.length > 0;
+                  const revealed = hasWrong && revealedAttempts.has(String(index));
+                  return (
+                    <div
+                      key={index}
+                      className={cn(
+                        "flex items-center gap-3 bg-white/5 rounded-lg p-3",
+                        hasWrong && "cursor-pointer web-hover-glass"
+                      )}
+                      onClick={hasWrong ? () => setRevealedAttempts(prev => {
+                        const next = new Set(prev);
+                        const k = String(index);
+                        if (next.has(k)) next.delete(k); else next.add(k);
+                        return next;
+                      }) : undefined}
+                    >
+                      <div className={cn(
+                        "w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm text-white",
+                        lap.sectorColor === 'purple' && "bg-purple-600",
+                        lap.sectorColor === 'green' && "bg-green-600",
+                        lap.sectorColor === 'yellow' && "bg-yellow-600",
+                        lap.sectorColor === 'red' && "bg-red-600"
+                      )} style={{ fontFamily: 'Oxanium, sans-serif' }}>
+                        {index + 1}
+                      </div>
+                      <div className="flex-1">
+                        <div className={cn("text-lg font-bold", revealed ? "text-green-500" : "text-white")} style={{ fontFamily: 'Oxanium, sans-serif' }}>
+                          {revealed ? `${lap.question} = ${lap.correctAnswer}` : lap.question}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-
-                <div className="flex gap-3 mt-6">
-                  <button
-                    onClick={exportTelemetryCSV}
-                    className="flex-1 bg-cyan-600 hover:bg-cyan-700 text-white h-12 rounded-lg font-medium transition-all flex items-center justify-center gap-2 uppercase tracking-wider"
-                    style={{ fontFamily: 'Oxanium, sans-serif' }}
-                    data-testid="button-share-debrief"
-                  >
-                    <Share2 className="w-4 h-4" /> Share
-                  </button>
-                  <button
-                    onClick={() => setShowAnalytics(false)}
-                    className="flex-1 bg-primary text-primary-foreground h-12 rounded-lg font-medium hover:opacity-90 transition-all uppercase tracking-wider"
-                    style={{ fontFamily: 'Oxanium, sans-serif' }}
-                    data-testid="button-close-debrief-bottom"
-                  >
-                    Close Review
-                  </button>
-                </div>
+                      <div className="text-right flex items-center gap-3">
+                        <span className="text-xs text-gray-400 font-mono">
+                          {(lap.responseTime / 1000).toFixed(3)}s
+                        </span>
+                        {!revealed && (
+                          hasWrong
+                            ? lap.wrongAttempts!.map((a, i) => (
+                                <span key={i} className="text-red-500 font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{i > 0 ? ',' : ''}{a}</span>
+                              ))
+                            : <span className="text-green-500 font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{lap.playerAnswer}</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-          )}
-        </div>
 
-        {/* GP Name Prompt Overlay */}
-        {showNamePrompt && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-            <div className="bg-[#111] rounded-2xl p-6 w-full max-w-sm mx-4 space-y-4">
-              <div className="text-center space-y-1">
-                <h2 className="text-xl font-bold text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>Enter Your Name</h2>
-                <p className="text-sm text-white/50">This will appear on the {isQuickRace ? 'Quick Race' : 'Grand Prix'} leaderboard</p>
-              </div>
-              <input
-                type="text"
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value.slice(0, 20))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && nameInput.trim()) {
-                    const trimmed = nameInput.trim();
-                    setPlayerName(trimmed);
-                    flushPendingSubmissions(trimmed);
-                    setShowNamePrompt(false);
-                  }
-                }}
-                autoFocus
-                maxLength={20}
-                placeholder="Your name..."
-                className="w-full px-4 py-3 bg-black border border-[#444] rounded-xl text-white text-center text-lg focus:outline-none focus:border-yellow-400 transition-colors"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-              />
-              <div className="flex gap-3">
+              <div className="flex gap-3 mt-6">
                 <button
-                  onClick={() => {
-                    setPendingGPSubmission(null);
-                    setPendingQuickRaceSubmission(null);
-                    setShowNamePrompt(false);
-                  }}
-                  className="flex-1 py-3 rounded-xl text-sm font-medium text-white/50 bg-white/5 hover:bg-white/10 transition-colors"
+                  onClick={exportTelemetryCSV}
+                  className="flex-1 bg-cyan-600 hover:bg-cyan-700 text-white h-12 rounded-lg font-medium transition-all flex items-center justify-center gap-2 uppercase tracking-wider"
+                  style={{ fontFamily: 'Oxanium, sans-serif' }}
+                  data-testid="button-share-debrief"
                 >
-                  Skip
+                  <Share2 className="w-4 h-4" /> Share
                 </button>
                 <button
-                  onClick={() => {
-                    if (nameInput.trim()) {
-                      const trimmed = nameInput.trim();
-                      setPlayerName(trimmed);
-                      flushPendingSubmissions(trimmed);
-                      setShowNamePrompt(false);
-                    }
-                  }}
-                  disabled={!nameInput.trim()}
-                  className="flex-1 py-3 rounded-xl text-sm font-bold text-black bg-yellow-400 hover:bg-yellow-300 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  onClick={() => setShowAnalytics(false)}
+                  className="flex-1 bg-primary text-primary-foreground h-12 rounded-lg font-medium hover:opacity-90 transition-all uppercase tracking-wider"
                   style={{ fontFamily: 'Oxanium, sans-serif' }}
+                  data-testid="button-close-debrief-bottom"
                 >
-                  Submit
+                  Close Review
                 </button>
               </div>
             </div>
@@ -3531,63 +3285,8 @@ export default function Game() {
       </RacingScreen>
       )}
 
-      {/* Name Prompt Overlay */}
-      {showNamePrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#111] rounded-2xl p-6 w-full max-w-sm mx-4 space-y-4">
-            <div className="text-center space-y-1">
-              <h2 className="text-xl font-bold text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>Enter Your Name</h2>
-              <p className="text-sm text-white/50">This will appear on the global leaderboard</p>
-            </div>
-            <input
-              type="text"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value.slice(0, 20))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && nameInput.trim()) {
-                  const trimmed = nameInput.trim();
-                  setPlayerName(trimmed);
-                  flushPendingSubmissions(trimmed);
-                  setShowNamePrompt(false);
-                }
-              }}
-              autoFocus
-              maxLength={20}
-              placeholder="Your name..."
-              className="w-full px-4 py-3 bg-black border border-[#444] rounded-xl text-white text-center text-lg focus:outline-none focus:border-yellow-400 transition-colors"
-              style={{ fontFamily: 'Oxanium, sans-serif' }}
-            />
-            <div className="flex gap-3">
-              <button
-                onClick={() => {
-                  setPendingScoreSubmission(null);
-                  setPendingGPSubmission(null);
-                  setPendingQuickRaceSubmission(null);
-                  setShowNamePrompt(false);
-                }}
-                className="flex-1 py-3 rounded-xl text-sm font-medium text-white/50 bg-white/5 hover:bg-white/10 transition-colors"
-              >
-                Skip
-              </button>
-              <button
-                onClick={() => {
-                  if (nameInput.trim()) {
-                    const trimmed = nameInput.trim();
-                    setPlayerName(trimmed);
-                    flushPendingSubmissions(trimmed);
-                    setShowNamePrompt(false);
-                  }
-                }}
-                disabled={!nameInput.trim()}
-                className="flex-1 py-3 rounded-xl text-sm font-bold text-black bg-yellow-400 hover:bg-yellow-300 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-              >
-                Submit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* The chequered flag sweeps in over the race as it stood; the race report takes over once it covers the screen. */}
+      {gameStatus === 'finished' && !finishCovered && !reducedMotion && <FlagSweep soundEnabled={state.soundEnabled} />}
 
     </GameLayout>
   );
