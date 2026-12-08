@@ -68,7 +68,8 @@ A new circuit now needs **four** images: silhouette, flag, labelled detail map a
 ## Standing context
 
 ### Weekly GP rotation
-- `CURRENT_GRAND_PRIX` (`client/src/lib/currentGrandPrix.ts`) drives Race Now, Free Practice, Grand Prix, the Weekend Briefing and Regulations Art. 7. Since the Season Map (2026-10-28) it is derived: the season calendar's entry for `CURRENT_ROUND` (`seasonCalendar.ts`, with the art in `grandPrixWeekends.ts`). Rotate by filling the round's `weekend`, adding its art and bumping `CURRENT_ROUND`; never rewrite `currentGrandPrix.ts` as a literal again.
+- **Since 1.4.0 (2026-12) the rotation is dormant:** `CURRENT_ROUND` is `null`, the app features the track of the day (`lib/trackOfTheDay.ts`), `currentGrandPrix.ts` and the Weekend Briefing are gone, and `LOCK_MENU_TO_CURRENT_GP` is `false`. `CLAUDE.md` ("Season state") has the current model; the bullets below describe 1.3.x.
+- `CURRENT_GRAND_PRIX` (`client/src/lib/currentGrandPrix.ts`) drove Race Now, Free Practice, Grand Prix, the Weekend Briefing and Regulations Art. 7. Since the Season Map (2026-10-28) it is derived: the season calendar's entry for `CURRENT_ROUND` (`seasonCalendar.ts`, with the art in `grandPrixWeekends.ts`). Rotate by filling the round's `weekend`, adding its art and bumping `CURRENT_ROUND`; never rewrite `currentGrandPrix.ts` as a literal again.
 - **Use the `/weekend` skill** (`.claude/skills/weekend/SKILL.md`). The best new-circuit template is `5397f64` (Baku), with `4d7d282` (Zandvoort) as the older example.
 - `SIM_LAP_COUNTS` in `gameLogic.ts` is the source of truth for which circuits exist.
 - `LOCK_MENU_TO_CURRENT_GP = true` (`circuitMenuArt.ts`): Lane Racer and Multiplayer show only the current GP's track.
@@ -107,7 +108,7 @@ A new circuit now needs **four** images: silhouette, flag, labelled detail map a
 - Lane Racer 3D lives in `client/src/components/lane-racer/` plus `lib/laneRacerController3d.ts`.
 
 ### Routes (`client/src/App.tsx`)
-`/` Welcome · `/hub` Paddock · `/game/:mode` (+bare `/game`) · `/garage` · `/strategy` · `/grand-prix` Weekend Briefing · `/driving-school` · `/reaction` · `/multiplayer` · `/regulations` · `/racer-log` · `/trophies` Trophy cabinet · `/leaderboard` · `/lane-racer` · `/dev/circuit-maps` (dev tool).
+`/` Welcome · `/hub` Paddock · `/game/:mode` (+bare `/game`) · `/garage` · `/strategy` · `/grand-prix` (redirects to `/map` since 1.4.0) · `/map` Season Map · `/driving-school` · `/reaction` · `/multiplayer` · `/regulations` · `/racer-log` · `/trophies` Trophy cabinet · `/leaderboard` · `/lane-racer` · `/dev/circuit-maps` (dev tool).
 
 ---
 

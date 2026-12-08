@@ -27,7 +27,7 @@ A "?" floats absolute in the card's top-right corner when `helpText` is passed (
 
 ## Art sizing — automatic, per-circuit-tuning-free
 
-The art stage is `w-full overflow-visible mt-2 px-6` plus height classes `h-36 md:h-52` (the `mapStageClass` prop replaces only the height classes; `CURRENT_GRAND_PRIX.mapStageClass` is deliberately `undefined`). The image inside is `object-contain`, centered, with `filter: invert(1)` when `invertMap` (default `true` — assets are dark line art that must render white on the dark card).
+The art stage is `w-full overflow-visible mt-2 px-6` plus height classes `h-36 md:h-52` (the `mapStageClass` prop replaces only the height classes; every weekend's `mapStageClass` is deliberately `undefined`, and only Free Practice passes `h-36 md:h-40` so its four-row card fits the 900×720 desktop floor). The image inside is `object-contain`, centered, with `filter: invert(1)` when `invertMap` (default `true` — assets are dark line art that must render white on the dark card).
 
 Centering in a symmetric box makes the padding around the track **equal on both sides by construction**, for every silhouette:
 
@@ -41,29 +41,29 @@ So there is **no coupling** between card width, art size, and alignment anymore.
 Rows are data (`SetupRowSpec[]`), so modes with different settings share one layout with no variant prop:
 
 - **Tap to cycle** — tapping a row advances to the next option, wrapping (`Dry → Wet → Random → Dry`). No chevrons, no expansion, constant row height.
-- **Locked rows** — a row with a single option renders as a static, non-interactive readout. This is how TRACK appears while `LOCK_MENU_TO_CURRENT_GP` (in `circuitMenuArt.ts`) pins Lane Racer/Multiplayer to the current GP circuit.
+- **Locked rows** — a row with a single option renders as a static, non-interactive readout. This is how TRACK appears while `LOCK_MENU_TO_CURRENT_GP` (in `circuitMenuArt.ts`) pins Lane Racer/Multiplayer to the current GP circuit. It is `false` since 1.4.0, so their TRACK row cycles all 23 rounds.
 - **Thumb options** — an option with `thumb` renders the picture *as* the value (Lane Racer's team cars).
 - **Values are plain white** (near-black on the `light` variant used by Multiplayer's waiting room). Per-option colors were removed deliberately on 2026-08-06 (`SetupOption` has no `color` field) — don't reintroduce them.
 
-Shared builders in `setupRows.ts`: `operationRow` (the five maths types), `levelRow` (Adaptive + one rung per series). Mode-specific rows (Lane Racer's TRACK/TEAM/CHASE CAM, Free Practice's LAPS) are defined at the call site.
+Shared builders in `setupRows.ts`: `operationRow` (the five maths types), `levelRow` (Adaptive + one rung per series). Mode-specific rows (Lane Racer's TRACK/TEAM/CHASE CAM, Free Practice's TRACK and LAPS) are defined at the call site.
 
 ## The four callers
 
 | Surface | Where | Art + flag source |
 |---|---|---|
-| Free Practice / Grand Prix | `client/src/pages/Game.tsx` (search `<RaceSetupCard`) | `gp.setupTrackImage`, then the briefing's `detailMapImage`, then `CIRCUIT_MAP_IMAGES[gp.circuitId]?.black ?? gp.trackImage` (inverted) + `gp.flagImage`; eyebrow `Round N · <mode>`. `gp` is `CURRENT_GRAND_PRIX`, or the round a Season Map pin picked (`?round=N`, Grand Prix only) |
-| Lane Racer | `client/src/pages/LaneRacer.tsx` | `CIRCUIT_MENU_ART[selectedCircuit.id]` `.image` / `.flag`; eyebrow `LANE RACER` |
-| Multiplayer (host settings) | `client/src/pages/Multiplayer.tsx` | `CIRCUIT_MENU_ART[displayCircuit.id]` `.image` / `.flag`; eyebrow `Room <code>`; `LEVEL` readout; waiting note as `children` |
+| Free Practice / Grand Prix | `client/src/pages/Game.tsx` (search `<RaceSetupCard`) | `gp.setupTrackImage`, then `getGrandPrixHistory(gp.circuitId)?.detailMapImage` (both shown as-is), else `gp.trackImage` (inverted) + `gp.flagImage`; eyebrow `Round N · <mode>`, or `Track of the day · Free Practice` on today's track between seasons. `gp` is the round a Season Map pin picked (`?round=N`, Grand Prix; this week's when bare, in season only) or Free Practice's TRACK row, which starts on `featuredWeekend()` |
+| Lane Racer | `client/src/pages/LaneRacer.tsx` | `CIRCUIT_MENU_ART[selectedCircuit.id]` `.image` / `.flag` / `.invert`; eyebrow `LANE RACER`; TRACK starts on `featuredWeekend()` |
+| Multiplayer (host settings) | `client/src/pages/Multiplayer.tsx` | `CIRCUIT_MENU_ART[displayCircuit.id]` `.image` / `.flag` / `.invert`; eyebrow `Room <code>`; track starts on `featuredWeekend()`; `LEVEL` readout; waiting note as `children` |
 
 ## Weekend rotation — what the setup cards need
 
-Follow the `/weekend` skill (`.claude/skills/weekend/SKILL.md`) for the full rotation. The setup-card-specific facts:
+Dormant between seasons: `CURRENT_ROUND` has been `null` since 1.4.0, and every 2026 round already has its art. This applies again when the 2027 rotation starts. Follow the `/weekend` skill (`.claude/skills/weekend/SKILL.md`) for the full rotation. The setup-card-specific facts:
 
-1. **The FP/GP card art follows the config automatically.** The card reads `round`, `name`, `flagImage` and the maps from the weekend (`CURRENT_GRAND_PRIX`, the season calendar's entry for `CURRENT_ROUND`). For an **existing** circuit, filling the round's `weekend` in `seasonCalendar.ts`, adding its art to `WEEKEND_ART` in `grandPrixWeekends.ts` and bumping `CURRENT_ROUND` is all the setup cards need. Don't edit `currentGrandPrix.ts`: it only derives the current round.
-2. **New circuits additionally need a `CIRCUIT_MENU_ART` entry** (`circuitMenuArt.ts`: silhouette + flag import). While `LOCK_MENU_TO_CURRENT_GP` is `true`, Lane Racer's and Multiplayer's card art and TRACK row come *only* from this map — a missing entry renders an empty hero and an empty TRACK row.
+1. **The FP/GP card art follows the config automatically.** The card reads `round`, `name`, `flagImage` and the maps from the weekend (`weekendForRound`: the season calendar's row plus its `WEEKEND_ART`). For an **existing** circuit, filling the round's `weekend` in `seasonCalendar.ts`, adding its art to `WEEKEND_ART` in `grandPrixWeekends.ts` and setting `CURRENT_ROUND` is all the setup cards need. `currentGrandPrix.ts` was removed in 1.4.0; don't bring it back.
+2. **Lane Racer and Multiplayer follow `WEEKEND_ART` too.** `CIRCUIT_MENU_ART` and `MENU_CIRCUITS` (`circuitMenuArt.ts`) are built from `ALL_WEEKENDS`, so a round with a `weekend` and art appears there with no extra entry. A new circuit still needs its `CIRCUITS` entry in `gameLogic.ts`, or `MENU_CIRCUITS` drops it.
 3. **Asset rules** (the classic mistake): the card inverts its art, so `trackImage` must be a **dark** silhouette on transparency, ~700px, thin-line Spa-style framing. The flag chip uses the same `flagImage` as everywhere else, at small size — any normal flag PNG works.
-4. **Never size per circuit.** Leave `CURRENT_GRAND_PRIX.mapStageClass` as `undefined`. The centered stage handles every aspect ratio (see "Art sizing"); if a silhouette looks wrong, fix the asset.
-5. **QA after rotating**: open Free Practice (`/game/free-practice`), Grand Prix (`/game/grand-prix`), and Lane Racer (`/lane-racer`) — on each, check the silhouette renders white and centered with even side padding, the flag chip + name sit centered above it, and the TRACK row (Lane Racer) names the new circuit.
+4. **Never size per circuit.** Leave the weekend's `mapStageClass` as `undefined`. The centered stage handles every aspect ratio (see "Art sizing"); if a silhouette looks wrong, fix the asset.
+5. **QA after rotating**: open Free Practice (`/game/free-practice`), Grand Prix (`/game/grand-prix`, or the round's Map pin), and Lane Racer (`/lane-racer`) — on each, check the art renders centered with even side padding (a silhouette white), the flag chip + name sit centered above it, and the TRACK row (Free Practice, Lane Racer) reaches the new circuit.
 
 ## Changing the layout safely
 

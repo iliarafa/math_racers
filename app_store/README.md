@@ -21,14 +21,16 @@ product page.
 | `02_race_day` | Full Purple! | Be the fastest on track |
 | `03_lane_racer` | Race the instructor, lane by lane | A 3D chase-cam sprint where the right lane is the right answer |
 | `04_grand_prix` | Practice. Qualify. Race. | A full Grand Prix weekend on one circuit |
-| `05_paddock` | A new Grand Prix every week | The paddock follows the real 2026 season calendar |
+| `05_paddock` | A new track every day | Race every circuit of the 2026 season, one a day |
 | `06_driving_school` | Earn your Superlicence | Flashcards, reaction lights and lane racing |
 | `07_strategy` | The whole reference, in your garage | Times tables and number facts whenever you need them |
 | `08_superlicence` | Superlicence granted. | Finish Driving School and it joins your trophy cabinet |
 | `09_season_map` | Race any weekend of the season | Pick a round on the 2026 world map and win its trophy |
 
-`04`, `05`, `09` and the iPad `01` (its header chip) show the current Grand Prix. They
-were last captured on Round 23 / Abu Dhabi. `02` shows Race Day's lap count
+`04`, `05`, `09` and the iPad `01` (its header chip) show a circuit. They were last
+captured on Round 23 / Abu Dhabi (1.3.23), so `05` still carries the old caption "A new
+Grand Prix every week" until it is retaken. From 1.4.0 the paddock banner shows the track
+of the day and the Season Map has no red pin. `02` shows Race Day's lap count
 (`/56`, from Round 16 / Malaysia) but no circuit name. `06` shows the Reaction Test target
 (`REACTION_LICENCE_MS`, 0.40s), so retake it if that changes.
 
@@ -137,7 +139,9 @@ Captions use Oxanium, the same font as the app.
   MIDDLE EAST view instead, with one seeded trophy: Baku gold (`gp:2026:15:baku`). It
   holds only three pins (Baku, Qatar and Abu Dhabi), and at Round 22 that shows a
   trophy ring, this week's red pin and Abu Dhabi dimmed with "6 DEC". At Round 23
-  Qatar is an open white pin and Abu Dhabi the red one, so no dimmed pin is left.
+  Qatar is an open white pin and Abu Dhabi the red one, so no dimmed pin is left. From
+  1.4.0 (`CURRENT_ROUND` is `null`) no pin is red and none is dimmed: every pin is an
+  open white one or a trophy ring, so the region view no longer needs to follow a week.
 - **App opens in a window** on the iPad (window controls top-left, wallpaper
   around it): tap the controls, then the green button, and it stays full screen.
   A window resize grip then stays in the screen's bottom-right corner, even after

@@ -1,9 +1,11 @@
 ---
 name: weekend
-description: Use when rotating the app to a new Grand Prix weekend — updating Free Practice, Grand Prix mode, and the Weekend Briefing to the next round on the F1 calendar (e.g. "update to round 10", "switch to Hungary", "new GP weekend").
+description: Use when rotating the app to a new Grand Prix weekend (dormant between seasons; next use is the 2027 opener) — updating Free Practice, Grand Prix mode and the Season Map to the next round on the F1 calendar (e.g. "update to round 10", "switch to Hungary", "new GP weekend").
 ---
 
 # Grand Prix Weekend Rotation
+
+> **DORMANT until the 2027 season.** Since 1.4.0 `CURRENT_ROUND` is `null` and the app features the track of the day (`lib/trackOfTheDay.ts`; see "Season state" in `CLAUDE.md`). 1.4.0 also removed `currentGrandPrix.ts`, `CURRENT_GRAND_PRIX` and the Weekend Briefing (`GrandPrixInfo.tsx`; `/grand-prix` redirects to `/map`), and set `LOCK_MENU_TO_CURRENT_GP = false`. Steps below that name those are 1.3.x history: when 2027 starts, set `CURRENT_SEASON`, replace the calendar rows, set `CURRENT_ROUND`, and read `featuredWeekend()` where the steps say `CURRENT_GRAND_PRIX`. Openness now only checks that a row has a `weekend`.
 
 Re-themes the app to the week's F1 circuit: Free Practice card, Grand Prix mode, and the `/grand-prix` Weekend Briefing all derive from `CURRENT_GRAND_PRIX`, which is the season calendar's entry for `CURRENT_ROUND`. Rotating also opens the new round's pin on the Season Map (`/map`). Follow the steps **in order** — asset decisions and the new-vs-existing-circuit check gate everything downstream.
 
@@ -50,8 +52,8 @@ The fields:
 - `rainProbability` (circuit-realistic, e.g. Silverstone 0.45, Austria 0.35)
 - `simLapCount` (real race lap count)
 - `gradient` — CSS linear-gradient in the national flag's colors
-- `bannerTextColor` — text colour on the paddock Weekend Briefing banner, which sits on `gradient`: `'#1a1a1a'` for light/yellow gradients, `'#ffffff'` for saturated ones (white gets a soft shadow automatically)
-- `welcomeBlurb` — one kid-friendly sentence ("This week we head to …")
+- `bannerTextColor` — text colour on the Hub's top banner, which sits on `gradient`: `'#1a1a1a'` for light/yellow gradients, `'#ffffff'` for saturated ones (white gets a soft shadow automatically)
+- `welcomeBlurb` — one kid-friendly sentence ("We head to …"; no "this week", since a round stays raceable from the Map after its week)
 
 ## Step 3 — New circuit ONLY
 
