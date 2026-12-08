@@ -40,6 +40,7 @@ import { factKey, pickCallout } from "@/lib/factMastery";
 import { trophyId, weekendTrophyTier } from "@/lib/trophies";
 import { announceRewards } from "@/lib/announceRewards";
 import { RewardStrip, type RewardOutcome } from "@/components/RewardStrip";
+import { formatRaceTime as formatTime } from "@/lib/raceReport";
 import { TrophySplash } from "@/components/TrophySplash";
 
 /** Temporary QA: force purple-lap lit (level → ALL PURPLE) as soon as Free Practice starts. */
@@ -861,13 +862,6 @@ export default function Game() {
       setSelectedCircuit(createFreePracticeCircuit(selectedOperation, gp));
     }
     setGameStatus('selecting');
-  };
-
-  const formatTime = (ms: number) => {
-    const minutes = Math.floor(ms / 60000);
-    const seconds = Math.floor((ms % 60000) / 1000);
-    const milliseconds = ms % 1000;
-    return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${milliseconds.toString().padStart(3, '0')}`;
   };
 
   const exportTelemetryCSV = () => {

@@ -1,57 +1,10 @@
-import { BADGES, type TrophyTier, type TrophyUpgrade } from "@/lib/trophies";
-import { STREAK_LEVELS, streakLevel, weekdayName, type StreakChange, type StreakLevel } from "@/lib/dailyStreak";
+import { BADGES } from "@/lib/trophies";
+import { streakLevel } from "@/lib/dailyStreak";
+import { STREAK_LEVEL_COLORS, TIER_COLORS, streakLine, type RewardOutcome } from "@/lib/raceReport";
 
-/** What a finished session earned; built once by Game.tsx's reward effect. */
-export type RewardOutcome = {
-  trophy: { status: TrophyUpgrade['status']; tier: TrophyTier; name: string } | null;
-  /** Newly earned badge ids. */
-  badges: string[];
-  streak: {
-    change: StreakChange;
-    count: number;
-    /** Missed days a pit stop covered this session. */
-    saved: string[];
-    pitStopEarned: boolean;
-    /** Pit stops held after this session. */
-    pitStops: number;
-  } | null;
-  /** Mastery line, e.g. "You got faster at 7 × 8". */
-  callout: string | null;
-};
-
-export const TIER_COLORS: Record<TrophyTier, string> = {
-  bronze: '#cd7f32',
-  silver: '#c0c0c0',
-  // A warm metallic gold, not the app's yellow accent (#ffcc00), so it reads as a medal.
-  gold: '#e2b64c',
-};
-
-/** Streak colours by level: orange to start, then the trophy tiers, then purple. */
-export const STREAK_LEVEL_COLORS: Record<StreakLevel, string> = {
-  none: '#ff8000',
-  base: '#ff8000',
-  bronze: TIER_COLORS.bronze,
-  silver: TIER_COLORS.silver,
-  gold: TIER_COLORS.gold,
-  purple: '#a855f7',
-};
-
-function streakLine(streak: NonNullable<RewardOutcome['streak']>): string | null {
-  switch (streak.change) {
-    case 'started': return 'Day 1 · race again tomorrow to keep it going';
-    case 'reset': return 'Streak restarted · day 1';
-    case 'incremented': {
-      const reached = STREAK_LEVELS.find((step) => step.from === streak.count && step.level !== 'base');
-      const line = reached
-        ? `${reached.level.charAt(0).toUpperCase()}${reached.level.slice(1)} streak · ${streak.count} days`
-        : `${streak.count}-day streak`;
-      if (streak.saved.length === 0) return line;
-      const covered = streak.saved.map(weekdayName).join(' and ');
-      return `${line} · ${streak.saved.length === 1 ? 'a pit stop' : 'pit stops'} covered ${covered}`;
-    }
-    default: return null;
-  }
-}
+// Task 4 reduces this file to these re-exports once the race report replaces the component below.
+export { TIER_COLORS, STREAK_LEVEL_COLORS };
+export type { RewardOutcome };
 
 /**
  * Rows for the finish screens: trophy, new badges, streak movement, mastery
