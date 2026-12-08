@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
 import { BarChart3, Home, Map as MapIcon, RotateCcw } from "lucide-react";
 import { FlagSweep } from "@/components/finish/FlagSweep";
@@ -211,11 +211,8 @@ export default function DevFinish() {
   const openDebrief = () => setDebriefOpen(true);
 
   // As in Game: the race screen stays up with the flag sweeping over it until the flag covers it.
-  useEffect(() => {
-    setCovered(false);
-    setMomentEnded(false);
-    setHoldClosed(false);
-    setDebriefOpen(false);
+  // A layout effect, so with reduced motion the report replaces the race screen before it paints.
+  useLayoutEffect(() => {
     if (reduced) {
       setCovered(true);
       return;
@@ -224,7 +221,15 @@ export default function DevFinish() {
     return () => window.clearTimeout(timer);
   }, [run]);
 
-  const replay = () => setRun((n) => n + 1);
+  // Resets the per-run state in the same batch as the new run, so the next RaceReport mounts only
+  // after the reset has committed (covered starts false) and its own onMomentEnd is never undone.
+  const replay = () => {
+    setCovered(false);
+    setMomentEnded(false);
+    setHoldClosed(false);
+    setDebriefOpen(false);
+    setRun((n) => n + 1);
+  };
   // Every option replays, so the change is seen from the start.
   const change = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
@@ -238,7 +243,7 @@ export default function DevFinish() {
           <div className="flex h-full items-center justify-center text-sm font-bold uppercase tracking-[0.3em] text-black/40">
             Race screen
           </div>
-          {!reduced && <FlagSweep soundEnabled={soundEnabled} />}
+          {!reduced && <FlagSweep key={run} soundEnabled={soundEnabled} />}
         </>
       )}
       {covered && (
