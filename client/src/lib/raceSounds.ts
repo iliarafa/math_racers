@@ -1,6 +1,7 @@
 /**
  * Race sounds shared by the racing screens: the start-light beeps, the answer tones, the team
- * radio chirp and the keypad click, all on the shared AudioContext from `uiSound.ts`. `initAudio` starts that
+ * radio chirp, the keypad click and the finish screen's flag whoosh and message tick, all on the
+ * shared AudioContext from `uiSound.ts`. `initAudio` starts that
  * context once with a silent blip. The power-up sounds and `playSimplyLovely` stay in `Game.tsx`.
  */
 
@@ -151,6 +152,66 @@ export const playRadioChirp = () => {
       oscillator.start(now + start);
       oscillator.stop(now + start + 0.07);
     }
+  } catch (e) {
+    // Silent fail
+  }
+};
+
+/** The chequered flag passing: band-passed noise that sweeps up and back down, quietly. */
+export const playFlagWhoosh = () => {
+  try {
+    const ctx = getAudioContext();
+    const now = ctx.currentTime;
+    const duration = 0.6;
+
+    const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource();
+    source.buffer = noise;
+
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 1.2;
+    band.frequency.setValueAtTime(350, now);
+    band.frequency.exponentialRampToValueAtTime(2600, now + duration * 0.45);
+    band.frequency.exponentialRampToValueAtTime(500, now + duration);
+
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(0.0001, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.14, now + duration * 0.45);
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    source.connect(band);
+    band.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    source.start(now);
+    source.stop(now + duration);
+  } catch (e) {
+    // Silent fail
+  }
+};
+
+/** A race control message arriving: a short, soft, high blip. */
+export const playMessageTick = () => {
+  try {
+    const ctx = getAudioContext();
+    const now = ctx.currentTime;
+    const oscillator = ctx.createOscillator();
+    const gainNode = ctx.createGain();
+
+    oscillator.connect(gainNode);
+    gainNode.connect(ctx.destination);
+
+    oscillator.type = 'sine';
+    oscillator.frequency.value = 1760;
+
+    gainNode.gain.setValueAtTime(0.0001, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.07, now + 0.005);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+    oscillator.start(now);
+    oscillator.stop(now + 0.04);
   } catch (e) {
     // Silent fail
   }

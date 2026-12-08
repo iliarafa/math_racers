@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -35,6 +35,9 @@ import DrivingSchool from "@/pages/DrivingSchool";
 import TrophyCabinet from "@/pages/TrophyCabinet";
 import SeasonMap from "@/pages/SeasonMap";
 
+// DEV-only preview of the race finish; the production build drops the page entirely.
+const DevFinish = import.meta.env.DEV ? lazy(() => import("@/pages/DevFinish")) : null;
+
 function Router() {
   return (
     <Switch>
@@ -56,6 +59,7 @@ function Router() {
       <Route path="/map" component={SeasonMap} />
       <Route path="/leaderboard" component={Leaderboard} />
       <Route path="/lane-racer" component={LaneRacer} />
+      {DevFinish && <Route path="/dev/finish"><Suspense fallback={null}><DevFinish /></Suspense></Route>}
       <Route component={NotFound} />
     </Switch>
   );
