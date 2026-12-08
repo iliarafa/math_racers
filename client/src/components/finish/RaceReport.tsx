@@ -53,10 +53,11 @@ export type RaceReportProps = {
   onLapsClick?: () => void;     // opens the Debrief (Quick Race, Race Day)
   /**
    * A dialog is open over the finish screen: the name prompt, the trophy splash or the Debrief.
-   * Before the report settles it waits after the moment (`held`) until this turns false. At any
-   * stage, while this is true the report ignores keys and taps, its buttons and lap strip
-   * included. Turning it on or off once the report is building or settled moves no stage,
-   * replays nothing and leaves the buttons' guard where it was.
+   * Before the report settles it waits after the moment (`held`) until this turns false. Once
+   * the moment is over, while this is true the report ignores keys and taps, its buttons and lap
+   * strip included; during the moment no dialog is on screen yet, so a skip still works (and
+   * waits in `held`). Turning it on or off once the report is building or settled moves no
+   * stage, replays nothing and leaves the buttons' guard where it was.
    */
   hold: boolean;
   onMomentEnd: () => void;      // called once, when the verdict is in or on a skip
@@ -148,7 +149,7 @@ const MOMENT_EXIT: Variants = {
  * mounts when the flag already covers the screen. Skippable by tap, click, Enter or Space; on
  * desktop Enter then presses the primary button. `hold` keeps it waiting after the moment
  * (name prompt, trophy splash) before the report builds in, and keeps every key and tap away
- * from it while a dialog (the Debrief too) is open over it.
+ * from it while a dialog (the Debrief too) is open over it, once the moment is over.
  */
 export function RaceReport(props: RaceReportProps) {
   const {
@@ -233,9 +234,11 @@ export function RaceReport(props: RaceReportProps) {
     const now = performance.now();
     const shownAt = buttonsShownAtRef.current;
     const action = finishInputAction(input, {
-      // While a dialog is open the input model sees 'held', whatever the stage: nothing acts.
-      // The stage itself is left alone, so a Debrief opened over a settled report changes nothing.
-      stage: holdRef.current ? 'held' : stageRef.current,
+      // While a dialog is open over the report the input model sees 'held', whatever the stage:
+      // nothing acts. The stage itself is left alone, so a Debrief opened over a settled report
+      // changes nothing. During the moment no dialog is on screen yet (the prompt and splash wait
+      // for onMomentEnd), so a pending one does not block the skip; skip() then waits in 'held'.
+      stage: holdRef.current && momentEndedRef.current ? 'held' : stageRef.current,
       sinceFlagMs: now - (flagStartRef.current ?? now),
       sinceButtonsMs: shownAt === null ? null : now - shownAt,
     });
