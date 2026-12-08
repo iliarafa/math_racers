@@ -30,7 +30,6 @@ const PAGES: Record<string, PageEntry> = {
   '/game/grand-prix': { page: 'Grand Prix' },
   '/garage': { page: 'Garage' },
   '/strategy': { page: 'Strategy Guide' },
-  '/grand-prix': { page: 'Weekend Briefing' },
   '/driving-school': { page: 'Flashcards' },
   '/reaction': { page: 'Reaction Test' },
   '/multiplayer': { page: 'Multiplayer' },

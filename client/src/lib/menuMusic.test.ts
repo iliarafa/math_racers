@@ -17,4 +17,6 @@ test('menu pages play the music and other pages do not', () => {
   assert.equal(isMenuMusicRoute('/map'), true);
   assert.equal(isMenuMusicRoute('/dev/circuit-maps'), false);
   assert.equal(isMenuMusicRoute('/gamer'), false);
+  // The Weekend Briefing was retired in 1.4.0; /grand-prix only redirects to /map.
+  assert.equal(isMenuMusicRoute('/grand-prix'), false);
 });

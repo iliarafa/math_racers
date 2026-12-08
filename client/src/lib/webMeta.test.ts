@@ -30,6 +30,10 @@ test('unknown routes are titled as not found', () => {
   assert.equal(pageMetaFor('/some-old-link').themeColor, DARK_THEME_COLOR);
 });
 
+test('the retired Weekend Briefing route has no page of its own', () => {
+  assert.notEqual(pageMetaFor('/grand-prix').title, 'Weekend Briefing · Math Racer');
+});
+
 function fakeRoot() {
   const calls: Array<[string, string]> = [];
   return { calls, setAttribute: (name: string, value: string) => { calls.push([name, value]); } };

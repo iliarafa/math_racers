@@ -56,59 +56,12 @@ const GP_RACE_FLASH: Record<'purple' | 'green' | 'yellow' | 'red', string> = {
 import tireHard from "@assets/IMG_0385_1768772937370.png";
 import tireMedium from "@assets/IMG_0384_1768772937370.png";
 import tireSoft from "@assets/IMG_0383_1768772937370.png";
-import flagItaly from "@/assets/flag_italy.png";
-import flagBelgium from "@/assets/flag_belgium.png";
-import flagMonaco from "@/assets/flag_monaco.png";
-import flagJapan from "@/assets/flag_japan.png";
-import flagUK from "@/assets/flag_uk.png";
-import flagAustralia from "@/assets/flag_australia.png";
-import flagChina from "@/assets/flag_china.png";
-import flagBahrain from "@/assets/flag_bahrain.jpeg";
-import trackMelbourne from "@/assets/track_melbourne.png";
-import trackChina from "@/assets/track_china.png";
-import circuitMonzaRed from "@/assets/circuit_monza_red.png";
-import circuitMonzaBlack from "@/assets/circuit_monza_black.png";
-import circuitSuzukaRed from "@/assets/circuit_suzuka_red.png";
-import circuitSuzukaBlack from "@/assets/circuit_suzuka_black.png";
-import circuitMonacoRed from "@/assets/circuit_monaco_red.png";
-import circuitMonacoBlack from "@/assets/circuit_monaco_black.png";
-import circuitSilverstoneRed from "@/assets/circuit_silverstone_red.png";
-import circuitSilverstoneBlack from "@/assets/circuit_silverstone_black.png";
-import circuitSpaRed from "@/assets/circuit_spa_red.png";
-import circuitSpaBlack from "@/assets/circuit_spa_black.png";
-import circuitHungaryBlack from "@/assets/circuit_hungary_black.png";
-import trackBahrain from "@/assets/track_bahrain.png";
-import { CURRENT_GRAND_PRIX } from "@/lib/currentGrandPrix";
-import { weekendForRound, type GrandPrixWeekend } from "@/lib/grandPrixWeekends";
-import { parseWeekendRound } from "@/lib/seasonCalendar";
+import { featuredWeekend, weekendForRound, type GrandPrixWeekend } from "@/lib/grandPrixWeekends";
+import { CURRENT_ROUND, openRounds, parseWeekendRound } from "@/lib/seasonCalendar";
 import { getGrandPrixHistory } from "@/lib/grandPrixHistory";
 import simplyLovelyAudio from "@/assets/simply_lovely.m4a";
 import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
 import chooseTrackVideo from "@assets/choose_TRACK.mp4";
-
-const FLAG_IMAGES: { [circuitId: string]: string } = {
-  "monza": flagItaly,
-  "spa": flagBelgium,
-  "monaco": flagMonaco,
-  "suzuka": flagJapan,
-  "silverstone": flagUK,
-  [CURRENT_GRAND_PRIX.circuitId]: CURRENT_GRAND_PRIX.flagImage,
-  "bahrain": flagBahrain,
-};
-
-const CIRCUIT_MAP_IMAGES: { [circuitId: string]: { red: string; black: string } } = {
-  "monza": { red: circuitMonzaRed, black: circuitMonzaBlack },
-  "suzuka": { red: circuitSuzukaRed, black: circuitSuzukaBlack },
-  "monaco": { red: circuitMonacoRed, black: circuitMonacoBlack },
-  "silverstone": { red: circuitSilverstoneRed, black: circuitSilverstoneBlack },
-  "spa": { red: circuitSpaRed, black: circuitSpaBlack },
-  // Thin Spa-style line art for setup TRACK — not the thick Live Map ribbon.
-  "hungary": { red: circuitHungaryBlack, black: circuitHungaryBlack },
-  [CURRENT_GRAND_PRIX.circuitId]:
-    CURRENT_GRAND_PRIX.circuitId === 'hungary'
-      ? { red: circuitHungaryBlack, black: circuitHungaryBlack }
-      : { red: CURRENT_GRAND_PRIX.trackImage, black: CURRENT_GRAND_PRIX.trackImage },
-};
 
 // Custom checkered flag icon component
 const CheckeredFlag = ({ className }: { className?: string }) => (
@@ -135,13 +88,13 @@ const createGrandPrixCircuit = (op: string, weekend: GrandPrixWeekend): Circuit 
   paths: getCircuitPathsForId(weekend.circuitId),
 });
 
-const createFreePracticeCircuit = (op: string): Circuit => ({
-  id: CURRENT_GRAND_PRIX.circuitId,
-  name: CURRENT_GRAND_PRIX.name,
+const createFreePracticeCircuit = (op: string, weekend: GrandPrixWeekend): Circuit => ({
+  id: weekend.circuitId,
+  name: weekend.name,
   type: op,
   description: 'Free Practice',
   mapUrl: '',
-  paths: getCircuitPathsForId(CURRENT_GRAND_PRIX.circuitId),
+  paths: getCircuitPathsForId(weekend.circuitId),
 });
 
 const QUICK_RACE_INTRO_KEY = 'quickRaceIntroSeen';
@@ -149,13 +102,13 @@ const QUICK_RACE_INTRO_KEY = 'quickRaceIntroSeen';
 /** Free Practice session lengths; only the full 100 posts to the leaderboard. */
 const FP_LAP_OPTIONS = [25, 50, 100];
 
-const createQuickRaceCircuit = (op: string): Circuit => ({
-  id: CURRENT_GRAND_PRIX.circuitId,
-  name: CURRENT_GRAND_PRIX.name,
+const createQuickRaceCircuit = (op: string, weekend: GrandPrixWeekend): Circuit => ({
+  id: weekend.circuitId,
+  name: weekend.name,
   type: op,
   description: 'Quick Race',
   mapUrl: '',
-  paths: getCircuitPathsForId(CURRENT_GRAND_PRIX.circuitId),
+  paths: getCircuitPathsForId(weekend.circuitId),
 });
 
 const OPERATION_OPTIONS = [
@@ -266,13 +219,26 @@ export default function Game() {
   const isQuickRace = routeMode === 'quick-race';
   /**
    * A Grand Prix started from the Season Map carries `?round=N` and races that round's weekend.
-   * A missing, unknown or not-yet-open round falls back to this week's, so a typed URL can't
-   * start a locked round.
+   * A missing, unknown or not-yet-open round falls back to this week's round while a season runs;
+   * between seasons there is no such round, so the screen sends the player to the map instead.
    */
   const search = useSearch();
+  /**
+   * The featured weekend (the track of the day between seasons), read once per visit, so a
+   * session that crosses midnight keeps its track, board and personal best.
+   */
+  const [sessionWeekend] = useState(() => featuredWeekend());
+  /** Free Practice's TRACK row: starts on the featured round, can pick any open one. */
+  const [fpRound, setFpRound] = useState(() => sessionWeekend.round);
   const mapWeekend = routeMode === 'grand-prix' ? weekendForRound(parseWeekendRound(search) ?? 0) : undefined;
-  /** The round this screen runs. Free Practice and Quick Race always follow this week's. */
-  const gp = mapWeekend ?? CURRENT_GRAND_PRIX;
+  const weeklyWeekend = CURRENT_ROUND !== null ? weekendForRound(CURRENT_ROUND) : undefined;
+  /** A Grand Prix with no round to run (off-season, no `?round=`): redirected to `/map` below. */
+  const gpMissing = routeMode === 'grand-prix' && !mapWeekend && !weeklyWeekend;
+  /** The round this screen runs: the map's (or this week's) for a Grand Prix, the featured one for Quick Race, the TRACK row's for Free Practice. */
+  const gp: GrandPrixWeekend =
+    routeMode === 'grand-prix' ? (mapWeekend ?? weeklyWeekend ?? sessionWeekend)
+    : routeMode === 'quick-race' ? sessionWeekend
+    : (weekendForRound(fpRound) ?? sessionWeekend);
   /** Leaving a weekend started on the map goes back to its region there, so the new medal shows. */
   const exitHref = mapWeekend ? `/map?region=${mapWeekend.region}` : '/hub';
   const [raceMode, setRaceMode] = useState<'solo' | 'bot' | 'multiplayer'>('bot');
@@ -288,7 +254,7 @@ export default function Game() {
   );
   const currentDifficultyRef = useRef<Difficulty>('easy');
   const [selectedCircuit, setSelectedCircuit] = useState<Circuit | null>(() =>
-    routeMode === 'quick-race' ? createQuickRaceCircuit('Addition') : null,
+    routeMode === 'quick-race' ? createQuickRaceCircuit('Addition', gp) : null,
   );
   const [isPracticeMode, setIsPracticeMode] = useState(() => routeMode !== 'quick-race');
   const [isGrandPrix, setIsGrandPrix] = useState(() => routeMode === 'grand-prix');
@@ -828,7 +794,7 @@ export default function Game() {
       setRaceMode('bot');
       setSelectedOperation('Addition');
       setDifficultyMode('adaptive');
-      setSelectedCircuit(createQuickRaceCircuit('Addition'));
+      setSelectedCircuit(createQuickRaceCircuit('Addition', gp));
       setSelectedTab('race');
       setBotProgress(0);
       setBotLapResults([]);
@@ -848,7 +814,7 @@ export default function Game() {
     } else {
       setIsPracticeMode(true);
       setRaceMode('solo');
-      setSelectedCircuit(createFreePracticeCircuit(selectedOperation));
+      setSelectedCircuit(createFreePracticeCircuit(selectedOperation, gp));
       setSelectedTab('testing');
       setGameStatus('selecting');
     }
@@ -892,7 +858,7 @@ export default function Game() {
     if (isGrandPrix) {
       setSelectedCircuit(createGrandPrixCircuit(selectedOperation, gp));
     } else if (isPreSeasonTesting) {
-      setSelectedCircuit(createFreePracticeCircuit(selectedOperation));
+      setSelectedCircuit(createFreePracticeCircuit(selectedOperation, gp));
     }
     setGameStatus('selecting');
   };
@@ -990,7 +956,7 @@ export default function Game() {
   const chooseOperation = (op: string) => {
     setSelectedOperation(op);
     saveSetupOperation(op);
-    setSelectedCircuit(isGrandPrix ? createGrandPrixCircuit(op, gp) : createFreePracticeCircuit(op));
+    setSelectedCircuit(isGrandPrix ? createGrandPrixCircuit(op, gp) : createFreePracticeCircuit(op, gp));
   };
 
   const beginRace = () => {
@@ -1756,7 +1722,7 @@ export default function Game() {
       // Same fixed defaults, skip setup — straight back to lights.
       setSelectedOperation('Addition');
       setDifficultyMode('adaptive');
-      setSelectedCircuit(createQuickRaceCircuit('Addition'));
+      setSelectedCircuit(createQuickRaceCircuit('Addition', gp));
       setIsPracticeMode(false);
       setRaceMode('bot');
       setSelectedTab('race');
@@ -1768,7 +1734,7 @@ export default function Game() {
     // which meant re-picking mode and operation to race the same session again; the mode
     // now lives in the route, so the driver and circuit stay valid.
     setGameStatus('selecting');
-    setSelectedCircuit(isGrandPrix ? createGrandPrixCircuit(selectedOperation, gp) : createFreePracticeCircuit(selectedOperation));
+    setSelectedCircuit(isGrandPrix ? createGrandPrixCircuit(selectedOperation, gp) : createFreePracticeCircuit(selectedOperation, gp));
     setIsPracticeMode(true);
     setSelectedTab(isGrandPrix ? 'rw_practice' : 'testing');
     setRaceMode('solo');
@@ -2049,6 +2015,14 @@ export default function Game() {
     }
   }, [botFinished, overtakeActive]);
 
+  // Off-season a Grand Prix needs a round from the Season Map: a bare `/game/grand-prix`
+  // (an old link or bookmark) goes there instead.
+  useEffect(() => {
+    if (gpMissing) setLocation('/map', { replace: true });
+  }, [gpMissing, setLocation]);
+
+  if (gpMissing) return null;
+
   // The Grand Prix is open to everyone — the Superlicence is a badge, not a key.
   // This bypass only skips the weekend's phase order (practice → qualifying → race) on the dev server.
   const gpDevBypass = grandPrixDevBypass();
@@ -2080,6 +2054,16 @@ export default function Game() {
     ];
 
     const rows: SetupRowSpec[] = [
+      // Free Practice starts on the featured circuit; TRACK picks any open round of the season.
+      ...(isGrandPrix
+        ? []
+        : [{
+            id: 'track',
+            label: 'Track',
+            options: openRounds().map((r) => ({ id: String(r.round), label: r.name })),
+            selectedId: String(gp.round),
+            onSelect: (id: string) => setFpRound(parseInt(id, 10)),
+          }]),
       operationRow(selectedOperation, chooseOperation),
       // Grand Prix contributes no LEVEL row — it is always adaptive through Practice and
       // then locks for the rest of the weekend.
@@ -2106,7 +2090,7 @@ export default function Game() {
 
     const helpText = isGrandPrix
       ? `Practice (30 questions) always adjusts difficulty as you go. Your difficulty locks at the end of Practice for the rest of the weekend. Beat the bot in Qualifying for Pole Position — a 2-sector head start on Race Day. ${gp.welcomeBlurb}`
-      : 'Choose 25, 50 or 100 laps with Adaptive difficulty (or locked to a series) and no penalties. Box at any time to end your current stint — go back on track to start a new one. Every finished session saves a personal best on this device; only full 100-lap sessions post to the global Leaderboard.';
+      : `${CURRENT_ROUND === null ? 'Free Practice starts on the track of the day' : "Free Practice starts on this week's circuit"}: tap TRACK to race any circuit of the ${gp.season} season. Choose 25, 50 or 100 laps with Adaptive difficulty (or locked to a series) and no penalties. Box at any time to end your current stint — go back on track to start a new one. Every finished session saves a personal best on this device; only full 100-lap sessions post to the global Leaderboard.`;
 
     // Prefer the rotation's own stripped setup art; fall back to the briefing detail map.
     const setupDetailMap =
@@ -2193,17 +2177,22 @@ export default function Game() {
 
         <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-4 overflow-y-auto">
           <RaceSetupCard
-            motionKey={`${isGrandPrix ? 'gp' : 'fp'}-${gp.circuitId}-card`}
+            // Free Practice keeps one key so changing TRACK doesn't replay the card's entrance.
+            motionKey={isGrandPrix ? `gp-${gp.circuitId}-card` : 'fp-setup-card'}
             testId={`hero-card-${isGrandPrix ? '' : 'pst-'}${gp.circuitId}`}
             header={{
-              eyebrow: `Round ${gp.round} · ${isGrandPrix ? 'Grand Prix' : 'Free Practice'}`,
+              eyebrow: !isGrandPrix && CURRENT_ROUND === null && gp.round === sessionWeekend.round
+                ? 'Track of the day · Free Practice'
+                : `Round ${gp.round} · ${isGrandPrix ? 'Grand Prix' : 'Free Practice'}`,
               title: gp.name,
               flagSrc: gp.flagImage,
               phase: phaseTabs,
             }}
-            mapImageSrc={setupDetailMap ?? CIRCUIT_MAP_IMAGES[gp.circuitId]?.black ?? gp.trackImage}
+            mapImageSrc={setupDetailMap ?? gp.trackImage}
             invertMap={!setupDetailMap}
-            mapStageClass={gp.mapStageClass}
+            // Free Practice's TRACK row adds a fourth row, so on desktop widths its track art
+            // stands a little shorter and the Leaderboard link stays inside a 720px window.
+            mapStageClass={gp.mapStageClass ?? (isGrandPrix ? undefined : 'h-36 md:h-40')}
             rows={rows}
             readouts={isGrandPrix ? [{ label: 'Laps', value: String(raceLength) }] : undefined}
             start={{ ...start, onStart: handleStartRace }}

@@ -3,19 +3,20 @@
  * Grand Prix weekend and for the Season Map's pins.
  *
  * Pure (no asset imports, so the tests can load it): each round's flag and track art lives in
- * `grandPrixWeekends.ts`, which merges it with the row here. `CURRENT_GRAND_PRIX` is simply the
- * weekend for `CURRENT_ROUND`.
+ * `grandPrixWeekends.ts`, which merges it with the row here.
  *
- * The weekly rotation fills the next round's `weekend` (and its art) and bumps `CURRENT_ROUND`.
- * A round opens on the map once it is rotated to, not on its date, because its art and history
- * arrive with the rotation.
+ * Off-season (since 1.4.0) `CURRENT_ROUND` is `null`: every round with a `weekend` is open on
+ * the map, and Race Now, Free Practice, Lane Racer and Multiplayer start on the track of the day
+ * (`trackOfTheDay.ts`). To bring the weekly rotation back for a new season, fill the next round's
+ * `weekend` (and its art) and set `CURRENT_ROUND` to it: the map's red pin, the cabinet's
+ * "This week" slot and the Hub then follow that round again.
  */
 
 /** Calendar year. Weekend trophies are keyed by season and round. */
 export const CURRENT_SEASON = 2026;
 
-/** This week's round. */
-export const CURRENT_ROUND = 23;
+/** This week's round while a season is running; `null` between seasons (the track of the day takes over). */
+export const CURRENT_ROUND = null as number | null;
 
 export type MapRegion = 'americas' | 'europe' | 'middle-east' | 'asia-pacific';
 
@@ -40,7 +41,7 @@ export type WeekendText = {
   rainProbability: number;
   /** The real race distance; Race Day itself reads `SIM_LAP_COUNTS`, and a test keeps the two equal. */
   simLapCount: number;
-  /** CSS linear-gradient in the national flag's colours (the paddock's Weekend Briefing banner). */
+  /** CSS linear-gradient in the national flag's colours (the Hub's top banner). */
   gradient: string;
   /** Text colour on that banner: `#1a1a1a` for light or yellow gradients, `#ffffff` for saturated ones. */
   bannerTextColor: string;
@@ -80,7 +81,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.20, simLapCount: 58,
       gradient: 'linear-gradient(90deg, #012169 0%, #012169 45%, #FFFFFF 70%, #E4002B 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Melbourne, where the season starts on the roads around the lake at Albert Park, for the Australian Grand Prix.',
+      welcomeBlurb: 'We head to Melbourne, where the season starts on the roads around the lake at Albert Park, for the Australian Grand Prix.',
     },
   },
   {
@@ -90,7 +91,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.20, simLapCount: 56,
       gradient: 'linear-gradient(90deg, #CC0000 0%, #DD0000 50%, #FFD700 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Shanghai, whose track is shaped like the Chinese character "shang", for the Chinese Grand Prix.',
+      welcomeBlurb: 'We head to Shanghai, whose track is shaped like the Chinese character "shang", for the Chinese Grand Prix.',
     },
   },
   {
@@ -100,7 +101,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.42, simLapCount: 53,
       gradient: 'linear-gradient(90deg, #FFFFFF 0%, #BC002D 50%, #BC002D 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to Suzuka, the figure-of-eight track where the lap crosses over itself on a bridge, for the Japanese Grand Prix.',
+      welcomeBlurb: 'We head to Suzuka, the figure-of-eight track where the lap crosses over itself on a bridge, for the Japanese Grand Prix.',
     },
   },
   {
@@ -110,7 +111,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.15, simLapCount: 57,
       gradient: 'linear-gradient(90deg, #FF6B35 0%, #004E89 50%, #004E89 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Miami, racing around the Hard Rock Stadium in the Florida sunshine, for the Miami Grand Prix.',
+      welcomeBlurb: 'We head to Miami, racing around the Hard Rock Stadium in the Florida sunshine, for the Miami Grand Prix.',
     },
   },
   {
@@ -120,7 +121,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.40, simLapCount: 70,
       gradient: 'linear-gradient(90deg, #D52B1E 0%, #FFFFFF 50%, #D52B1E 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to Montreal, on an island in the St Lawrence River, where the last corner ends at the famous Wall of Champions, for the Canadian Grand Prix.',
+      welcomeBlurb: 'We head to Montreal, on an island in the St Lawrence River, where the last corner ends at the famous Wall of Champions, for the Canadian Grand Prix.',
     },
   },
   {
@@ -130,7 +131,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.25, simLapCount: 78,
       gradient: 'linear-gradient(90deg, #CE1126 0%, #FFFFFF 50%, #CE1126 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we take you to the Circuit de Monaco, the narrow street track that winds past the harbour and through a tunnel, for the Monaco Grand Prix.',
+      welcomeBlurb: 'We take you to the Circuit de Monaco, the narrow street track that winds past the harbour and through a tunnel, for the Monaco Grand Prix.',
     },
   },
   {
@@ -140,7 +141,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.10, simLapCount: 66,
       gradient: 'linear-gradient(90deg, #AA151B 0%, #F1BF00 50%, #AA151B 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we take you to the Circuit de Barcelona-Catalunya, the track every team knows by heart from testing, for the Barcelona-Catalunya Grand Prix.',
+      welcomeBlurb: 'We take you to the Circuit de Barcelona-Catalunya, the track every team knows by heart from testing, for the Barcelona-Catalunya Grand Prix.',
     },
   },
   {
@@ -150,7 +151,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.35, simLapCount: 70,
       gradient: 'linear-gradient(90deg, #ED2939 0%, #FFFFFF 50%, #ED2939 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to the Red Bull Ring in the Styrian mountains for the Austrian Grand Prix.',
+      welcomeBlurb: 'We head to the Red Bull Ring in the Styrian mountains for the Austrian Grand Prix.',
     },
   },
   {
@@ -160,7 +161,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.45, simLapCount: 52,
       gradient: 'linear-gradient(90deg, #012169 0%, #FFFFFF 50%, #C8102E 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to Silverstone, the fast, sweeping home of British motorsport, for the British Grand Prix.',
+      welcomeBlurb: 'We head to Silverstone, the fast, sweeping home of British motorsport, for the British Grand Prix.',
     },
   },
   {
@@ -170,7 +171,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.55, simLapCount: 44,
       gradient: 'linear-gradient(90deg, #000000 0%, #FDDA24 50%, #EF3340 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to Spa-Francorchamps, the longest and most dramatic lap on the calendar, for the Belgian Grand Prix.',
+      welcomeBlurb: 'We head to Spa-Francorchamps, the longest and most dramatic lap on the calendar, for the Belgian Grand Prix.',
     },
   },
   {
@@ -180,7 +181,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.25, simLapCount: 70,
       gradient: 'linear-gradient(90deg, #CE2939 0%, #FFFFFF 50%, #477050 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to the Hungaroring near Budapest — a tight, twisty lap that rewards precision and patience — for the Hungarian Grand Prix.',
+      welcomeBlurb: 'We head to the Hungaroring near Budapest — a tight, twisty lap that rewards precision and patience — for the Hungarian Grand Prix.',
     },
   },
   {
@@ -190,7 +191,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.40, simLapCount: 72,
       gradient: 'linear-gradient(90deg, #AE1C28 0%, #FFFFFF 50%, #21468B 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to Circuit Zandvoort in the seaside dunes of the Netherlands — a short, banked rollercoaster by the North Sea — for the Dutch Grand Prix.',
+      welcomeBlurb: 'We head to Circuit Zandvoort in the seaside dunes of the Netherlands — a short, banked rollercoaster by the North Sea — for the Dutch Grand Prix.',
     },
   },
   {
@@ -200,7 +201,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.20, simLapCount: 53,
       gradient: 'linear-gradient(90deg, #008C45 0%, #FFFFFF 50%, #CD212A 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to the Autodromo Nazionale di Monza — the Temple of Speed, just north of Milan — for the Italian Grand Prix.',
+      welcomeBlurb: 'We head to the Autodromo Nazionale di Monza — the Temple of Speed, just north of Milan — for the Italian Grand Prix.',
     },
   },
   {
@@ -210,7 +211,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.10, simLapCount: 57,
       gradient: 'linear-gradient(90deg, #AA151B 0%, #F1BF00 50%, #AA151B 100%)',
       bannerTextColor: '#1a1a1a',
-      welcomeBlurb: 'This week we head to Madrid — a brand-new street circuit around the IFEMA exhibition centre — for the Spanish Grand Prix.',
+      welcomeBlurb: 'We head to Madrid — a brand-new street circuit around the IFEMA exhibition centre — for the Spanish Grand Prix.',
     },
   },
   {
@@ -220,7 +221,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.15, simLapCount: 51,
       gradient: 'linear-gradient(90deg, #00B9E4 0%, #EF3340 50%, #509E2F 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Baku — a street circuit that squeezes through the old castle walls before a two-kilometre blast along the Caspian seafront — for the Azerbaijan Grand Prix.',
+      welcomeBlurb: 'We head to Baku — a street circuit that squeezes through the old castle walls before a two-kilometre blast along the Caspian seafront — for the Azerbaijan Grand Prix.',
     },
   },
   {
@@ -230,7 +231,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.50, simLapCount: 56,
       gradient: 'linear-gradient(90deg, #010066 0%, #CC0001 50%, #FFFFFF 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Sepang, near Kuala Lumpur — back on the calendar for the first time since 2017, with two long straights side by side and tropical storms that can roll in within minutes — for the Malaysia Grand Prix.',
+      welcomeBlurb: 'We head to Sepang, near Kuala Lumpur — back on the calendar for the first time since 2017, with two long straights side by side and tropical storms that can roll in within minutes — for the Malaysia Grand Prix.',
     },
   },
   {
@@ -240,7 +241,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.30, simLapCount: 62,
       gradient: 'linear-gradient(90deg, #ED2939 0%, #ED2939 45%, #FFFFFF 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Singapore — home of Formula 1’s first night race, where floodlights light up the streets around Marina Bay as the cars race between the skyscrapers — for the Singapore Grand Prix.',
+      welcomeBlurb: 'We head to Singapore — home of Formula 1’s first night race, where floodlights light up the streets around Marina Bay as the cars race between the skyscrapers — for the Singapore Grand Prix.',
     },
   },
   {
@@ -250,7 +251,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.20, simLapCount: 56,
       gradient: 'linear-gradient(90deg, #0A3161 0%, #0A3161 40%, #B31942 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Austin, Texas — where the cars charge up a steep hill into Turn 1 and snake through fast esses at the Circuit of the Americas — for the United States Grand Prix.',
+      welcomeBlurb: 'We head to Austin, Texas — where the cars charge up a steep hill into Turn 1 and snake through fast esses at the Circuit of the Americas — for the United States Grand Prix.',
     },
   },
   {
@@ -260,7 +261,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.15, simLapCount: 71,
       gradient: 'linear-gradient(90deg, #006847 0%, #006847 40%, #CE1126 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Mexico City — racing more than 2,200 metres up in thin air and right through a baseball stadium full of cheering fans at the Autódromo Hermanos Rodríguez — for the Mexico City Grand Prix.',
+      welcomeBlurb: 'We head to Mexico City — racing more than 2,200 metres up in thin air and right through a baseball stadium full of cheering fans at the Autódromo Hermanos Rodríguez — for the Mexico City Grand Prix.',
     },
   },
   {
@@ -270,7 +271,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.50, simLapCount: 71,
       gradient: 'linear-gradient(90deg, #009C3B 0%, #009C3B 40%, #FFDF00 75%, #002776 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to São Paulo — to Interlagos, which means "between the lakes", a hilly lap that runs anticlockwise and where a sudden rainstorm can turn the whole race upside down — for the São Paulo Grand Prix.',
+      welcomeBlurb: 'We head to São Paulo — to Interlagos, which means "between the lakes", a hilly lap that runs anticlockwise and where a sudden rainstorm can turn the whole race upside down — for the São Paulo Grand Prix.',
     },
   },
   {
@@ -280,7 +281,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.10, simLapCount: 50,
       gradient: 'linear-gradient(90deg, #B31942 0%, #6A1B9A 50%, #0A3161 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Las Vegas — racing at night under the neon lights, flat out down the famous Strip past giant glowing hotels and the huge Sphere — for the Las Vegas Grand Prix.',
+      welcomeBlurb: 'We head to Las Vegas — racing at night under the neon lights, flat out down the famous Strip past giant glowing hotels and the huge Sphere — for the Las Vegas Grand Prix.',
     },
   },
   {
@@ -290,7 +291,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.05, simLapCount: 57,
       gradient: 'linear-gradient(90deg, #5E0E26 0%, #8A1538 50%, #FFFFFF 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Qatar — a night race under bright floodlights in the desert, on a fast, flowing track first built for motorbikes, with a main straight more than a kilometre long — for the Qatar Grand Prix.',
+      welcomeBlurb: 'We head to Qatar — a night race under bright floodlights in the desert, on a fast, flowing track first built for motorbikes, with a main straight more than a kilometre long — for the Qatar Grand Prix.',
     },
   },
   {
@@ -300,7 +301,7 @@ export const SEASON_CALENDAR: readonly CalendarRound[] = [
       rainProbability: 0.02, simLapCount: 58,
       gradient: 'linear-gradient(90deg, #C8102E 0%, #00843D 50%, #000000 100%)',
       bannerTextColor: '#ffffff',
-      welcomeBlurb: 'This week we head to Abu Dhabi — the last race of the season, a twilight race that starts in daylight and finishes under floodlights, where the cars leave the pits through a tunnel under the track — for the Abu Dhabi Grand Prix.',
+      welcomeBlurb: 'We head to Abu Dhabi — the last race of the season, a twilight race that starts in daylight and finishes under floodlights, where the cars leave the pits through a tunnel under the track — for the Abu Dhabi Grand Prix.',
     },
   },
 ];
@@ -309,10 +310,9 @@ export function calendarRound(round: number): CalendarRound | undefined {
   return SEASON_CALENDAR.find((r) => r.round === round);
 }
 
-/** A round can be raced once it has been rotated to: up to this week, with its weekend filled in. */
+/** A round can be raced once its weekend is filled in; the rotation fills it when it reaches the round. */
 export function isRoundOpen(round: number): boolean {
-  const row = calendarRound(round);
-  return !!row && row.round <= CURRENT_ROUND && !!row.weekend;
+  return !!calendarRound(round)?.weekend;
 }
 
 /** The open rounds, in calendar order. */

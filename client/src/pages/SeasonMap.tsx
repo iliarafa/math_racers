@@ -420,14 +420,19 @@ export default function SeasonMap() {
               {tier}
             </span>
           ))}
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full" style={{ backgroundColor: F1_RED }} />
-            This week
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full border-2 border-dashed border-white/35" />
-            Coming up
-          </span>
+          {/* Between seasons no pin is this week's and every round is open, so these two keys hide. */}
+          {CURRENT_ROUND !== null && (
+            <span className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full" style={{ backgroundColor: F1_RED }} />
+              This week
+            </span>
+          )}
+          {openCount < SEASON_CALENDAR.length && (
+            <span className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full border-2 border-dashed border-white/35" />
+              Coming up
+            </span>
+          )}
         </div>
 
         {/* Status line: what the pointer is on, or the season so far. */}

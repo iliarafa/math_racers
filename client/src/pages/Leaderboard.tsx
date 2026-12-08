@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { GameLayout } from "@/components/layout/GameLayout";
-import { CURRENT_GRAND_PRIX } from "@/lib/currentGrandPrix";
-import { SEASON_CALENDAR, openRounds } from "@/lib/seasonCalendar";
+import { featuredWeekend } from "@/lib/grandPrixWeekends";
+import { CURRENT_ROUND, SEASON_CALENDAR, openRounds } from "@/lib/seasonCalendar";
 import { CIRCUITS, loadSetupOperation, useGameState } from "@/lib/gameLogic";
 import {
   LEADERBOARD_OPERATIONS,
@@ -45,11 +45,16 @@ const DIFFICULTY_LABELS: Record<string, string> = {
   pro: 'Pro',
 };
 
-// Every round raced so far this season (any of them can be raced from the Season Map), newest first.
-const pickerIds = circuitPickerIds(CURRENT_GRAND_PRIX.circuitId, openRounds().map((r) => r.circuitId).reverse());
+/**
+ * Every open round's circuit, the featured one first (the track of the day between seasons). The
+ * rest run in calendar order off-season, newest first while a season runs. Built per visit.
+ */
+function leaderboardPickerIds(featuredId: string): string[] {
+  const ids = openRounds().map((r) => r.circuitId);
+  return circuitPickerIds(featuredId, CURRENT_ROUND === null ? ids : ids.reverse());
+}
 
 function circuitLabel(id: string): string {
-  if (id === CURRENT_GRAND_PRIX.circuitId) return CURRENT_GRAND_PRIX.circuitName;
   const fromCalendar = SEASON_CALENDAR.find((r) => r.circuitId === id);
   if (fromCalendar) return fromCalendar.circuitName;
   const fromCircuits = CIRCUITS.find((c) => c.id === id);
@@ -66,9 +71,11 @@ function formatTime(ms: number) {
 
 export default function Leaderboard() {
   const { state } = useGameState();
+  const [featuredId] = useState(() => featuredWeekend().circuitId);
+  const [pickerIds] = useState(() => leaderboardPickerIds(featuredId));
   const initial = resolveLeaderboardView({
     search: window.location.search,
-    currentCircuitId: CURRENT_GRAND_PRIX.circuitId,
+    currentCircuitId: featuredId,
     persistedOperation: loadSetupOperation(),
   });
   const [activeTab, setActiveTab] = useState<LeaderboardTab>(initial.tab);

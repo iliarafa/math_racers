@@ -2,11 +2,14 @@ import { useRef, useState } from "react";
 import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { GameLayout } from "@/components/layout/GameLayout";
-import { CURRENT_GRAND_PRIX } from "@/lib/currentGrandPrix";
+import { CURRENT_SEASON, SEASON_CALENDAR } from "@/lib/seasonCalendar";
 import { REACTION_LICENCE_MS } from "@/lib/drivingSchoolLicence";
 
 /** The GP config stores the name uppercase (MADRID) for HUD labels; prose wants Madrid. */
-const gpTitleCase = (name: string) => name.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+/** Race Day's shortest and longest race distance across the season's circuits. */
+const raceDistances = SEASON_CALENDAR.flatMap((r) => (r.weekend ? [{ laps: r.weekend.simLapCount, circuit: r.circuitName }] : []));
+const shortestRace = raceDistances.reduce((a, b) => (b.laps < a.laps ? b : a));
+const longestRace = raceDistances.reduce((a, b) => (b.laps > a.laps ? b : a));
 
 interface Article {
   id: string;
@@ -37,7 +40,7 @@ const chapters: Chapter[] = [
         details: [
           "#Math",
           "You choose the math operation — Addition, Subtraction, Multiplication, Division, or Variables — wherever a race has a MATH selector (Free Practice, Grand Prix, Lane Racer, Multiplayer)",
-          "Every race this week runs at the current Grand Prix circuit — Lane Racer and Multiplayer follow the calendar too, so there is no track to pick",
+          "Race Now races the track of the day — a different 2026 circuit every day, the same one for everyone. Free Practice, Lane Racer and Multiplayer start there too, and their TRACK row picks any of the season's circuits",
           "#Difficulty",
           "Karting through F1 use kid-sized number ranges (Adaptive soft-caps at F1):",
           "Karting — addition/subtraction about 1 to 10; times tables up to 5",
@@ -115,9 +118,9 @@ const chapters: Chapter[] = [
       {
         id: "race-now",
         title: "Race Now",
-        description: "One tap from the Paddock straight to the grid — a 20-lap race against the bot at this week's Grand Prix circuit.",
+        description: "One tap from the Paddock straight to the grid — a 20-lap race against the bot at the track of the day.",
         details: [
-          "No setup — the race starts immediately at the current Grand Prix circuit",
+          "No setup — the race starts immediately at the track of the day, which changes at midnight",
           "Addition questions with Adaptive difficulty (starts at Karting, adjusts as you go)",
           "No power-ups — pure racing",
         ],
@@ -125,13 +128,13 @@ const chapters: Chapter[] = [
       {
         id: "grand-prix",
         title: "Grand Prix",
-        description: `A full race weekend at the ${CURRENT_GRAND_PRIX.circuitName} (Round ${CURRENT_GRAND_PRIX.round}, ${gpTitleCase(CURRENT_GRAND_PRIX.name)} Grand Prix) with three sequential phases.`,
+        description: `A full race weekend at any circuit of the ${CURRENT_SEASON} season — pick a round on the Map — with three sequential phases.`,
         details: [
           "Open to everyone — Driving School sharpens your maths first, but it is not required",
           "Select your math operation, then progress through Practice, Qualifying, and Race Day",
           "Practice (30 questions) — always Adaptive; difficulty adjusts as you go (no Adaptive/Locked toggle)",
           "Qualifying (20 questions) — difficulty locks at the level reached in Practice and determines pole position",
-          `Race Day (full race distance — ${CURRENT_GRAND_PRIX.simLapCount} laps at the ${CURRENT_GRAND_PRIX.circuitName}) — uses the Practice lock; pole position grants a 2-sector head start on your first correct answer`,
+          `Race Day (the circuit's full race distance — from ${shortestRace.laps} laps at the ${shortestRace.circuit} to ${longestRace.laps} at the ${longestRace.circuit}) — uses the Practice lock; pole position grants a 2-sector head start on your first correct answer`,
           "Finish Race Day to win the weekend's trophy — bronze for finishing, silver for beating the bot, gold for pole and the win",
           "On iPad the whole weekend runs in landscape — hold the iPad sideways when the lights are about to start",
           "Power-ups (OVERTAKE and AERO) are on for Practice, Qualifying, and Race Day",
@@ -142,6 +145,7 @@ const chapters: Chapter[] = [
         title: "Free Practice",
         description: "Free Practice is available to everyone — no purchase required. Select any math operation and a session of 25, 50, or 100 laps.",
         details: [
+          "Track — starts on the track of the day; tap TRACK to race any circuit of the season.",
           "Adaptive (default) — difficulty adjusts from your speed and accuracy (starts at Karting, soft-caps at F1).",
           "Locked — pick Karting / F3 / F2 / F1 / Pro; level stays fixed for the session (no promotion or demotion).",
           "No penalties — wrong answers don't count against you.",
@@ -160,7 +164,7 @@ const chapters: Chapter[] = [
             ["F3", "1.5×"],
             ["F2", "2.0×"],
             ["F1", "3.0×"],
-            ["Pro", "3.5×"],
+            ["Pro", "3.0×"],
           ],
         },
       },
@@ -169,7 +173,7 @@ const chapters: Chapter[] = [
         title: "Lane Racer",
         description: "Arcade lane racing — pick the correct answer lane as numbers scroll toward you. Found under DRIVING SCHOOL in the Paddock.",
         details: [
-          "Choose team, operation, and level before you start — the track is this week's Grand Prix circuit",
+          "Choose track, team, operation, and level before you start — the track starts on the track of the day",
           "Level — Adaptive (default, Karting→F1) or Locked Karting / F3 / F2 / F1 / Pro; Adaptive adjusts during the race, Locked stays fixed",
           "Car speed scales with level (Karting slowest → F1 fastest); Pro uses F1 speed. Adaptive applies speed changes on the next question after a promote/demote",
           "Chase Cam — optional 3D chase view",
@@ -205,7 +209,7 @@ const chapters: Chapter[] = [
         description: "Three public boards — Free Practice, Grand Prix and Quick Race. One best per Grand Prix per operation. Mixed operations are never ranked together.",
         details: [
           "#Free Practice",
-          "Complete 100 laps on the current Grand Prix circuit to submit",
+          "Complete 100 laps to submit — each circuit has its own board",
           "25-lap and 50-lap sessions do not post",
           "Every finished session — 25, 50 or 100 laps — still saves a personal best on your device",
           "One best per Grand Prix per operation — a higher score replaces, a worse one does not",
@@ -406,7 +410,7 @@ export default function Regulations() {
           className="text-xs tracking-widest uppercase text-white/60 mt-1"
           style={{ fontFamily: "Oxanium, sans-serif" }}
         >
-          2026 Season
+          {CURRENT_SEASON} Season
         </p>
       </div>
 

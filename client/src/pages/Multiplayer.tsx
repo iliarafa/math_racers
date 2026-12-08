@@ -24,6 +24,7 @@ import { Paywall } from "@/components/Paywall";
 // Import assets for track selection
 import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
 import { CIRCUIT_MENU_ART, MENU_CIRCUITS } from "@/lib/circuitMenuArt";
+import { featuredWeekend } from "@/lib/grandPrixWeekends";
 import confetti from "canvas-confetti";
 
 // Custom checkered flag icon component
@@ -125,9 +126,12 @@ export default function Multiplayer() {
   // Desktop and laptop browsers render the two-pane race instead of the phone stack.
   const isDesktop = useLayoutMode() === 'desktop';
   const keyEcho = useKeyEcho(isDesktop && gameStatus === 'racing');
-  // Default to the first menu circuit — while the picker is locked (LOCK_MENU_TO_CURRENT_GP)
-  // that is the current GP, so the header/silhouette and the created room match the locked pick.
-  const [selectedCircuit, setSelectedCircuit] = useState<Circuit | null>(MENU_CIRCUITS[0] ?? CIRCUITS[0]);
+  // Start on the featured circuit (the track of the day between seasons), read once per visit;
+  // the TRACK row can pick any other.
+  const [selectedCircuit, setSelectedCircuit] = useState<Circuit | null>(() => {
+    const featuredId = featuredWeekend().circuitId;
+    return MENU_CIRCUITS.find((c) => c.id === featuredId) ?? MENU_CIRCUITS[0] ?? CIRCUITS[0];
+  });
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(KARTING_DRIVER);
   const [selectedOperation, setSelectedOperation] = useState('Addition');
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -1495,8 +1499,8 @@ export default function Multiplayer() {
       ? [{
           id: 'track',
           label: 'Track',
-          // Only circuits with proper thin-line art are selectable — see circuitMenuArt.ts.
-          // The hero band shows the silhouette and updates as you cycle.
+          // Every 2026 circuit, in calendar order — see circuitMenuArt.ts.
+          // The hero band shows the track art and updates as you cycle.
           options: MENU_CIRCUITS.map((c) => ({ id: c.id, label: c.name })),
           selectedId: displayCircuit.id,
           onSelect: (id) => {

@@ -4,7 +4,8 @@ import { motion } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
 import { useGameState, RACE_LENGTH } from "@/lib/gameLogic";
 import { playCarouselClick } from "@/lib/uiSound";
-import { CURRENT_GRAND_PRIX } from "@/lib/currentGrandPrix";
+import { useFeaturedWeekend } from "@/hooks/use-featured-weekend";
+import { CURRENT_ROUND, CURRENT_SEASON, SEASON_CALENDAR, openRounds } from "@/lib/seasonCalendar";
 import { getLicenceStatus, REACTION_LICENCE_MS, shouldCelebrateSuperlicence } from "@/lib/drivingSchoolLicence";
 import { SuperlicenceSplash } from "@/components/SuperlicenceSplash";
 import { DrivingSchoolWhatsNew } from "@/components/DrivingSchoolWhatsNew";
@@ -24,7 +25,7 @@ const hubCardStyle: React.CSSProperties = {
   transition: 'all 0.2s ease',
 };
 
-/** Glass card with a red leading edge — primary without competing with the briefing banner. */
+/** Glass card with a red leading edge — primary without competing with the track-of-the-day banner. */
 const quickRaceCardStyle: React.CSSProperties = {
   ...hubCardStyle,
   borderLeft: '3px solid #e10600',
@@ -150,12 +151,16 @@ type HubView = 'paddock' | 'weekend' | 'school';
 /**
  * The Paddock — multi-level mode menu.
  *
- * Menu A: Weekend Briefing, RACE NOW (quick race), RACE WEEKEND, DRIVING SCHOOL, Garage.
- * RACE WEEKEND: Free Practice, Grand Prix.
+ * Menu A: the track-of-the-day banner (starts a quick race there), RACE NOW (quick race),
+ * DRIVING SCHOOL, RACE WEEKEND, MAP, GARAGE.
+ * RACE WEEKEND: Free Practice, Grand Prix (between seasons it opens the Season Map).
  * DRIVING SCHOOL: Flashcards, Reaction Test, Lane Racer.
  */
 export default function Hub() {
   const { state, settleMilestones } = useGameState();
+  /** The track of the day between seasons (this week's round while one runs); rolls over at midnight. */
+  const today = useFeaturedWeekend();
+  const offSeason = CURRENT_ROUND === null;
   const [view, setView] = useState<HubView>(() => {
     try {
       return new URLSearchParams(window.location.search).get('school') === '1' ? 'school' : 'paddock';
@@ -259,25 +264,26 @@ export default function Hub() {
           {view === 'paddock' && (
             <>
               <Link
-                href="/grand-prix"
+                href="/game/quick-race"
                 onClick={() => { if (state.soundEnabled) playCarouselClick(); }}
-                data-testid="link-weekend-briefing"
+                data-testid="link-track-of-the-day"
+                aria-label={`Race ${offSeason ? "today's track" : "this week's track"}: ${today.name}`}
                 className="web-hover-brighten"
                 style={{
-                  background: CURRENT_GRAND_PRIX.gradient,
+                  background: today.gradient,
                   borderRadius: '14px',
                   padding: '14px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '12px',
-                  color: CURRENT_GRAND_PRIX.bannerTextColor,
+                  color: today.bannerTextColor,
                   boxShadow: '0 6px 24px rgba(0,0,0,0.25)',
                   textDecoration: 'none',
                 }}
               >
                 <img
-                  src={CURRENT_GRAND_PRIX.flagImage}
-                  alt={`${CURRENT_GRAND_PRIX.country} flag`}
+                  src={today.flagImage}
+                  alt={`${today.country} flag`}
                   style={{
                     width: 30,
                     height: 22,
@@ -293,14 +299,14 @@ export default function Hub() {
                     lineHeight: 1.1,
                     fontFamily: 'Oxanium, sans-serif',
                     // White text needs a soft edge over light gradient stops (e.g. Baku's light blue).
-                    textShadow: CURRENT_GRAND_PRIX.bannerTextColor === '#1a1a1a' ? undefined : '0 1px 2px rgba(0,0,0,0.35)',
+                    textShadow: today.bannerTextColor === '#1a1a1a' ? undefined : '0 1px 2px rgba(0,0,0,0.35)',
                   }}
                 >
                   <div style={{ fontSize: '9px', letterSpacing: '0.3em', fontWeight: 800, opacity: 0.85 }}>
-                    WEEKEND BRIEFING
+                    {offSeason ? 'TRACK OF THE DAY' : 'THIS WEEK'}
                   </div>
                   <div style={{ fontSize: '18px', fontWeight: 900, letterSpacing: '0.06em', marginTop: '2px' }}>
-                    {CURRENT_GRAND_PRIX.name}
+                    {today.name}
                   </div>
                 </div>
               </Link>
@@ -308,7 +314,7 @@ export default function Hub() {
               <HubCard
                 href="/game/quick-race"
                 title="RACE NOW"
-                subtitle={`${CURRENT_GRAND_PRIX.circuitName} · ${RACE_LENGTH} LAPS`}
+                subtitle={`${today.circuitName} · ${RACE_LENGTH} LAPS`}
                 testId="link-quick-race"
                 soundEnabled={state.soundEnabled}
                 style={quickRaceCardStyle}
@@ -335,7 +341,7 @@ export default function Hub() {
               <HubCard
                 href="/map"
                 title="MAP"
-                subtitle={`${CURRENT_GRAND_PRIX.season} SEASON · ANY RACED ROUND`}
+                subtitle={`${CURRENT_SEASON} SEASON · ${openRounds().length === SEASON_CALENDAR.length ? `ALL ${SEASON_CALENDAR.length} ROUNDS` : 'ANY RACED ROUND'}`}
                 testId="link-map"
                 soundEnabled={state.soundEnabled}
               />
@@ -356,15 +362,15 @@ export default function Hub() {
               <HubCard
                 href="/game/free-practice"
                 title="FREE PRACTICE"
-                subtitle={CURRENT_GRAND_PRIX.circuitName}
+                subtitle={today.circuitName}
                 testId="link-free-practice"
                 soundEnabled={state.soundEnabled}
               />
 
               <HubCard
-                href="/game/grand-prix"
+                href={offSeason ? '/map' : '/game/grand-prix'}
                 title="GRAND PRIX"
-                subtitle={`ROUND ${CURRENT_GRAND_PRIX.round}`}
+                subtitle={offSeason ? 'PICK A ROUND ON THE MAP' : `ROUND ${today.round}`}
                 testId="link-grand-prix"
                 soundEnabled={state.soundEnabled}
               />

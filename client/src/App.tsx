@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -29,7 +29,6 @@ import Regulations from "@/pages/Regulations";
 import RacerLog from "@/pages/RacerLog";
 import Leaderboard from "@/pages/Leaderboard";
 import LaneRacer from "@/pages/LaneRacer";
-import GrandPrixInfo from "@/pages/GrandPrixInfo";
 import Hub from "@/pages/Hub";
 import DevCircuitMaps from "@/pages/DevCircuitMaps";
 import DrivingSchool from "@/pages/DrivingSchool";
@@ -46,7 +45,8 @@ function Router() {
       <Route path="/game" component={Game} />
       <Route path="/garage" component={Garage} />
       <Route path="/strategy" component={StrategyGuide} />
-      <Route path="/grand-prix" component={GrandPrixInfo} />
+      {/* The Weekend Briefing was retired in 1.4.0; old links land on the Season Map. */}
+      <Route path="/grand-prix"><Redirect to="/map" replace /></Route>
       <Route path="/driving-school" component={DrivingSchool} />
       <Route path="/reaction" component={ReactionTest} />
       <Route path="/multiplayer" component={Multiplayer} />

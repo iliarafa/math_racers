@@ -1,4 +1,6 @@
-import { CURRENT_SEASON, calendarRound, isRoundOpen, type MapRegion } from '@/lib/seasonCalendar';
+import { CURRENT_SEASON, SEASON_CALENDAR, calendarRound, isRoundOpen, type MapRegion } from '@/lib/seasonCalendar';
+import { featuredRound } from '@/lib/trackOfTheDay';
+import { localDayString } from '@/lib/dailyStreak';
 
 import trackMelbourne from '@/assets/track_melbourne.png';
 import trackChina from '@/assets/track_china.png';
@@ -71,7 +73,7 @@ import flagUAE from '@/assets/flag_uae.png';
 
 /**
  * A raced round's art, keyed by circuitId. Flags are imported here directly, not from
- * `CIRCUIT_MENU_ART`: circuitMenuArt imports currentGrandPrix, which is built from this file.
+ * `CIRCUIT_MENU_ART`: circuitMenuArt is built from this file's `ALL_WEEKENDS`.
  */
 type WeekendArt = {
   /** DARK transparent silhouette; the setup card inverts it when there is no colour map. */
@@ -155,4 +157,24 @@ export function weekendForRound(round: number): GrandPrixWeekend | undefined {
     welcomeBlurb: row.weekend.welcomeBlurb,
     mapStageClass: row.weekend.mapStageClass,
   };
+}
+
+/** Look up any 2026 circuit's weekend config + art by circuitId. */
+export function weekendForCircuitId(circuitId: string): GrandPrixWeekend | undefined {
+  const row = SEASON_CALENDAR.find((r) => r.circuitId === circuitId);
+  return row ? weekendForRound(row.round) : undefined;
+}
+
+/** Every open weekend in 2026 calendar order (Rounds 1–23). */
+export const ALL_WEEKENDS: readonly GrandPrixWeekend[] = SEASON_CALENDAR
+  .map((r) => weekendForRound(r.round))
+  .filter((w): w is GrandPrixWeekend => Boolean(w));
+
+/**
+ * The weekend the app features on `day` (local YYYY-MM-DD): this week's round while a season
+ * runs, the track of the day between seasons. Never undefined. Call it when rendering, never at
+ * module level, or the day would freeze at launch.
+ */
+export function featuredWeekend(day: string = localDayString()): GrandPrixWeekend {
+  return weekendForRound(featuredRound(day)) ?? ALL_WEEKENDS[0];
 }

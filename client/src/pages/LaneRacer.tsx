@@ -32,7 +32,7 @@ import type { LaneRacerEngineRef } from "@/lib/laneRacerController3d";
 import { paceDifficultyForSpeed } from "@/lib/laneRacerHud";
 import { FOG_COLOR } from "@/components/lane-racer/atmosphere";
 import { TEAMS, TEAM_SVGS, type TeamId } from "@/lib/carSvgs";
-import { CURRENT_GRAND_PRIX } from "@/lib/currentGrandPrix";
+import { featuredWeekend } from "@/lib/grandPrixWeekends";
 import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
 import { CIRCUIT_MENU_ART, MENU_CIRCUITS } from "@/lib/circuitMenuArt";
 
@@ -69,18 +69,19 @@ for (const team of TEAMS) {
   TEAM_PREVIEW_URLS[team.id] = URL.createObjectURL(new Blob([TEAM_SVGS[team.id]], { type: 'image/svg+xml' }));
 }
 
-// Only circuits with proper thin-line art are selectable — see circuitMenuArt.ts.
+// Every 2026 circuit, in calendar order — see circuitMenuArt.ts.
 const CIRCUIT_OPTIONS = MENU_CIRCUITS.map(c => ({
   id: c.id,
   name: c.name,
   type: c.type,
 }));
 
-/** Default track drum to the current GP weekend circuit. */
-const DEFAULT_CIRCUIT_INDEX = (() => {
-  const i = CIRCUIT_OPTIONS.findIndex((c) => c.id === CURRENT_GRAND_PRIX.circuitId);
+/** The track drum starts on the featured circuit (the track of the day between seasons), read per visit. */
+function defaultCircuitIndex(): number {
+  const featuredId = featuredWeekend().circuitId;
+  const i = CIRCUIT_OPTIONS.findIndex((c) => c.id === featuredId);
   return i >= 0 ? i : 0;
-})();
+}
 
 let audioCtx: AudioContext | null = null;
 function getAudioCtx() {
@@ -111,8 +112,9 @@ export default function LaneRacer() {
   // Desktop and laptop browsers: steering key legend over the canvas.
   const isDesktop = useLayoutMode() === 'desktop';
   const keyEcho = useKeyEcho(isDesktop && gameStatus === 'racing');
-  const [selectedCircuit, setSelectedCircuit] = useState(CIRCUIT_OPTIONS[DEFAULT_CIRCUIT_INDEX]);
-  const [currentCircuitIndex, setCurrentCircuitIndex] = useState(DEFAULT_CIRCUIT_INDEX);
+  const [initialCircuitIndex] = useState(defaultCircuitIndex);
+  const [selectedCircuit, setSelectedCircuit] = useState(CIRCUIT_OPTIONS[initialCircuitIndex]);
+  const [currentCircuitIndex, setCurrentCircuitIndex] = useState(initialCircuitIndex);
   const dynamicDifficultyRef = useRef<DynamicDifficultyState | null>(null);
   const currentDifficultyRef = useRef<Difficulty>('beginner');
   const questionStartTimeRef = useRef<number>(Date.now());

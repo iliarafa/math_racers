@@ -425,6 +425,22 @@ export const CIRCUITS: Circuit[] = [
     description: "Yas Marina Circuit, Yas Island",
     mapUrl: "",
     paths: { s1: "", s2: "", s3: "" }
+  },
+  {
+    id: "melbourne",
+    name: "MELBOURNE",
+    type: "Addition",
+    description: "Albert Park Circuit, Melbourne",
+    mapUrl: "",
+    paths: { s1: "", s2: "", s3: "" }
+  },
+  {
+    id: "china",
+    name: "SHANGHAI",
+    type: "Multiplication",
+    description: "Shanghai International Circuit, Shanghai",
+    mapUrl: "",
+    paths: { s1: "", s2: "", s3: "" }
   }
 ];
 

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CURRENT_ROUND,
   MAP_REGIONS,
   SEASON_CALENDAR,
   formatRaceDate,
@@ -13,7 +12,7 @@ import {
   roundsInRegion,
 } from './seasonCalendar.ts';
 import { SEASON_ROUNDS, TROPHY_CODES } from './trophies.ts';
-import { SIM_LAP_COUNTS } from './gameLogic.ts';
+import { CIRCUITS, SIM_LAP_COUNTS } from './gameLogic.ts';
 
 test('the calendar has one row per round of the season, numbered in order', () => {
   assert.equal(SEASON_CALENDAR.length, SEASON_ROUNDS);
@@ -32,15 +31,25 @@ test('every round has a trophy code, and every open round can be raced', () => {
   }
 });
 
-test('rounds up to this week are open; later ones wait for their rotation and carry a race date', () => {
-  assert.equal(isRoundOpen(CURRENT_ROUND), true);
-  assert.equal(openRounds().length, CURRENT_ROUND);
-  for (const row of SEASON_CALENDAR.filter((r) => r.round > CURRENT_ROUND)) {
-    assert.equal(isRoundOpen(row.round), false);
-    assert.match(row.raceDate ?? '', /^\d{4}-\d{2}-\d{2}$/, `round ${row.round} shows its date`);
+test('every round with its weekend filled in is open; a row without one waits and carries a race date', () => {
+  for (const row of SEASON_CALENDAR) {
+    assert.equal(isRoundOpen(row.round), !!row.weekend, `round ${row.round}`);
+    if (!row.weekend) assert.match(row.raceDate ?? '', /^\d{4}-\d{2}-\d{2}$/, `round ${row.round} shows its date`);
   }
+  assert.equal(openRounds().length, SEASON_CALENDAR.length, 'the whole 2026 season is open');
   assert.equal(isRoundOpen(0), false);
   assert.equal(isRoundOpen(99), false);
+});
+
+test('no welcome blurb says "this week": any round can be raced on any day', () => {
+  for (const row of SEASON_CALENDAR) {
+    assert.doesNotMatch(row.weekend?.welcomeBlurb ?? '', /this week/i, row.circuitId);
+  }
+});
+
+test('every calendar circuit is in CIRCUITS, so menus and Multiplayer never fall back to another track', () => {
+  const ids = new Set(CIRCUITS.map((c) => c.id));
+  for (const row of SEASON_CALENDAR) assert.ok(ids.has(row.circuitId), row.circuitId);
 });
 
 test('every region holds rounds, and every pin sits inside its region', () => {

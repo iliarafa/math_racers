@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { useGameState } from "@/lib/gameLogic";
-import { CURRENT_GRAND_PRIX } from "@/lib/currentGrandPrix";
+import { CURRENT_ROUND, CURRENT_SEASON } from "@/lib/seasonCalendar";
 import { BADGES, SEASON_ROUNDS, seasonSlots, trophyCode, type Trophy } from "@/lib/trophies";
 import { BadgeTile } from "@/components/BadgeTile";
 import { DailyStreakCard } from "@/components/DailyStreakCard";
@@ -60,7 +60,7 @@ export default function TrophyCabinet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const season = CURRENT_GRAND_PRIX.season;
+  const season = CURRENT_SEASON;
   const slots = seasonSlots(state.trophies, season, SEASON_ROUNDS);
   const raced = slots.filter((s) => s.trophy).length;
   const earlier = state.trophies
@@ -83,11 +83,11 @@ export default function TrophyCabinet() {
             <SectionTitle aside={`${raced}/${SEASON_ROUNDS} weekends`}>{`Season ${season}`}</SectionTitle>
             <div className="grid grid-cols-6 gap-2" data-testid="season-grid">
               {slots.map((slot) => (
-                <TrophyTile key={slot.round} round={slot.round} trophy={slot.trophy} current={slot.round === CURRENT_GRAND_PRIX.round} />
+                <TrophyTile key={slot.round} round={slot.round} trophy={slot.trophy} current={slot.round === CURRENT_ROUND} />
               ))}
             </div>
             <p className="mt-3 text-[10px] text-white/40">
-              Finish a Grand Prix Race Day for bronze, beat the bot for silver, take pole and the win for gold.
+              Finish a Grand Prix Race Day for bronze, beat the bot for silver, take pole and the win for gold. Pick any round on the Map.
             </p>
           </section>
 
