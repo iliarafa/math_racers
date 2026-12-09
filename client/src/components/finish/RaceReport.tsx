@@ -5,20 +5,26 @@ import { ChevronRight, type LucideIcon } from "lucide-react";
 import { FinishMoment, FlagSweep } from "@/components/finish/FlagSweep";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
 import { useIpadLandscape } from "@/hooks/use-ipad-landscape";
+import { appliedStageZoom } from "@/lib/layoutMode";
 import { playMessageTick } from "@/lib/raceSounds";
 import { cn } from "@/lib/utils";
 import {
   FINISH_TIMING,
   SECTOR_HEX,
-  buttonsArmed,
+  armedSince,
+  blockOutsideActivation,
   finishInputAction,
+  finishKeyTarget,
+  finishLayout,
   finishModeLabel,
   formatRaceTime,
   lapColorCounts,
   lapGridColumns,
+  keyOwnedByFocus,
   reportSchedule,
   type FinishHeadline,
   type FinishInput,
+  type FinishKeyTarget,
   type FinishMode,
   type FinishStage,
   type RaceControlMessage,
@@ -77,6 +83,8 @@ const BACKGROUND_FADE_MS = 500;
 const MOMENT_EXIT_S = 0.25;
 /** Same height-to-width ratio as the moment's headline (line height 1), so the glide never squashes it. */
 const HEADLINE_GLIDE = { duration: 0.6, ease: [0.2, 0.8, 0.25, 1] } as const;
+/** The moment's headline and the report's share it, so framer-motion glides one into the other. */
+const HEADLINE_LAYOUT_ID = "finish-headline";
 
 /** Today's Game.tsx pulse keyframes for the GP Continue buttons, plus the report's own. */
 const REPORT_KEYFRAMES = `
@@ -111,6 +119,18 @@ const PULSE: Partial<Record<FinishAction['tone'], string>> = {
 const h = (k: number) => `calc(var(--stage-h) * ${k})`;
 const w = (k: number) => `calc(var(--stage-w) * ${k})`;
 
+/**
+ * A phone browser in landscape (about 360 px tall): the two columns keep the wide sizes, with the
+ * phone's buttons, so race control keeps some room, and a floor under the verdict.
+ */
+const COMPACT_SIZE = {
+  verdict: `max(10px, ${h(0.022)})`,
+  primaryHeight: "50px",
+  primaryFont: "16px",
+  buttonHeight: "42px",
+  buttonFont: "12px",
+};
+
 function momentBackground(win: boolean): string {
   return win
     ? "radial-gradient(ellipse at 50% 40%, #2a1b09 0%, #0a0a0c 62%)"
@@ -129,14 +149,25 @@ function reportBackground(win: boolean, wide: boolean): string {
     : "radial-gradient(ellipse at 40% 26%, #181a20 0%, #0a0a0c 62%)";
 }
 
-/**
- * Keys aimed at a focused control belong to it: typing in a text field, or Enter on a focused
- * button or link (whose own click runs through the armed guard). The report ignores them.
- */
-function keyBelongsToControl(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  if (target instanceof HTMLElement && target.isContentEditable) return true;
-  return target.matches('input, textarea, select, button, a[href], [role="button"]');
+/** What a key went to; a button or link inside the report runs its own click through the armed guard. */
+function keyTarget(target: EventTarget | null, reportRoot: Element | null): FinishKeyTarget {
+  const element = target instanceof Element ? target : null;
+  return finishKeyTarget(element, Boolean(element && reportRoot?.contains(element)));
+}
+
+const LANDSCAPE_QUERY = "(orientation: landscape)";
+
+/** Live: the viewport is wider than tall. */
+function useLandscapeViewport(): boolean {
+  const [landscape, setLandscape] = useState(() => typeof window !== "undefined" && window.matchMedia(LANDSCAPE_QUERY).matches);
+  useEffect(() => {
+    const mql = window.matchMedia(LANDSCAPE_QUERY);
+    const update = () => setLandscape(mql.matches);
+    mql.addEventListener("change", update);
+    update();
+    return () => mql.removeEventListener("change", update);
+  }, []);
+  return landscape;
 }
 
 const MOMENT_EXIT: Variants = {
@@ -163,9 +194,14 @@ export function RaceReport(props: RaceReportProps) {
   const [, setLocation] = useLocation();
   const layoutMode = useLayoutMode();
   const ipadLandscape = useIpadLandscape();
-  const wide = layoutMode === 'desktop' || ipadLandscape;
+  const landscape = useLandscapeViewport();
+  const layout = finishLayout({ layoutMode, ipadLandscape, landscape });
   // A fresh layoutId space per mount: a new finish never glides from an old finish's headline.
   const layoutGroupId = useId();
+  // framer-motion measures the glide in zoomed pixels and moves in unzoomed ones, so under the
+  // desktop stage's zoom (a window smaller than 900 x 720) it would start displaced: no glide there,
+  // the headline cross-fades in place instead.
+  const [glide] = useState(() => appliedStageZoom() === 1);
 
   const [stage, setStage] = useState<FinishStage>(() => (reduced ? (hold ? 'held' : 'settled') : 'moment'));
   const [skipped, setSkipped] = useState(false);
@@ -184,6 +220,7 @@ export function RaceReport(props: RaceReportProps) {
   const buttonsShownAtRef = useRef<number | null>(null);
   const holdRef = useRef(hold);
   holdRef.current = hold;
+  const rootRef = useRef<HTMLDivElement>(null);
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
   const onMomentEndRef = useRef(onMomentEnd);
@@ -224,11 +261,7 @@ export function RaceReport(props: RaceReportProps) {
   };
 
   // A dialog open over the report (hold) disarms its buttons too, without touching their guard's clock.
-  const armed = () => {
-    if (holdRef.current) return false;
-    const shownAt = buttonsShownAtRef.current;
-    return buttonsArmed(shownAt === null ? null : performance.now() - shownAt);
-  };
+  const armed = () => !holdRef.current && armedSince(buttonsShownAtRef.current, performance.now());
 
   const handleInput = (input: FinishInput) => {
     const now = performance.now();
@@ -287,14 +320,19 @@ export function RaceReport(props: RaceReportProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const target = keyTarget(event.target, rootRef.current);
       const action = handleInputRef.current({
         kind: 'key',
         key: event.key,
         repeat: event.repeat,
-        fromTextField: keyBelongsToControl(event.target),
+        fromTextField: keyOwnedByFocus(target),
       });
-      // Space would scroll, Enter would press whatever is focused.
-      if (action !== 'none') event.preventDefault();
+      // As in handleInput: a dialog is on screen only once the moment is over.
+      const dialogOpen = holdRef.current && momentEndedRef.current;
+      // Space would scroll, Enter would press whatever is focused. A focused control outside the
+      // report (App's mute button) never takes them while no dialog is up, even when the guards
+      // make the key do nothing here.
+      if (action !== 'none' || blockOutsideActivation(target, event.key, dialogOpen)) event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -309,6 +347,7 @@ export function RaceReport(props: RaceReportProps) {
           the race screen's flag did. */}
       {stage === 'moment' && animated && <FlagSweep offsetMs={T.flagCoverMs} soundEnabled={soundEnabled} />}
       <div
+        ref={rootRef}
         className="fixed inset-0 z-40 overflow-hidden text-white select-none"
         style={{ fontFamily: FONT, background: momentBackground(headline.win), touchAction: "manipulation" }}
         onPointerDown={(event) => {
@@ -328,6 +367,7 @@ export function RaceReport(props: RaceReportProps) {
               <FinishMoment
                 headline={headline}
                 timeMs={timeMs}
+                layoutId={glide ? HEADLINE_LAYOUT_ID : undefined}
                 offsetMs={T.flagCoverMs}
                 skipped={skipped}
                 reducedMotion={reduced}
@@ -338,8 +378,10 @@ export function RaceReport(props: RaceReportProps) {
         {!showMoment && (
           // Keyed by layout: an iPad turned mid-report remounts it, fast-forwarded to where it was.
           <ReportBody
-            key={wide ? "wide" : "phone"}
-            wide={wide}
+            key={layout}
+            wide={layout !== 'phone'}
+            compact={layout === 'compact'}
+            glide={glide}
             mode={mode}
             circuitName={circuitName}
             timeMs={timeMs}
@@ -363,7 +405,12 @@ export function RaceReport(props: RaceReportProps) {
 }
 
 type ReportBodyProps = {
+  /** Two columns: desktop, iPad landscape, and a phone browser in landscape (`compact`). */
   wide: boolean;
+  /** A phone browser in landscape: the two columns with tighter padding and smaller buttons. */
+  compact: boolean;
+  /** The headline glides from the moment's; without it, it fades in where it ends. */
+  glide: boolean;
   mode: FinishMode;
   circuitName: string;
   timeMs: number;
@@ -385,7 +432,7 @@ type ReportBodyProps = {
 
 /** The report itself. Every delay counts from `buildStart`, so a remount picks up where it was. */
 function ReportBody({
-  wide, mode, circuitName, timeMs, headline, statsLine, laps, messages, actions, notes,
+  wide, compact, glide, mode, circuitName, timeMs, headline, statsLine, laps, messages, actions, notes,
   onLapsClick, animated, settled, schedule, buildStart, armed,
 }: ReportBodyProps) {
   const T = FINISH_TIMING;
@@ -398,7 +445,7 @@ function ReportBody({
   const headlineText = headline.headline ?? finishTime;
   const longHeadline = headlineText.length > 2;
 
-  const size = wide
+  const baseSize = wide
     ? {
         eyebrow: `clamp(10px, ${h(0.017)}, 15px)`,
         headline: practice
@@ -443,6 +490,7 @@ function ReportBody({
         note: "11px",
         gap: "8px",
       };
+  const size = compact ? { ...baseSize, ...COMPACT_SIZE } : baseSize;
 
   const labelStyle: CSSProperties = {
     fontSize: size.label,
@@ -455,7 +503,7 @@ function ReportBody({
   // ---------- header ----------
   const headlineEl = (
     <motion.div
-      layoutId="finish-headline"
+      layoutId={glide ? HEADLINE_LAYOUT_ID : undefined}
       transition={animated ? HEADLINE_GLIDE : { duration: 0 }}
       className={cn("shrink-0 font-extrabold tabular-nums whitespace-nowrap", practice && "self-start")}
       style={{
@@ -466,7 +514,7 @@ function ReportBody({
       }}
       data-testid="report-headline"
     >
-      <span className="block">{headlineText}</span>
+      <span className="block" style={{ animation: glide ? undefined : play("report-fade", FADE_MS, 0) }}>{headlineText}</span>
     </motion.div>
   );
   const headerFade = play("report-fade", FADE_MS, HEADER_FADE_AT_MS);
@@ -724,12 +772,23 @@ function ReportBody({
       {wide ? (
         <div
           className="absolute inset-0 flex justify-center"
-          style={{
-            paddingTop: `calc(env(safe-area-inset-top) + ${h(0.07)})`,
-            paddingBottom: `calc(env(safe-area-inset-bottom) + ${h(0.06)})`,
-            paddingLeft: w(0.045),
-            paddingRight: w(0.045),
-          }}
+          style={
+            compact
+              ? {
+                  // 32 px at the top keeps race control's first row below App's mute button
+                  // (fixed top-right, 14 + 36 px); the sides clear a landscape notch.
+                  paddingTop: "calc(env(safe-area-inset-top) + 32px)",
+                  paddingBottom: "calc(env(safe-area-inset-bottom) + 14px)",
+                  paddingLeft: "calc(env(safe-area-inset-left) + 24px)",
+                  paddingRight: "calc(env(safe-area-inset-right) + 24px)",
+                }
+              : {
+                  paddingTop: `calc(env(safe-area-inset-top) + ${h(0.07)})`,
+                  paddingBottom: `calc(env(safe-area-inset-bottom) + ${h(0.06)})`,
+                  paddingLeft: w(0.045),
+                  paddingRight: w(0.045),
+                }
+          }
         >
           <div
             className="grid h-full w-full"

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyDesktopStage, DESKTOP_MIN_HEIGHT, DESKTOP_MIN_WIDTH, desktopStage, detectLayoutMode, markDesktopDocument, type LayoutInputs } from './layoutMode.ts';
+import { applyDesktopStage, appliedStageZoom, DESKTOP_MIN_HEIGHT, DESKTOP_MIN_WIDTH, desktopStage, detectLayoutMode, markDesktopDocument, type LayoutInputs } from './layoutMode.ts';
 
 const desktop: LayoutInputs = { native: false, ipadScaled: false, finePointer: true, innerWidth: 1440 };
 
@@ -80,6 +80,7 @@ function fakeStyled() {
     style: {
       setProperty: (name: string, value: string) => { props.set(name, value); },
       removeProperty: (name: string) => { const v = props.get(name) ?? ''; props.delete(name); return v; },
+      getPropertyValue: (name: string) => props.get(name) ?? '',
     },
   };
 }
@@ -105,4 +106,19 @@ test('applyDesktopStage clears everything outside desktop mode', () => {
   assert.equal(applyDesktopStage(html, root, 'phone', { innerWidth: 390, innerHeight: 844 }), null);
   assert.equal(html.props.size, 0);
   assert.equal(root.props.size, 0);
+});
+
+test('appliedStageZoom reads the zoom applyDesktopStage left on #root, and 1 without one', () => {
+  const html = fakeStyled();
+  const root = fakeStyled();
+  assert.equal(appliedStageZoom(root), 1);
+  applyDesktopStage(html, root, 'desktop', { innerWidth: 800, innerHeight: 600 });
+  assert.equal(appliedStageZoom(root), Number(root.props.get('zoom')));
+  assert.ok(appliedStageZoom(root) < 1);
+  applyDesktopStage(html, root, 'desktop', { innerWidth: 1280, innerHeight: 800 });
+  assert.equal(appliedStageZoom(root), 1);
+  applyDesktopStage(html, root, 'desktop', { innerWidth: 450, innerHeight: 360 });
+  applyDesktopStage(html, root, 'phone', { innerWidth: 390, innerHeight: 844 });
+  assert.equal(appliedStageZoom(root), 1);
+  assert.equal(appliedStageZoom(null), 1);
 });

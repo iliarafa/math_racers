@@ -49,6 +49,7 @@ import {
 import { FlagSweep } from "@/components/finish/FlagSweep";
 import { RaceReport, type FinishAction } from "@/components/finish/RaceReport";
 import { TrophySplash } from "@/components/TrophySplash";
+import { useStrayTapGuard } from "@/hooks/use-stray-tap-guard";
 
 /** Temporary QA: force purple-lap lit (level → ALL PURPLE) as soon as Free Practice starts. */
 const FORCE_PURPLE_LAP_PREVIEW = false;
@@ -612,10 +613,12 @@ export default function Game() {
   }, [gameStatus]);
 
   // The finish: the chequered flag sweeps in over the race screen, which swaps to the race report
-  // once the flag covers it. Reduced motion skips the sweep and swaps at once.
+  // once the flag covers it. Reduced motion skips the sweep: the finished branch renders on the
+  // first finished render (finishScreenUp), so no frame of the finished race screen paints.
   const reducedMotion = useReducedMotion();
   const [finishCovered, setFinishCovered] = useState(false);   // the flag covers the screen: swap to the finish screen
   const [finishMomentDone, setFinishMomentDone] = useState(false); // headline and verdict shown: prompts may appear
+  const finishScreenUp = finishCovered || Boolean(reducedMotion);
   useEffect(() => {
     if (gameStatus !== 'finished') {
       setFinishCovered(false);
@@ -629,6 +632,8 @@ export default function Game() {
     const timer = window.setTimeout(() => setFinishCovered(true), FINISH_TIMING.flagCoverMs);
     return () => window.clearTimeout(timer);
   }, [gameStatus, reducedMotion]);
+  // The name prompt can open on the tap that skips the moment: its buttons wait buttonGuardMs.
+  const namePromptArmed = useStrayTapGuard(finishMomentDone && showNamePrompt);
 
   // Sync raceMode with selectedTab - race mode always uses bot, practice uses solo
   useEffect(() => {
@@ -2426,7 +2431,7 @@ export default function Game() {
 
   // One finish screen for every mode: the race report, with the name prompt, the trophy splash and
   // the Debrief over it. It takes over from the race screen once the flag covers it.
-  if (gameStatus === 'finished' && finishCovered) {
+  if (gameStatus === 'finished' && finishScreenUp) {
     const finishMode: FinishMode = isPreSeasonTesting ? 'free-practice'
       : !isGrandPrix ? 'quick-race'
       : grandPrixPhase === 'rw_practice' ? 'gp-practice'
@@ -2552,6 +2557,7 @@ export default function Game() {
               <div className="flex gap-3">
                 <button
                   onClick={() => {
+                    if (!namePromptArmed()) return;
                     setPendingScoreSubmission(null);
                     setPendingGPSubmission(null);
                     setPendingQuickRaceSubmission(null);
@@ -2563,7 +2569,7 @@ export default function Game() {
                 </button>
                 <button
                   onClick={() => {
-                    if (nameInput.trim()) {
+                    if (namePromptArmed() && nameInput.trim()) {
                       const trimmed = nameInput.trim();
                       setPlayerName(trimmed);
                       flushPendingSubmissions(trimmed);
@@ -3286,7 +3292,7 @@ export default function Game() {
       )}
 
       {/* The chequered flag sweeps in over the race as it stood; the race report takes over once it covers the screen. */}
-      {gameStatus === 'finished' && !finishCovered && !reducedMotion && <FlagSweep soundEnabled={state.soundEnabled} />}
+      {gameStatus === 'finished' && !finishScreenUp && <FlagSweep soundEnabled={state.soundEnabled} />}
 
     </GameLayout>
   );

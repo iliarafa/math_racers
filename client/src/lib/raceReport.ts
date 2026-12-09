@@ -1,6 +1,6 @@
 import { BADGES, type TrophyTier, type TrophyUpgrade } from './trophies';
 import { STREAK_LEVELS, streakLevel, weekdayName, type StreakChange, type StreakLevel } from './dailyStreak';
-import { factLabel } from './factMastery';
+import type { LayoutMode } from './layoutMode';
 
 /** What a finished session earned; built once by Game.tsx's reward effect. */
 export type RewardOutcome = {
@@ -227,10 +227,69 @@ export function raceControlMessages(i: {
 }
 
 export type FinishStage = 'moment' | 'held' | 'building' | 'settled';
+/** `fromTextField`: the key belongs to a focused control (`keyOwnedByFocus`), a text field or a button inside the report. */
 export type FinishInput = { kind: 'key'; key: string; repeat: boolean; fromTextField: boolean } | { kind: 'pointer' };
 
 export function buttonsArmed(sinceButtonsMs: number | null): boolean {
   return sinceButtonsMs !== null && sinceButtonsMs >= FINISH_TIMING.buttonGuardMs;
+}
+
+/** `buttonsArmed` from the moment the controls appeared (`shownAtMs`; null while they are not shown). */
+export function armedSince(shownAtMs: number | null, nowMs: number): boolean {
+  return buttonsArmed(shownAtMs === null ? null : nowMs - shownAtMs);
+}
+
+/** An auto-repeated Enter or Space: a held key must not press a button (as `finishInputAction` ignores repeats). */
+export function heldPress(key: string, repeat: boolean): boolean {
+  return repeat && (key === 'Enter' || key === ' ');
+}
+
+/** What has focus when a key goes down on the finish screen. */
+export type FinishKeyTarget = 'text-field' | 'report-control' | 'outside-control' | 'other';
+
+/** What the finish screen reads of the element a key went to: an Element in the app, a stub in the tests. */
+export type FocusedElement = { matches(selector: string): boolean; isContentEditable?: boolean };
+
+/**
+ * Sorts the element a key went to: a text field anywhere, a button or link inside the report
+ * (`insideReport`), one outside it (App's mute button), or anything else (the page itself).
+ */
+export function finishKeyTarget(target: FocusedElement | null, insideReport: boolean): FinishKeyTarget {
+  if (!target) return 'other';
+  if (target.isContentEditable || target.matches('input, textarea, select')) return 'text-field';
+  if (!target.matches('button, a[href], [role="button"]')) return 'other';
+  return insideReport ? 'report-control' : 'outside-control';
+}
+
+/**
+ * Keys aimed at a focused text field (anywhere) or a button or link inside the report belong to
+ * it, and the report ignores them. A control outside the report (App's mute button) does not
+ * count: it would swallow Enter on every finish screen.
+ */
+export function keyOwnedByFocus(target: FinishKeyTarget): boolean {
+  return target === 'text-field' || target === 'report-control';
+}
+
+/**
+ * Enter or Space on a focused control outside the report, with no dialog on screen, is report
+ * input: the control's own activation must not run as well. A dialog (name prompt, trophy splash,
+ * Debrief) keeps its controls' keys.
+ */
+export function blockOutsideActivation(target: FinishKeyTarget, key: string, dialogOpen: boolean): boolean {
+  return target === 'outside-control' && !dialogOpen && (key === 'Enter' || key === ' ');
+}
+
+export type FinishLayout = 'phone' | 'wide' | 'compact';
+
+/**
+ * One column on phones and iPad portrait; two columns on desktop and in iPad landscape (`wide`).
+ * A phone browser held in landscape gets the two columns too (`compact`: tighter padding and
+ * buttons), since the one column would push the buttons below a 360 px tall viewport.
+ */
+export function finishLayout(i: { layoutMode: LayoutMode; ipadLandscape: boolean; landscape: boolean }): FinishLayout {
+  if (i.layoutMode === 'desktop' || i.ipadLandscape) return 'wide';
+  if (i.layoutMode === 'phone' && i.landscape) return 'compact';
+  return 'phone';
 }
 
 /** What a key press or tap does on the finish screen; guards keep stray input from skipping or leaving it. */

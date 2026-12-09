@@ -120,3 +120,15 @@ export function applyDesktopStage(
   else root?.style.removeProperty('zoom');
   return stage;
 }
+
+/**
+ * The zoom `applyDesktopStage` left on #root: below 1 in a desktop window smaller than the
+ * floor, 1 everywhere else (it clears the property). Read from the element, so it always
+ * matches what was applied. `root` is injectable.
+ */
+export function appliedStageZoom(
+  root: { style: { getPropertyValue(name: string): string } } | null | undefined = globalThis.document?.getElementById('root'),
+): number {
+  const zoom = Number.parseFloat(root?.style.getPropertyValue('zoom') ?? '');
+  return zoom > 0 ? zoom : 1;
+}

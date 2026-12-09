@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, type KeyboardEvent } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import type { TrophyTier, TrophyUpgrade } from "@/lib/trophies";
 import { TIER_COLORS } from "@/components/RewardStrip";
+import { useStrayTapGuard } from "@/hooks/use-stray-tap-guard";
+import { heldPress } from "@/lib/raceReport";
 
 interface TrophySplashProps {
   tier: TrophyTier;
@@ -21,13 +23,21 @@ const TIER_BLURB: Record<TrophyTier, string> = {
   gold: 'Pole position and the win. A perfect weekend, and gold in the cabinet.',
 };
 
+/** A held Enter or Space auto-repeats onto the focused button; only a fresh press counts. */
+const ignoreHeldPress = (event: KeyboardEvent<HTMLButtonElement>) => {
+  if (heldPress(event.key, event.repeat)) event.preventDefault();
+};
+
 /**
  * Celebration shown from the Race Day finish screen when the weekend trophy is
- * new or upgraded. Same visual language as SuperlicenceSplash.
+ * new or upgraded. Same visual language as SuperlicenceSplash. It can open on the
+ * tap that skips the finish moment, so its buttons ignore clicks for the report's
+ * buttonGuardMs; "See race result" takes focus, so Enter continues on desktop.
  */
 export function TrophySplash({ tier, status, name, round, onClose }: TrophySplashProps) {
   const [, setLocation] = useLocation();
   const color = TIER_COLORS[tier];
+  const armed = useStrayTapGuard();
 
   useEffect(() => {
     const burst = (x: number, angle: number) =>
@@ -82,7 +92,10 @@ export function TrophySplash({ tier, status, name, round, onClose }: TrophySplas
         <p className="mt-6 max-w-sm text-base leading-relaxed text-white/70">{TIER_BLURB[tier]}</p>
         <button
           type="button"
-          onClick={() => setLocation("/trophies")}
+          onClick={() => {
+            if (armed()) setLocation("/trophies");
+          }}
+          onKeyDown={ignoreHeldPress}
           className="mt-10 h-14 w-full max-w-xs rounded-xl text-black font-bold uppercase tracking-wider text-lg active:scale-[0.98] transition"
           style={{ fontFamily: "Oxanium, sans-serif", backgroundColor: color }}
           data-testid="trophy-go-cabinet"
@@ -91,7 +104,11 @@ export function TrophySplash({ tier, status, name, round, onClose }: TrophySplas
         </button>
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => {
+            if (armed()) onClose();
+          }}
+          onKeyDown={ignoreHeldPress}
+          autoFocus
           className="mt-3 h-12 w-full max-w-xs rounded-xl bg-white/10 text-white/80 font-bold uppercase tracking-wider hover:bg-white/15 transition"
           style={{ fontFamily: "Oxanium, sans-serif" }}
           data-testid="trophy-secondary"

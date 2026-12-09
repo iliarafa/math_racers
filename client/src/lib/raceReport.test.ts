@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import { BADGES } from './trophies';
 import { pickCallout } from './factMastery';
 import {
-  FINISH_TIMING, STREAK_LEVEL_COLORS, TIER_COLORS, buttonsArmed, finishAccuracy, finishHeadline,
-  finishInputAction, finishModeLabel, finishStatsLine, formatRaceTime, lapCellStaggerMs, lapColorCounts,
-  lapGridColumns, raceControlMessages, reportSchedule, type RewardOutcome,
+  FINISH_TIMING, STREAK_LEVEL_COLORS, TIER_COLORS, armedSince, blockOutsideActivation, buttonsArmed, finishAccuracy,
+  finishHeadline, finishInputAction, finishKeyTarget, finishLayout, finishModeLabel, finishStatsLine, formatRaceTime, heldPress,
+  keyOwnedByFocus, lapCellStaggerMs, lapColorCounts, lapGridColumns, raceControlMessages, reportSchedule,
+  type RewardOutcome,
 } from './raceReport';
 
 test('race headline: P1 is a win, any other place finishes', () => {
@@ -156,4 +157,61 @@ test('stray input: Enter presses the primary button only once the buttons have b
   assert.equal(buttonsArmed(null), false);
   assert.equal(buttonsArmed(399), false);
   assert.equal(buttonsArmed(400), true);
+});
+
+test('dialog guard: a dialog\'s buttons arm buttonGuardMs after it appears, never while it is not shown', () => {
+  assert.equal(armedSince(null, 10_000), false);
+  assert.equal(armedSince(1000, 1000), false);
+  assert.equal(armedSince(1000, 1000 + FINISH_TIMING.buttonGuardMs - 1), false);
+  assert.equal(armedSince(1000, 1000 + FINISH_TIMING.buttonGuardMs), true);
+});
+
+test('held press: only an auto-repeated Enter or Space', () => {
+  assert.equal(heldPress('Enter', true), true);
+  assert.equal(heldPress(' ', true), true);
+  assert.equal(heldPress('Enter', false), false);
+  assert.equal(heldPress(' ', false), false);
+  assert.equal(heldPress('Tab', true), false);
+});
+
+test('key ownership: text fields anywhere and controls inside the report keep their keys; an outside control does not', () => {
+  assert.equal(keyOwnedByFocus('text-field'), true);
+  assert.equal(keyOwnedByFocus('report-control'), true);
+  assert.equal(keyOwnedByFocus('outside-control'), false);
+  assert.equal(keyOwnedByFocus('other'), false);
+});
+
+test('an outside control never takes Enter or Space with no dialog up; a dialog keeps its keys', () => {
+  assert.equal(blockOutsideActivation('outside-control', 'Enter', false), true);
+  assert.equal(blockOutsideActivation('outside-control', ' ', false), true);
+  assert.equal(blockOutsideActivation('outside-control', 'Enter', true), false);
+  assert.equal(blockOutsideActivation('outside-control', 'Tab', false), false);
+  assert.equal(blockOutsideActivation('report-control', 'Enter', false), false);
+  assert.equal(blockOutsideActivation('text-field', 'Enter', false), false);
+  assert.equal(blockOutsideActivation('other', 'Enter', false), false);
+});
+
+test('finish layout: two columns on desktop and iPad landscape, compact in a landscape phone browser', () => {
+  assert.equal(finishLayout({ layoutMode: 'desktop', ipadLandscape: false, landscape: true }), 'wide');
+  assert.equal(finishLayout({ layoutMode: 'desktop', ipadLandscape: false, landscape: false }), 'wide');
+  assert.equal(finishLayout({ layoutMode: 'ipad', ipadLandscape: true, landscape: true }), 'wide');
+  assert.equal(finishLayout({ layoutMode: 'ipad', ipadLandscape: false, landscape: false }), 'phone');
+  assert.equal(finishLayout({ layoutMode: 'phone', ipadLandscape: false, landscape: false }), 'phone');
+  assert.equal(finishLayout({ layoutMode: 'phone', ipadLandscape: false, landscape: true }), 'compact');
+});
+
+test('key target: text fields anywhere, controls inside or outside the report, anything else', () => {
+  const el = (tag: string, isContentEditable = false) => ({
+    isContentEditable,
+    matches: (selector: string) => selector.split(',').map((part) => part.trim()).includes(tag),
+  });
+  assert.equal(finishKeyTarget(el('input'), false), 'text-field');
+  assert.equal(finishKeyTarget(el('textarea'), true), 'text-field');
+  assert.equal(finishKeyTarget(el('div', true), false), 'text-field');
+  assert.equal(finishKeyTarget(el('button'), true), 'report-control');
+  assert.equal(finishKeyTarget(el('a[href]'), true), 'report-control');
+  assert.equal(finishKeyTarget(el('button'), false), 'outside-control');
+  assert.equal(finishKeyTarget(el('[role="button"]'), false), 'outside-control');
+  assert.equal(finishKeyTarget(el('body'), false), 'other');
+  assert.equal(finishKeyTarget(null, false), 'other');
 });

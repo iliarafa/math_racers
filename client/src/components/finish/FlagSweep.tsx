@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
-import { FINISH_TIMING, formatRaceTime, type FinishHeadline } from "@/lib/raceReport";
+import { FINISH_TIMING, blockOutsideActivation, finishKeyTarget, formatRaceTime, type FinishHeadline } from "@/lib/raceReport";
 import { playFlagWhoosh } from "@/lib/raceSounds";
 
 /** The finish keyframes, from the crossing-moment mockup (design A). */
@@ -52,6 +52,18 @@ export function FlagSweep({ offsetMs = 0, soundEnabled }: { offsetMs?: number; s
     if (offsetMs === 0 && soundEnabled) playFlagWhoosh();
   }, []);
 
+  // The instance over the race screen holds until the race report takes over and applies its
+  // rule: Enter or Space on a focused control (App's mute button) does nothing meanwhile.
+  useEffect(() => {
+    if (offsetMs !== 0) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = finishKeyTarget(event.target instanceof Element ? event.target : null, false);
+      if (blockOutsideActivation(target, event.key, false)) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <>
       <style>{FINISH_KEYFRAMES}</style>
@@ -79,6 +91,8 @@ export function FlagSweep({ offsetMs = 0, soundEnabled }: { offsetMs?: number; s
 type FinishMomentProps = {
   headline: FinishHeadline;
   timeMs: number;
+  /** Shared with the report's headline, which glides out of this one; none means no glide. */
+  layoutId?: string;
   /** How far into the finish (ms from the flag starting) this instance mounts. */
   offsetMs?: number;
   /** Show the end state at once: no animation, no confetti. */
@@ -91,7 +105,7 @@ type FinishMomentProps = {
  * headline slams in with a shake (and confetti on a win), then the verdict letter-spaces in.
  * Transparent and `absolute inset-0`: the parent supplies the background.
  */
-export function FinishMoment({ headline, timeMs, offsetMs = 0, skipped, reducedMotion }: FinishMomentProps) {
+export function FinishMoment({ headline, timeMs, layoutId, offsetMs = 0, skipped, reducedMotion }: FinishMomentProps) {
   const T = FINISH_TIMING;
   const animated = !skipped && !reducedMotion;
   const hasClock = headline.headline !== null;
@@ -191,7 +205,7 @@ export function FinishMoment({ headline, timeMs, offsetMs = 0, skipped, reducedM
         </div>
       )}
       <motion.div
-        layoutId="finish-headline"
+        layoutId={layoutId}
         className="font-extrabold tabular-nums whitespace-nowrap"
         style={{
           fontSize: hasClock
