@@ -313,7 +313,9 @@ export function RaceReport(props: RaceReportProps) {
         style={{ fontFamily: FONT, background: momentBackground(headline.win), touchAction: "manipulation" }}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
-          handleInputRef.current({ kind: 'pointer' });
+          // A skip can open the name prompt in this same press. Cancelling the press keeps its
+          // mousedown from moving focus off the prompt's autofocused input; the click still fires.
+          if (handleInputRef.current({ kind: 'pointer' }) === 'skip') event.preventDefault();
         }}
         data-testid="race-report"
         data-stage={stage}

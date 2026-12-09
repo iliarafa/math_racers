@@ -2557,7 +2557,7 @@ export default function Game() {
                     setPendingQuickRaceSubmission(null);
                     setShowNamePrompt(false);
                   }}
-                  className="flex-1 py-3 rounded-xl text-sm font-medium text-white/50 bg-white/5 hover:bg-white/10 transition-colors"
+                  className="flex-1 py-3 rounded-xl text-sm font-medium text-white/50 bg-white/5 transition-colors web-hover-glass"
                 >
                   Skip
                 </button>
@@ -2571,7 +2571,7 @@ export default function Game() {
                     }
                   }}
                   disabled={!nameInput.trim()}
-                  className="flex-1 py-3 rounded-xl text-sm font-bold text-black bg-yellow-400 hover:bg-yellow-300 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  className="flex-1 py-3 rounded-xl text-sm font-bold text-black bg-yellow-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors web-hover-brighten"
                   style={{ fontFamily: 'Oxanium, sans-serif' }}
                 >
                   Submit
