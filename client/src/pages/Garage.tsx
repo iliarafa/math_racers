@@ -2,13 +2,16 @@ import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { useGameState } from "@/lib/gameLogic";
 import { TrendingUp, Volume2, VolumeX, Flag, Trophy, ClipboardList, RotateCcw, ChevronLeft, Award, Radio } from "lucide-react";
+import { DriverSwitcher } from "@/components/DriverSwitcher";
+import { DRIVER_PROFILES } from "@/lib/driverProfiles";
 import { usePurchase } from "@/hooks/use-purchase";
 import { isNativePlatform } from "@/lib/purchases";
 import garageSound from "@/assets/garsound.m4a";
 import garageBackground from "@assets/garage_background.mp4";
 
 export default function Garage() {
-  const { state, toggleSound, toggleTeamRadio, resetAllData } = useGameState();
+  const { state, activeProfile, toggleSound, toggleTeamRadio, resetAllData } = useGameState();
+  const profileLabel = activeProfile === 'pro' ? 'Pro · Adult' : DRIVER_PROFILES.junior.defaultLabel;
   const { restore } = usePurchase();
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -35,7 +38,7 @@ export default function Garage() {
   }, [state.soundEnabled]);
 
   const handleRetireCar = () => {
-    if (confirm("Are you sure you want to retire? This will reset ALL your progress.")) {
+    if (confirm(`Are you sure you want to reset ALL progress for the ${profileLabel} profile?`)) {
       resetAllData();
     }
   };
@@ -66,9 +69,18 @@ export default function Garage() {
       <div className="flex-1 overflow-y-auto px-6 md:px-10 relative z-10" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}>
         <div className="max-w-2xl md:max-w-4xl mx-auto menu-frame">
 
-          <h1 className="text-4xl md:text-5xl font-bold tracking-widest uppercase text-white mb-8 text-center">Garage</h1>
+          <h1 className="text-4xl md:text-5xl font-bold tracking-widest uppercase text-white mb-5 text-center">Garage</h1>
 
-          <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-6">
+
+            {/* Driver Profile Switcher */}
+            <div className="rounded-xl border border-white/10 bg-white/[0.07] backdrop-blur-sm p-4 flex flex-col items-center gap-2.5 text-center">
+              <span className="text-[10px] uppercase tracking-[0.24em] text-white/45">Driver Profile</span>
+              <DriverSwitcher />
+              <span className="text-xs text-white/55">
+                {DRIVER_PROFILES[activeProfile].tagline} · separate trophies, streaks &amp; mastery
+              </span>
+            </div>
 
             {/* Navigation grid */}
             <div className="grid grid-cols-3 gap-2">
@@ -152,7 +164,7 @@ export default function Garage() {
               className="self-center flex items-center gap-2 text-xs text-white/40 hover:text-white/60 transition-colors uppercase tracking-widest"
               data-testid="button-retire"
             >
-              <RotateCcw className="w-4 h-4" /> Reset all progress
+              <RotateCcw className="w-4 h-4" /> Reset {profileLabel} progress
             </button>
 
             {isNativePlatform() && (

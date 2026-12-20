@@ -137,7 +137,18 @@ test('milestones fire exactly at their thresholds', () => {
 
 test('milestones come back in badge-registry order, and each one has a badge', () => {
   assert.deepEqual(evaluateMilestones(ctx({ totalLaps: 100, racesWon: 1 }), []), ['first-win', 'laps-100']);
-  const all = evaluateMilestones(ctx({ totalLaps: 1000, racesWon: 1, dailyStreak: 100, factsMastered: 50, allPurpleRaceDay: true, superlicence: true }), []);
+  const all = evaluateMilestones(ctx({
+    totalLaps: 1000,
+    racesWon: 1,
+    dailyStreak: 100,
+    factsMastered: 50,
+    allPurpleRaceDay: true,
+    superlicence: true,
+    dailyCompletions: 5,
+    regionalCupsWon: 1,
+    completedSeason: true,
+    proWin: true,
+  }), []);
   assert.deepEqual(all, BADGES.map((b) => b.id).filter((id) => all.includes(id)));
   assert.deepEqual(
     BADGES.map((b) => b.id).filter((id) => !all.includes(id)),

@@ -1,4 +1,4 @@
-import { CURRENT_SEASON, calendarRound, isRoundOpen, type MapRegion } from '@/lib/seasonCalendar';
+import { CURRENT_SEASON, SEASON_CALENDAR, calendarRound, isRoundOpen, type MapRegion } from '@/lib/seasonCalendar';
 
 import trackMelbourne from '@/assets/track_melbourne.png';
 import trackChina from '@/assets/track_china.png';
@@ -156,3 +156,14 @@ export function weekendForRound(round: number): GrandPrixWeekend | undefined {
     mapStageClass: row.weekend.mapStageClass,
   };
 }
+
+/** Look up any 2026 circuit's weekend config + art by circuitId. */
+export function weekendForCircuitId(circuitId: string): GrandPrixWeekend | undefined {
+  const row = SEASON_CALENDAR.find((r) => r.circuitId === circuitId);
+  return row ? weekendForRound(row.round) : undefined;
+}
+
+/** Every open weekend in 2026 calendar order (Rounds 1–23). */
+export const ALL_WEEKENDS: readonly GrandPrixWeekend[] = SEASON_CALENDAR
+  .map((r) => weekendForRound(r.round))
+  .filter((w): w is GrandPrixWeekend => Boolean(w));

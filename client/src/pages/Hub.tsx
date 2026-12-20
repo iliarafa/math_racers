@@ -1,16 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
 import { useGameState, RACE_LENGTH } from "@/lib/gameLogic";
 import { playCarouselClick } from "@/lib/uiSound";
-import { CURRENT_GRAND_PRIX } from "@/lib/currentGrandPrix";
+import { CURRENT_SEASON } from "@/lib/seasonCalendar";
+import { weekendForCircuitId } from "@/lib/grandPrixWeekends";
+import { dailyChallengeForDate } from "@/lib/dailyChallenge";
+import { localDayString } from "@/lib/dailyStreak";
+import { computeChampionship } from "@/lib/championship";
 import { getLicenceStatus, REACTION_LICENCE_MS, shouldCelebrateSuperlicence } from "@/lib/drivingSchoolLicence";
 import { SuperlicenceSplash } from "@/components/SuperlicenceSplash";
 import { DrivingSchoolWhatsNew } from "@/components/DrivingSchoolWhatsNew";
+import { DriverSwitcher } from "@/components/DriverSwitcher";
 import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
 import logoWhiteImage from "@assets/logo-white.svg";
 import schoolBgImage from "@assets/driving-school-bg.jpg";
+
+const OXANIUM = { fontFamily: 'Oxanium, sans-serif' } as const;
 
 const hubCardStyle: React.CSSProperties = {
   backgroundColor: 'rgba(255,255,255,0.12)',
@@ -24,7 +31,7 @@ const hubCardStyle: React.CSSProperties = {
   transition: 'all 0.2s ease',
 };
 
-/** Glass card with a red leading edge — primary without competing with the briefing banner. */
+/** Glass card with a red leading edge — clear instant-play CTA without visual noise. */
 const quickRaceCardStyle: React.CSSProperties = {
   ...hubCardStyle,
   borderLeft: '3px solid #e10600',
@@ -32,14 +39,14 @@ const quickRaceCardStyle: React.CSSProperties = {
 };
 
 const hubTitleStyle: React.CSSProperties = {
-  fontFamily: 'Oxanium, sans-serif',
-  fontSize: window.innerWidth >= 768 ? '1.4rem' : '1.15rem',
+  ...OXANIUM,
+  fontSize: window.innerWidth >= 768 ? '1.35rem' : '1.15rem',
   fontWeight: 'bold',
   color: '#FFFFFF',
 };
 
 const hubSubStyle: React.CSSProperties = {
-  fontFamily: 'Oxanium, sans-serif',
+  ...OXANIUM,
   fontSize: '0.75rem',
   color: 'rgba(255,255,255,0.65)',
   textTransform: 'uppercase' as const,
@@ -51,9 +58,8 @@ interface HubCardProps {
   href?: string;
   title: string;
   subtitle: string;
-  note?: string;
-  /** Small pill on the title row (licence path step / completed marker). */
-  badge?: { label: string; color: string };
+  /** Quiet right-aligned label or status pill. */
+  badge?: { label: string; color: string; subtle?: boolean };
   testId: string;
   soundEnabled: boolean;
   onClick?: () => void;
@@ -61,7 +67,17 @@ interface HubCardProps {
   titleStyle?: React.CSSProperties;
 }
 
-function HubCard({ href, title, subtitle, note, badge, testId, soundEnabled, onClick, style, titleStyle }: HubCardProps) {
+function HubCard({
+  href,
+  title,
+  subtitle,
+  badge,
+  testId,
+  soundEnabled,
+  onClick,
+  style,
+  titleStyle,
+}: HubCardProps) {
   const handleClick = () => {
     if (soundEnabled) playCarouselClick();
     onClick?.();
@@ -81,15 +97,15 @@ function HubCard({ href, title, subtitle, note, badge, testId, soundEnabled, onC
         {badge && (
           <span
             style={{
-              fontFamily: 'Oxanium, sans-serif',
-              fontSize: '0.65rem',
+              ...OXANIUM,
+              fontSize: '0.68rem',
               fontWeight: 'bold',
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
               color: badge.color,
-              border: `1px solid ${badge.color}`,
+              border: badge.subtle ? undefined : `1px solid ${badge.color}`,
               borderRadius: '6px',
-              padding: '2px 8px',
+              padding: badge.subtle ? undefined : '2px 8px',
               whiteSpace: 'nowrap',
             }}
           >
@@ -98,11 +114,6 @@ function HubCard({ href, title, subtitle, note, badge, testId, soundEnabled, onC
         )}
       </span>
       <span className="block" style={hubSubStyle}>{subtitle}</span>
-      {note && (
-        <span className="block" style={{ ...hubSubStyle, fontSize: '0.65rem', color: '#999', marginTop: '6px' }}>
-          {note}
-        </span>
-      )}
     </motion.button>
   );
 
@@ -121,7 +132,7 @@ function TrackNode({ state, num }: { state: 'done' | 'current' | 'upcoming'; num
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontFamily: 'Oxanium, sans-serif',
+    ...OXANIUM,
     fontSize: '0.85rem',
     fontWeight: 'bold',
   };
@@ -145,17 +156,18 @@ function TrackNode({ state, num }: { state: 'done' | 'current' | 'upcoming'; num
   );
 }
 
-type HubView = 'paddock' | 'weekend' | 'school';
+type HubView = 'paddock' | 'season' | 'school';
 
 /**
- * The Paddock — multi-level mode menu.
+ * The Paddock — calm, scannable mode menu (v1.4 Complete 2026 Season).
  *
- * Menu A: Weekend Briefing, RACE NOW (quick race), RACE WEEKEND, DRIVING SCHOOL, Garage.
- * RACE WEEKEND: Free Practice, Grand Prix.
- * DRIVING SCHOOL: Flashcards, Reaction Test, Lane Racer.
+ * Paddock: Daily Grand Prix (flag-gradient hero), Race Now (instant CTA),
+ *          2026 Season (drill-in), Driving School (drill-in), Garage.
+ * 2026 Season: Season Map, Championship Standings, Free Practice.
+ * Driving School: Flashcards, Reaction Test, Lane Racer.
  */
 export default function Hub() {
-  const { state, settleMilestones } = useGameState();
+  const { state, activeProfile, settleMilestones } = useGameState();
   const [view, setView] = useState<HubView>(() => {
     try {
       return new URLSearchParams(window.location.search).get('school') === '1' ? 'school' : 'paddock';
@@ -165,13 +177,14 @@ export default function Hub() {
   });
 
   const title =
-    view === 'weekend' ? 'Race Weekend' : view === 'school' ? 'Driving School' : 'Paddock';
+    view === 'season'
+      ? `${CURRENT_SEASON} Season`
+      : view === 'school'
+        ? 'Driving School'
+        : 'Paddock';
 
-  // Superlicence earned somewhere other than the Lane Racer finish (out-of-order steps):
-  // celebrate on the next Hub visit. Lane Racer shows the splash itself in the usual order.
   const [showSplash, setShowSplash] = useState(() => shouldCelebrateSuperlicence());
 
-  // Driving School drops the background video (App.tsx PersistentVideo listens).
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('hubSchoolViewChange', { detail: { school: view === 'school' } }));
     return () => {
@@ -179,24 +192,33 @@ export default function Hub() {
     };
   }, [view]);
 
-  // Licence path: flashcards → reaction → lane racer. It gates nothing — the Grand Prix is
-  // open to everyone — it just draws the school rail and earns the Superlicence badge.
   const licence = getLicenceStatus();
   const licenceSteps = [licence.flashcards, licence.reaction, licence.laneRacer];
   const currentStep = licenceSteps.findIndex((done) => !done);
 
-  // The Superlicence is a badge now, not a key. Settle it here rather than in the splash:
-  // anyone who graduated before this change has already had their one-time splash, so the
-  // splash alone would skip every existing graduate. Idempotent — applyBadge is a no-op once held.
   useEffect(() => {
     if (licence.complete) settleMilestones({ superlicence: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [licence.complete]);
+
+  const today = localDayString();
+  const daily = useMemo(() => dailyChallengeForDate(today), [today]);
+  const dailyWeekend = useMemo(() => weekendForCircuitId(daily.circuitId), [daily.circuitId]);
+  const dailyDone = state.dailyCompletions[today];
+
+  const championship = useMemo(
+    () => computeChampionship(state.trophies, state.playerName, CURRENT_SEASON),
+    [state.trophies, state.playerName],
+  );
+
+  const dailyTextColor = dailyWeekend?.bannerTextColor ?? '#ffffff';
+  const dailyTextShadow = dailyTextColor === '#1a1a1a' ? undefined : '0 1px 2px rgba(0,0,0,0.35)';
 
   return (
     <div className="h-[var(--stage-h)] flex flex-col relative overflow-hidden">
       {showSplash && <SuperlicenceSplash onClose={() => setShowSplash(false)} />}
 
-      {/* Driving School backdrop: hand-drawn kerb art over black (video is hidden on this view) */}
+      {/* Driving School backdrop */}
       {view === 'school' && (
         <div className="absolute inset-0 z-0 bg-black">
           <img
@@ -209,18 +231,21 @@ export default function Hub() {
       )}
 
       {/* Logo */}
-      <div className="flex justify-center relative z-10" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 18px)', paddingBottom: '16px' }}>
+      <div
+        className="flex justify-center relative z-10"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 18px)', paddingBottom: '14px' }}
+      >
         <Link href="/">
           <img
             src={view === 'school' ? logoWhiteImage : logoImage}
             alt="F1 Math Racer"
-            className="h-8 md:h-12 object-contain cursor-pointer hover:opacity-70 transition-opacity"
+            className="h-8 md:h-11 object-contain cursor-pointer hover:opacity-70 transition-opacity"
           />
         </Link>
       </div>
 
-      {/* Title + back on drill-ins */}
-      <div className="relative z-10 mt-2 md:mt-8 mb-5 md:mb-8 flex flex-col justify-center items-center">
+      {/* Title + back on drill-ins + Driver Switcher */}
+      <div className="relative z-10 mt-1 md:mt-4 mb-5 md:mb-6 flex flex-col justify-center items-center gap-3 px-4">
         {view !== 'paddock' && (
           <button
             type="button"
@@ -237,14 +262,15 @@ export default function Hub() {
         )}
         <h2
           className="text-2xl md:text-3xl font-semibold uppercase tracking-wider text-white"
-          style={{ fontFamily: 'Oxanium, sans-serif' }}
+          style={OXANIUM}
         >
           {title}
         </h2>
+        {view === 'paddock' && <DriverSwitcher compact />}
         {view === 'school' && (
           <p
-            className="mt-1.5 text-center text-[9px] uppercase tracking-[0.16em] text-white/45 whitespace-nowrap"
-            style={{ fontFamily: 'Oxanium, sans-serif', fontWeight: 300 }}
+            className="text-center text-[9px] uppercase tracking-[0.16em] text-white/45 whitespace-nowrap"
+            style={{ ...OXANIUM, fontWeight: 300 }}
             data-testid="school-caption"
           >
             Complete to earn your superlicence
@@ -253,54 +279,69 @@ export default function Hub() {
       </div>
 
       {/* Modes */}
-      <div className="relative z-10 flex flex-col items-center px-6 overflow-y-auto flex-1" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}>
-        <div className="flex flex-col w-full max-w-sm md:max-w-lg gap-4 menu-frame">
-
+      <div
+        className="relative z-10 flex flex-col items-center px-6 overflow-y-auto flex-1"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}
+      >
+        <div className="flex flex-col w-full max-w-sm md:max-w-lg gap-3.5 menu-frame">
           {view === 'paddock' && (
             <>
+              {/* Hero banner: Daily Grand Prix styled with the host country's flag gradient */}
               <Link
-                href="/grand-prix"
+                href="/game/daily"
                 onClick={() => { if (state.soundEnabled) playCarouselClick(); }}
-                data-testid="link-weekend-briefing"
+                data-testid="link-daily-gp"
                 className="web-hover-brighten"
                 style={{
-                  background: CURRENT_GRAND_PRIX.gradient,
+                  background: dailyWeekend?.gradient ?? 'linear-gradient(90deg, #e10600 0%, #8a0400 100%)',
                   borderRadius: '14px',
-                  padding: '14px',
+                  padding: '15px 16px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '12px',
-                  color: CURRENT_GRAND_PRIX.bannerTextColor,
-                  boxShadow: '0 6px 24px rgba(0,0,0,0.25)',
+                  gap: '13px',
+                  color: dailyTextColor,
+                  boxShadow: '0 6px 24px rgba(0,0,0,0.28)',
                   textDecoration: 'none',
                 }}
               >
-                <img
-                  src={CURRENT_GRAND_PRIX.flagImage}
-                  alt={`${CURRENT_GRAND_PRIX.country} flag`}
-                  style={{
-                    width: 30,
-                    height: 22,
-                    borderRadius: 3,
-                    objectFit: 'cover',
-                    flexShrink: 0,
-                    boxShadow: '0 0 0 0.5px rgba(255,255,255,0.3)',
-                  }}
-                />
+                {dailyWeekend && (
+                  <img
+                    src={dailyWeekend.flagImage}
+                    alt={`${daily.country} flag`}
+                    style={{
+                      width: 32,
+                      height: 23,
+                      borderRadius: 3,
+                      objectFit: 'cover',
+                      flexShrink: 0,
+                      boxShadow: '0 0 0 0.5px rgba(255,255,255,0.35)',
+                    }}
+                  />
+                )}
                 <div
                   style={{
                     flex: 1,
-                    lineHeight: 1.1,
-                    fontFamily: 'Oxanium, sans-serif',
-                    // White text needs a soft edge over light gradient stops (e.g. Baku's light blue).
-                    textShadow: CURRENT_GRAND_PRIX.bannerTextColor === '#1a1a1a' ? undefined : '0 1px 2px rgba(0,0,0,0.35)',
+                    minWidth: 0,
+                    lineHeight: 1.15,
+                    ...OXANIUM,
+                    textShadow: dailyTextShadow,
                   }}
                 >
-                  <div style={{ fontSize: '9px', letterSpacing: '0.3em', fontWeight: 800, opacity: 0.85 }}>
-                    WEEKEND BRIEFING
+                  <div className="flex items-center justify-between gap-2">
+                    <span style={{ fontSize: '9px', letterSpacing: '0.28em', fontWeight: 800, opacity: 0.85 }}>
+                      DAILY GRAND PRIX
+                    </span>
+                    {dailyDone && (
+                      <span style={{ fontSize: '9px', letterSpacing: '0.16em', fontWeight: 800, opacity: 0.9 }}>
+                        DONE · {dailyDone.score.toLocaleString()}
+                      </span>
+                    )}
                   </div>
-                  <div style={{ fontSize: '18px', fontWeight: 900, letterSpacing: '0.06em', marginTop: '2px' }}>
-                    {CURRENT_GRAND_PRIX.name}
+                  <div style={{ fontSize: '19px', fontWeight: 900, letterSpacing: '0.06em', marginTop: '2px' }}>
+                    {daily.name}
+                  </div>
+                  <div style={{ fontSize: '10px', letterSpacing: '0.14em', fontWeight: 700, opacity: 0.82, marginTop: '3px', textTransform: 'uppercase' }}>
+                    {daily.operation} · {daily.laps} Laps{activeProfile === 'pro' ? ' · Pro' : ''}
                   </div>
                 </div>
               </Link>
@@ -308,11 +349,24 @@ export default function Hub() {
               <HubCard
                 href="/game/quick-race"
                 title="RACE NOW"
-                subtitle={`${CURRENT_GRAND_PRIX.circuitName} · ${RACE_LENGTH} LAPS`}
+                subtitle={`${RACE_LENGTH} LAPS · INSTANT RACE`}
                 testId="link-quick-race"
                 soundEnabled={state.soundEnabled}
                 style={quickRaceCardStyle}
                 titleStyle={{ color: '#e10600' }}
+              />
+
+              <HubCard
+                title={`${CURRENT_SEASON} SEASON`}
+                subtitle="MAP · STANDINGS · PRACTICE"
+                badge={{
+                  label: `${championship.racedRounds}/${championship.totalRounds}`,
+                  color: 'rgba(255,255,255,0.55)',
+                  subtle: true,
+                }}
+                testId="link-season"
+                soundEnabled={state.soundEnabled}
+                onClick={() => setView('season')}
               />
 
               <HubCard
@@ -325,25 +379,9 @@ export default function Hub() {
               />
 
               <HubCard
-                title="RACE WEEKEND"
-                subtitle="PRACTICE · QUALIFY · RACE"
-                testId="link-race-weekend"
-                soundEnabled={state.soundEnabled}
-                onClick={() => setView('weekend')}
-              />
-
-              <HubCard
-                href="/map"
-                title="MAP"
-                subtitle={`${CURRENT_GRAND_PRIX.season} SEASON · ANY RACED ROUND`}
-                testId="link-map"
-                soundEnabled={state.soundEnabled}
-              />
-
-              <HubCard
                 href="/garage"
                 title="GARAGE"
-                subtitle="SETTINGS & STATS"
+                subtitle="TROPHIES · LEADERBOARD · SETTINGS"
                 testId="link-garage"
                 soundEnabled={state.soundEnabled}
                 badge={state.unseenRewards.length > 0 ? { label: `${state.unseenRewards.length} new`, color: '#ffcc00' } : undefined}
@@ -351,21 +389,39 @@ export default function Hub() {
             </>
           )}
 
-          {view === 'weekend' && (
+          {view === 'season' && (
             <>
               <HubCard
-                href="/game/free-practice"
-                title="FREE PRACTICE"
-                subtitle={CURRENT_GRAND_PRIX.circuitName}
-                testId="link-free-practice"
+                href="/map"
+                title="SEASON MAP"
+                subtitle="ALL 23 CIRCUITS · GRAND PRIX WEEKENDS"
+                testId="link-map"
+                soundEnabled={state.soundEnabled}
+                style={quickRaceCardStyle}
+              />
+
+              <HubCard
+                href="/championship"
+                title="CHAMPIONSHIP"
+                subtitle={
+                  championship.racedRounds === 0
+                    ? 'DRIVERS’ STANDINGS · 4 REGIONAL CUPS'
+                    : `P${championship.playerPosition} · ${championship.playerPoints} PTS · ${championship.cupsWon}/4 CUPS`
+                }
+                badge={{
+                  label: `${championship.racedRounds}/${championship.totalRounds}`,
+                  color: 'rgba(255,255,255,0.6)',
+                  subtle: true,
+                }}
+                testId="link-championship"
                 soundEnabled={state.soundEnabled}
               />
 
               <HubCard
-                href="/game/grand-prix"
-                title="GRAND PRIX"
-                subtitle={`ROUND ${CURRENT_GRAND_PRIX.round}`}
-                testId="link-grand-prix"
+                href="/game/free-practice"
+                title="FREE PRACTICE"
+                subtitle="PICK ANY CIRCUIT · 25, 50 OR 100 LAPS"
+                testId="link-free-practice"
                 soundEnabled={state.soundEnabled}
               />
             </>
@@ -438,7 +494,7 @@ export default function Hub() {
                 <span
                   className="text-xs uppercase tracking-[0.14em]"
                   style={{
-                    fontFamily: 'Oxanium, sans-serif',
+                    ...OXANIUM,
                     color: licence.complete ? '#19c37d' : 'rgba(255,255,255,0.5)',
                     fontWeight: licence.complete ? 'bold' : 'normal',
                   }}

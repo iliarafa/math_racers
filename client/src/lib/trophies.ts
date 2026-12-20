@@ -132,6 +132,10 @@ export const BADGES: readonly Badge[] = [
   { id: BADGE_SUPERLICENCE, label: 'Superlicence', blurb: 'Graduate Driving School: every flashcard stage, the Reaction Test target and a Lane Racer win.', glyph: 'SL' },
   ...STREAK_BADGES,
   { id: 'facts-50', label: '50 Facts', blurb: 'Master fifty maths facts.', glyph: '50' },
+  { id: 'daily-5', label: 'Daily 5', blurb: 'Complete five Daily Grand Prix challenges.', glyph: 'D5' },
+  { id: 'regional-cup', label: 'Regional Cup', blurb: 'Complete every round in a region on the Season Map.', glyph: 'RC' },
+  { id: 'season-champion', label: '2026 Champion', blurb: 'Finish all 23 rounds of the 2026 World Championship.', glyph: 'WC' },
+  { id: 'pro-win', label: 'Pro Winner', blurb: 'Beat the bot in Adult / Pro mode.', glyph: 'PRO' },
 ];
 
 export type MilestoneContext = {
@@ -147,6 +151,14 @@ export type MilestoneContext = {
    * (it imports drivingSchool, which imports gameLogic, which imports this file).
    */
   superlicence: boolean;
+  /** Number of unique Daily Grand Prix days completed. */
+  dailyCompletions?: number;
+  /** Number of Regional Cups won in the current season. */
+  regionalCupsWon?: number;
+  /** All 23 rounds of the season completed. */
+  completedSeason?: boolean;
+  /** Won a race against the bot at Pro difficulty. */
+  proWin?: boolean;
 };
 
 /** When each milestone badge is reached, keyed by badge id. */
@@ -158,6 +170,10 @@ const MILESTONES: Record<string, (ctx: MilestoneContext) => boolean> = {
   [BADGE_SUPERLICENCE]: (c) => c.superlicence,
   ...Object.fromEntries(STREAK_BADGE_DAYS.map((days) => [`streak-${days}`, (c: MilestoneContext) => c.dailyStreak >= days])),
   'facts-50': (c) => c.factsMastered >= 50,
+  'daily-5': (c) => (c.dailyCompletions ?? 0) >= 5,
+  'regional-cup': (c) => (c.regionalCupsWon ?? 0) >= 1,
+  'season-champion': (c) => c.completedSeason === true,
+  'pro-win': (c) => c.proWin === true,
 };
 
 /** Badge ids reached by `ctx` that are not already in `earned`, in BADGES order. */

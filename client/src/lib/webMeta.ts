@@ -22,28 +22,31 @@ interface PageEntry {
 }
 
 const PAGES: Record<string, PageEntry> = {
-  '/': { page: '', light: true },
+  '/': { page: '' },
   '/hub': { page: 'Paddock' },
   '/game': { page: 'Free Practice' },
   '/game/quick-race': { page: 'Quick Race' },
   '/game/free-practice': { page: 'Free Practice' },
   '/game/grand-prix': { page: 'Grand Prix' },
+  '/game/daily': { page: 'Daily Grand Prix' },
+  '/championship': { page: '2026 Championship' },
   '/garage': { page: 'Garage' },
   '/strategy': { page: 'Strategy Guide' },
-  '/grand-prix': { page: 'Weekend Briefing' },
+  '/grand-prix': { page: 'Circuit Guide' },
   '/driving-school': { page: 'Flashcards' },
   '/reaction': { page: 'Reaction Test' },
   '/multiplayer': { page: 'Multiplayer' },
   '/regulations': { page: 'Regulations' },
   '/racer-log': { page: 'Racer Log' },
   '/trophies': { page: 'Trophies' },
-  '/map': { page: 'Map' },
+  '/map': { page: 'Season Map' },
   '/leaderboard': { page: 'Leaderboard' },
   '/lane-racer': { page: 'Lane Racer' },
   '/dev/circuit-maps': { page: 'Circuit Maps' },
 };
 
 const RACE: PageEntry = { page: 'Race' };
+const CIRCUIT_GUIDE: PageEntry = { page: 'Circuit Guide' };
 const NOT_FOUND: PageEntry = { page: 'Page not found' };
 
 export interface PageMeta {
@@ -54,7 +57,8 @@ export interface PageMeta {
 /** Tab title and toolbar tint for a wouter location (query string and trailing slash ignored). */
 export function pageMetaFor(location: string): PageMeta {
   const path = location.replace(/[?#].*$/, '').replace(/\/+$/, '') || '/';
-  const entry = PAGES[path] ?? (path.startsWith('/game/') ? RACE : NOT_FOUND);
+  const entry = PAGES[path]
+    ?? (path.startsWith('/game/') ? RACE : path.startsWith('/circuit/') ? CIRCUIT_GUIDE : NOT_FOUND);
   return {
     title: entry.page ? `${entry.page} · ${APP_NAME}` : APP_NAME,
     themeColor: entry.light ? LIGHT_THEME_COLOR : DARK_THEME_COLOR,

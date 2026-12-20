@@ -1,5 +1,5 @@
 /** Pages that play the menu music (MenuMusic in App.tsx), matched exactly. */
-const MENU_ROUTES = ['/', '/hub', '/game', '/strategy', '/regulations', '/racer-log', '/trophies', '/map', '/leaderboard', '/lane-racer', '/multiplayer', '/grand-prix', '/driving-school', '/reaction'];
+const MENU_ROUTES = ['/', '/hub', '/game', '/championship', '/strategy', '/regulations', '/racer-log', '/trophies', '/map', '/leaderboard', '/lane-racer', '/multiplayer', '/grand-prix', '/driving-school', '/reaction'];
 
 /**
  * Whether the menu music may play on `location`. Every `/game/<mode>` route counts: its
@@ -7,5 +7,5 @@ const MENU_ROUTES = ['/', '/hub', '/game', '/strategy', '/regulations', '/racer-
  * `racingStateChange`, so the music plays right up to the start sequence.
  */
 export function isMenuMusicRoute(location: string): boolean {
-  return MENU_ROUTES.includes(location) || location.startsWith('/game/');
+  return MENU_ROUTES.includes(location) || location.startsWith('/game/') || location.startsWith('/circuit/');
 }

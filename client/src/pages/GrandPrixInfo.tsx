@@ -1,6 +1,10 @@
 import { useState } from "react";
+import { Link, useParams, useSearch } from "wouter";
+import { Flag } from "lucide-react";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { CURRENT_GRAND_PRIX } from "@/lib/currentGrandPrix";
+import { weekendForCircuitId } from "@/lib/grandPrixWeekends";
+import { parseMapRegion } from "@/lib/seasonCalendar";
 import { getGrandPrixHistory, PodiumEntry, QualiEntry } from "@/lib/grandPrixHistory";
 
 const COLLAPSED_ROWS = 3;
@@ -22,7 +26,7 @@ const teamColor = (team: string) => TEAM_COLORS[team] ?? FALLBACK_TEAM_COLOR;
 
 function FactRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-3">
+    <div className="flex items-baseline justify-between gap-4 py-3 border-b border-white/[0.06] last:border-b-0">
       <span className="text-[10px] uppercase tracking-widest text-white/40 font-mono">{label}</span>
       <span className="text-sm text-white text-right" style={{ fontFamily: 'Oxanium, sans-serif' }}>
         {value}
@@ -50,7 +54,7 @@ function ResultTable({
       >
         {title}
       </h2>
-      <div className="rounded-lg bg-black px-4 py-2">
+      <div className="rounded-xl border border-white/10 bg-zinc-950 px-4 py-2">
         <div className="grid grid-cols-[3rem_1fr_6rem_5.5rem] gap-2 pb-1 text-[10px] uppercase tracking-widest text-white/30 font-mono">
           <span>Pos</span>
           <span>Driver</span>
@@ -60,7 +64,7 @@ function ResultTable({
         {visibleRows.map((row, i) => (
           <div
             key={i}
-            className="grid grid-cols-[3rem_1fr_6rem_5.5rem] gap-2 py-3 text-sm"
+            className="grid grid-cols-[3rem_1fr_6rem_5.5rem] gap-2 py-3 text-sm border-t border-white/[0.05]"
           >
             <span className="text-white/60 font-mono text-xs leading-5">{`P${i + 1}`}</span>
             <span className="text-white">{row.name}</span>
@@ -85,22 +89,31 @@ function ResultTable({
   );
 }
 
+/**
+ * Circuit Guide: displays detailed map, facts, history and previous-year results for
+ * any of the 23 circuits on the 2026 calendar (`/circuit/:circuitId`, with `/grand-prix`
+ * kept as a fallback).
+ */
 export default function GrandPrixInfo() {
-  const gp = CURRENT_GRAND_PRIX;
+  const params = useParams<{ circuitId?: string }>();
+  const search = useSearch();
+  const region = parseMapRegion(search);
+  const gp = (params.circuitId ? weekendForCircuitId(params.circuitId) : undefined) ?? CURRENT_GRAND_PRIX;
   const history = getGrandPrixHistory(gp.circuitId);
+  const backHref = region ? `/map?region=${region}` : params.circuitId ? `/map?region=${gp.region}` : '/map';
 
   return (
-    <GameLayout hideLogo hideGarageButton lockViewport backHref="/hub" darkBackground menuFrame>
+    <GameLayout hideLogo hideGarageButton lockViewport backHref={backHref} darkBackground menuFrame>
       <div className="flex-1 overflow-y-auto p-4 md:p-8 pb-24">
         <div className="max-w-2xl md:max-w-3xl mx-auto">
 
           {/* Hero */}
-          <div className="text-center mb-8">
+          <div className="text-center mb-6">
             <div
               className="text-[10px] uppercase tracking-[0.3em] text-white/40 mb-2"
               style={{ fontFamily: 'Oxanium, sans-serif' }}
             >
-              {`Round ${gp.round}`}
+              {`2026 Season · Round ${gp.round}`}
             </div>
             <div className="flex items-center justify-center gap-3 mb-2">
               <h1
@@ -126,13 +139,20 @@ export default function GrandPrixInfo() {
           </div>
 
           {/* Track Map */}
-          <div className="flex items-center justify-center py-4 md:py-8 mb-4">
+          <div className="flex items-center justify-center py-4 md:py-6 mb-4">
             {history?.detailMapImage ? (
               <img
                 src={history.detailMapImage}
                 alt={`${gp.name} detailed circuit map`}
                 className="h-48 md:h-72 object-contain"
                 style={{ maxWidth: '560px' }}
+              />
+            ) : gp.setupTrackImage ? (
+              <img
+                src={gp.setupTrackImage}
+                alt={`${gp.name} circuit map`}
+                className="h-44 md:h-64 object-contain"
+                style={{ maxWidth: '480px' }}
               />
             ) : (
               <img
@@ -142,6 +162,20 @@ export default function GrandPrixInfo() {
                 style={{ maxWidth: '420px', filter: 'invert(1)' }}
               />
             )}
+          </div>
+
+          {/* Direct Race CTA */}
+          <div className="flex justify-center mb-8">
+            <Link href={`/game/grand-prix?round=${gp.round}`}>
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#e10600] px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] text-white shadow-lg web-hover-brighten cursor-pointer"
+                style={{ fontFamily: 'Oxanium, sans-serif' }}
+                data-testid="circuit-guide-race"
+              >
+                <Flag className="w-4 h-4" /> Start Grand Prix Weekend
+              </button>
+            </Link>
           </div>
 
           {history ? (
@@ -154,7 +188,7 @@ export default function GrandPrixInfo() {
                 >
                   Circuit Facts
                 </h2>
-                <div className="rounded-lg bg-black px-4 py-2">
+                <div className="rounded-xl border border-white/10 bg-zinc-950 px-4 py-1">
                   <FactRow label="First Held" value={String(history.firstHeld)} />
                   <FactRow label="Length" value={history.trackLength} />
                   <FactRow label="Race Laps" value={String(history.laps)} />
@@ -196,12 +230,12 @@ export default function GrandPrixInfo() {
                   >
                     Previous Year
                   </h2>
-                  <div className="rounded-lg bg-black px-4 py-6">
+                  <div className="rounded-xl border border-white/10 bg-zinc-950 px-4 py-6">
                     <p
                       className="text-sm leading-relaxed text-white/70"
                       style={{ fontFamily: 'Oxanium, sans-serif' }}
                     >
-                      The Madrid Grand Prix is new — this is the first Formula 1 race at the Madring, so there are no previous-year race or qualifying results.
+                      This circuit is new on the calendar — there are no previous-year race or qualifying results yet.
                     </p>
                   </div>
                 </section>
@@ -224,12 +258,12 @@ export default function GrandPrixInfo() {
               </section>
             </>
           ) : (
-            <div className="rounded-lg bg-white/5 px-6 py-8 text-center">
+            <div className="rounded-xl border border-white/10 bg-white/5 px-6 py-8 text-center">
               <p
                 className="text-sm text-white/60"
                 style={{ fontFamily: 'Oxanium, sans-serif' }}
               >
-                Detailed information for this circuit is coming soon.
+                {gp.welcomeBlurb}
               </p>
             </div>
           )}

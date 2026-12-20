@@ -45,13 +45,12 @@ const DIFFICULTY_LABELS: Record<string, string> = {
   pro: 'Pro',
 };
 
-// Every round raced so far this season (any of them can be raced from the Season Map), newest first.
-const pickerIds = circuitPickerIds(CURRENT_GRAND_PRIX.circuitId, openRounds().map((r) => r.circuitId).reverse());
+// Every 2026 season round in calendar order (Rounds 1 → 23).
+const pickerIds = openRounds().map((r) => r.circuitId);
 
 function circuitLabel(id: string): string {
-  if (id === CURRENT_GRAND_PRIX.circuitId) return CURRENT_GRAND_PRIX.circuitName;
   const fromCalendar = SEASON_CALENDAR.find((r) => r.circuitId === id);
-  if (fromCalendar) return fromCalendar.circuitName;
+  if (fromCalendar) return `R${fromCalendar.round} · ${fromCalendar.circuitName}`;
   const fromCircuits = CIRCUITS.find((c) => c.id === id);
   if (fromCircuits) return fromCircuits.name.charAt(0) + fromCircuits.name.slice(1).toLowerCase();
   return id;
@@ -68,7 +67,7 @@ export default function Leaderboard() {
   const { state } = useGameState();
   const initial = resolveLeaderboardView({
     search: window.location.search,
-    currentCircuitId: CURRENT_GRAND_PRIX.circuitId,
+    currentCircuitId: 'all',
     persistedOperation: loadSetupOperation(),
   });
   const [activeTab, setActiveTab] = useState<LeaderboardTab>(initial.tab);

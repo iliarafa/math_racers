@@ -35,6 +35,7 @@ import DevCircuitMaps from "@/pages/DevCircuitMaps";
 import DrivingSchool from "@/pages/DrivingSchool";
 import TrophyCabinet from "@/pages/TrophyCabinet";
 import SeasonMap from "@/pages/SeasonMap";
+import Championship from "@/pages/Championship";
 
 function Router() {
   return (
@@ -44,6 +45,8 @@ function Router() {
       <Route path="/dev/circuit-maps" component={DevCircuitMaps} />
       <Route path="/game/:mode" component={Game} />
       <Route path="/game" component={Game} />
+      <Route path="/championship" component={Championship} />
+      <Route path="/circuit/:circuitId" component={GrandPrixInfo} />
       <Route path="/garage" component={Garage} />
       <Route path="/strategy" component={StrategyGuide} />
       <Route path="/grand-prix" component={GrandPrixInfo} />

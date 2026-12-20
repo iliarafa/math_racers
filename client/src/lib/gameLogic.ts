@@ -4,6 +4,21 @@ import { compareLocalBest, sanitizeLocalBests, type LocalBestEntry, type LocalBe
 import { evaluateMilestones, sanitizeTrophies, upgradeTrophy, type Trophy, type TrophyUpgrade } from './trophies';
 import { EMPTY_STREAK, advanceDailyStreak, localDayString, sanitizeDailyStreak, type DailyStreak, type StreakAdvance } from './dailyStreak';
 import { countMastered, ingestSession, sanitizeFactStats, type FactRow, type FactStats, type IngestOutcome } from './factMastery';
+import {
+  countDailyCompletions,
+  mergeDailyCompletion,
+  sanitizeDailyCompletions,
+  type DailyCompletion,
+  type DailyCompletions,
+} from './dailyChallenge';
+import { computeChampionship } from './championship';
+import {
+  getActiveProfileId,
+  getActiveProfileSpec,
+  setActiveProfileId,
+  subscribeActiveProfile,
+  type ProfileId,
+} from './driverProfiles';
 
 export type { Difficulty, Question, DynamicDifficultyState } from '@shared/mathEngine';
 export {
@@ -77,6 +92,8 @@ export interface GameState {
   dailyStreak: DailyStreak;
   /** Per-fact response statistics (lib/factMastery.ts). */
   factStats: FactStats;
+  /** Completed Daily Grand Prix days (lib/dailyChallenge.ts). */
+  dailyCompletions: DailyCompletions;
   /** Trophy and badge ids earned but not yet viewed on the trophies page. */
   unseenRewards: string[];
 }
@@ -174,19 +191,30 @@ export function createDifficultyPrefs(modeKey: string, lockedKey: string) {
   };
 }
 
-/** Free Practice / Grand Prix / Multiplayer namespace. */
-const soloDifficultyPrefs = createDifficultyPrefs('difficultyMode', 'lockedDifficulty');
-
+/** Free Practice / Grand Prix / Multiplayer namespace (follows the active driver profile). */
 export function loadDifficultyMode(): DifficultyMode {
-  return soloDifficultyPrefs.loadMode();
+  const profile = getActiveProfileSpec();
+  try {
+    const raw = localStorage.getItem(profile.difficultyModeKey);
+    if (raw === 'locked' || raw === 'adaptive') return raw;
+  } catch { /* ignore */ }
+  return profile.defaultDifficultyMode;
 }
 
 export function loadLockedDifficulty(): Difficulty {
-  return soloDifficultyPrefs.loadLocked();
+  const profile = getActiveProfileSpec();
+  try {
+    return parseDifficulty(localStorage.getItem(profile.lockedDifficultyKey)) ?? profile.defaultLockedDifficulty;
+  } catch { /* ignore */ }
+  return profile.defaultLockedDifficulty;
 }
 
 export function saveDifficultyPrefs(mode: DifficultyMode, locked: Difficulty) {
-  soloDifficultyPrefs.save(mode, locked);
+  const profile = getActiveProfileSpec();
+  try {
+    localStorage.setItem(profile.difficultyModeKey, mode);
+    localStorage.setItem(profile.lockedDifficultyKey, locked);
+  } catch { /* ignore */ }
 }
 
 export function driverForDifficulty(difficulty: Difficulty): Driver {
@@ -425,6 +453,22 @@ export const CIRCUITS: Circuit[] = [
     description: "Yas Marina Circuit, Yas Island",
     mapUrl: "",
     paths: { s1: "", s2: "", s3: "" }
+  },
+  {
+    id: "melbourne",
+    name: "MELBOURNE",
+    type: "Addition",
+    description: "Albert Park Circuit, Melbourne",
+    mapUrl: "",
+    paths: { s1: "", s2: "", s3: "" }
+  },
+  {
+    id: "china",
+    name: "SHANGHAI",
+    type: "Multiplication",
+    description: "Shanghai International Circuit, Shanghai",
+    mapUrl: "",
+    paths: { s1: "", s2: "", s3: "" }
   }
 ];
 
@@ -451,11 +495,21 @@ const INITIAL_STATE: GameState = {
   trophies: [],
   dailyStreak: EMPTY_STREAK,
   factStats: {},
+  dailyCompletions: {},
   unseenRewards: [],
 };
 
+function initialStateForActiveProfile(): GameState {
+  const spec = getActiveProfileSpec();
+  return {
+    ...INITIAL_STATE,
+    teamRadioEnabled: spec.defaultTeamRadio,
+  };
+}
+
 /** Maths type, persisted under its own key rather than in the GameState blob. */
 const SETUP_OPERATION_KEY = 'setupOperation';
+const FP_CIRCUIT_KEY = 'freePracticeCircuitId';
 
 const OPERATIONS = ['Addition', 'Subtraction', 'Multiplication', 'Division', 'Variables'];
 
@@ -470,6 +524,20 @@ export function loadSetupOperation(): string {
 export function saveSetupOperation(operation: string) {
   try {
     localStorage.setItem(SETUP_OPERATION_KEY, operation);
+  } catch { /* ignore */ }
+}
+
+export function loadFreePracticeCircuitId(fallback: string): string {
+  try {
+    const stored = localStorage.getItem(FP_CIRCUIT_KEY);
+    if (stored && SIM_LAP_COUNTS[stored]) return stored;
+  } catch { /* ignore */ }
+  return fallback;
+}
+
+export function saveFreePracticeCircuitId(circuitId: string) {
+  try {
+    localStorage.setItem(FP_CIRCUIT_KEY, circuitId);
   } catch { /* ignore */ }
 }
 
@@ -500,7 +568,9 @@ const saveSessionLapTimes = (times: number[]) => {
   }
 };
 
-const GAME_STATE_KEY = 'f1-math-racer-state';
+function currentStateStorageKey(): string {
+  return getActiveProfileSpec().stateStorageKey;
+}
 
 function newPlayerId(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID
@@ -510,6 +580,7 @@ function newPlayerId(): string {
 
 /** Build a GameState from a saved blob, filling defaults and sanitizing. */
 function parseGameState(parsed: Record<string, any>): GameState {
+  const defaultTeamRadio = getActiveProfileSpec().defaultTeamRadio;
   return {
     coins: parsed.coins ?? 0,
     unlockedItems: parsed.unlockedItems ?? ['red-livery', 'hard-tires'],
@@ -522,7 +593,7 @@ function parseGameState(parsed: Record<string, any>): GameState {
     earnedBadges: Array.isArray(parsed.earnedBadges) ? parsed.earnedBadges.filter((b: unknown) => typeof b === 'string') : [],
 
     soundEnabled: parsed.soundEnabled ?? true,
-    teamRadioEnabled: parsed.teamRadioEnabled ?? true,
+    teamRadioEnabled: parsed.teamRadioEnabled ?? defaultTeamRadio,
     simMode: parsed.simMode ?? false,
     powerUpsEnabled: parsed.powerUpsEnabled ?? true,
     personalBests: parsed.personalBests ?? {},
@@ -533,6 +604,7 @@ function parseGameState(parsed: Record<string, any>): GameState {
     trophies: sanitizeTrophies(parsed.trophies),
     dailyStreak: sanitizeDailyStreak(parsed.dailyStreak),
     factStats: sanitizeFactStats(parsed.factStats),
+    dailyCompletions: sanitizeDailyCompletions(parsed.dailyCompletions),
     unseenRewards: Array.isArray(parsed.unseenRewards) ? parsed.unseenRewards.filter((id: unknown) => typeof id === 'string') : [],
   };
 }
@@ -545,35 +617,51 @@ function parseGameState(parsed: Record<string, any>): GameState {
  * be read or refuses writes.
  */
 let cached: GameState | null = null;
+let cachedKey: string | null = null;
 let diskUnreliable = false;
 const listeners = new Set<(state: GameState) => void>();
 
 export function loadGameState(): GameState {
-  if (diskUnreliable && cached) return cached;
+  const key = currentStateStorageKey();
+  if (diskUnreliable && cached && cachedKey === key) return cached;
   try {
-    const saved = localStorage.getItem(GAME_STATE_KEY);
+    const saved = localStorage.getItem(key);
     if (saved) {
       cached = parseGameState(JSON.parse(saved));
+      cachedKey = key;
       return cached;
     }
   } catch (error) {
     console.error('Failed to load saved state:', error);
-    if (cached) return cached;
+    if (cached && cachedKey === key) return cached;
   }
-  return INITIAL_STATE;
+  return initialStateForActiveProfile();
 }
 
 /** Persist and broadcast; fills in a missing player id. Returns what was saved. */
 export function saveGameState(state: GameState): GameState {
+  const key = currentStateStorageKey();
   const next = state.playerId ? state : { ...state, playerId: newPlayerId() };
   cached = next;
+  cachedKey = key;
   try {
-    localStorage.setItem(GAME_STATE_KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(next));
     diskUnreliable = false;
   } catch (error) {
     diskUnreliable = true;
     console.error('Failed to save state:', error);
   }
+  listeners.forEach((listener) => listener(next));
+  return next;
+}
+
+/** Switch the active driver profile (Junior vs Adult/Pro) and refresh every mounted view. */
+export function switchDriverProfile(id: ProfileId): GameState {
+  cached = null;
+  cachedKey = null;
+  diskUnreliable = false;
+  setActiveProfileId(id);
+  const next = loadGameState();
   listeners.forEach((listener) => listener(next));
   return next;
 }
@@ -589,16 +677,18 @@ export function subscribeGameState(listener: (state: GameState) => void): () => 
   return () => { listeners.delete(listener); };
 }
 
-/** Wipe all progress and tell every mounted instance, so none keeps showing the old state. */
+/** Wipe all progress for the active driver profile and tell every mounted instance. */
 export function resetGameState(): void {
+  const key = currentStateStorageKey();
   cached = null;
+  cachedKey = null;
   diskUnreliable = false;
   try {
-    localStorage.removeItem(GAME_STATE_KEY);
+    localStorage.removeItem(key);
   } catch (error) {
     console.error('Failed to reset data:', error);
   }
-  listeners.forEach((listener) => listener(INITIAL_STATE));
+  listeners.forEach((listener) => listener(initialStateForActiveProfile()));
 }
 
 // ── Rewards: trophies, daily streak, mastery, badges ───────────────
@@ -647,7 +737,11 @@ export function applyBadge(state: GameState, id: string): { state: GameState; ne
  * `superlicence` comes from `hasSuperlicence()` at the call site — the licence lives in its own
  * localStorage keys, and importing it here would make an import cycle.
  */
-export type MilestoneSession = { allPurpleRaceDay?: boolean; superlicence?: boolean };
+export type MilestoneSession = {
+  allPurpleRaceDay?: boolean;
+  superlicence?: boolean;
+  proWin?: boolean;
+};
 
 /**
  * Award every milestone badge the state has reached. Everything but the `session` flags is read
@@ -656,6 +750,7 @@ export type MilestoneSession = { allPurpleRaceDay?: boolean; superlicence?: bool
  * only ever adds ids that are not in `earnedBadges`.
  */
 export function applyMilestones(state: GameState, session: MilestoneSession = {}): { state: GameState; badges: string[] } {
+  const championship = computeChampionship(state.trophies, state.playerName);
   const badges = evaluateMilestones({
     totalLaps: state.totalLaps,
     racesWon: state.racesWon,
@@ -663,6 +758,10 @@ export function applyMilestones(state: GameState, session: MilestoneSession = {}
     factsMastered: countMastered(state.factStats),
     allPurpleRaceDay: session.allPurpleRaceDay === true,
     superlicence: session.superlicence === true,
+    dailyCompletions: countDailyCompletions(state.dailyCompletions),
+    regionalCupsWon: championship.cupsWon,
+    completedSeason: championship.completedSeason,
+    proWin: session.proWin === true,
   }, state.earnedBadges);
   let next = state;
   for (const id of badges) next = applyBadge(next, id).state;
@@ -676,9 +775,11 @@ export function applyRewardsSeen(state: GameState): GameState {
 export function useGameState() {
   const [sessionLapTimes, setSessionLapTimes] = useState<number[]>(getSessionLapTimes);
   const [state, setState] = useState<GameState>(loadGameState);
+  const [activeProfile, setActiveProfile] = useState<ProfileId>(getActiveProfileId);
 
-  // Follow saves made by any other instance (another page, MenuMusic).
+  // Follow saves made by any other instance (another page, MenuMusic) and profile switches.
   useEffect(() => subscribeGameState(setState), []);
+  useEffect(() => subscribeActiveProfile(setActiveProfile), []);
 
   // A fresh install has no player id until something is saved; make one now
   // so a leaderboard submission never goes out with an empty id.
@@ -850,6 +951,22 @@ export function useGameState() {
     return { previous, isNew };
   };
 
+  const recordDailyCompletion = (completion: DailyCompletion): { isFirstToday: boolean; isBestToday: boolean } => {
+    let meta = { isFirstToday: false, isBestToday: false };
+    mutate(prev => {
+      const merged = mergeDailyCompletion(prev.dailyCompletions, completion);
+      meta = { isFirstToday: merged.isFirstToday, isBestToday: merged.isBestToday };
+      return { ...prev, dailyCompletions: merged.completions };
+    });
+    return meta;
+  };
+
+  const switchProfile = (id: ProfileId) => {
+    const next = switchDriverProfile(id);
+    setState(next);
+    setActiveProfile(id);
+  };
+
   const resetAllData = () => {
     resetGameState();
     try {
@@ -857,7 +974,7 @@ export function useGameState() {
     } catch (error) {
       console.error('Failed to reset session data:', error);
     }
-    setState(INITIAL_STATE);
+    setState(initialStateForActiveProfile());
     setSessionLapTimes([]);
   };
 
@@ -894,6 +1011,8 @@ export function useGameState() {
 
   return {
     state,
+    activeProfile,
+    switchProfile,
     sessionLapTimes,
     addCoins,
     incrementStreak,
@@ -916,6 +1035,7 @@ export function useGameState() {
     markRewardsSeen,
     updatePersonalBest,
     recordLocalBest,
+    recordDailyCompletion,
     resetAllData,
     recordLapTime,
     getTopLapTimes,
@@ -997,7 +1117,7 @@ export function calculatePSTScore(
     easy: 1.5,
     medium: 2.0,
     hard: 3.0,
-    pro: 3.0,
+    pro: 4.0,
   };
   const multiplier = difficultyMultipliers[difficultyAchieved] ?? 1.0;
   const score = (lapCount / timeInSeconds) * (correctAnswers / lapCount) * multiplier * 1000;
@@ -1020,7 +1140,7 @@ export function calculateGPScore(
     easy: 1.5,
     medium: 2.0,
     hard: 3.0,
-    pro: 3.0,
+    pro: 4.0,
   };
   const multiplier = difficultyMultipliers[difficultyAchieved] ?? 1.0;
   let score = (raceLength / timeInSeconds) * (correctAnswers / raceLength) * multiplier * 1000;
@@ -1042,7 +1162,7 @@ export function calculateLaneRacerScore(
     easy: 1.5,
     medium: 2.0,
     hard: 3.0,
-    pro: 3.0,
+    pro: 4.0,
   };
   const multiplier = difficultyMultipliers[difficultyAchieved] ?? 1.0;
   const score = (raceLength / timeInSeconds) * (correctCount / raceLength) * multiplier * 1000;
@@ -1059,7 +1179,7 @@ export function estimateBotQuestionMs(difficulty: Difficulty, operation: string)
     easy: 3500,
     medium: 4500,
     hard: 6000,
-    pro: 6500,
+    pro: 5800,
   };
   const opMod: Record<string, number> = {
     Addition: 0.85,

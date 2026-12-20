@@ -2,20 +2,23 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { APP_NAME, DARK_THEME_COLOR, LIGHT_THEME_COLOR, markWebDocument, pageMetaFor } from './webMeta.ts';
 
-test('landing page uses the bare app name and a light toolbar', () => {
-  assert.deepEqual(pageMetaFor('/'), { title: APP_NAME, themeColor: LIGHT_THEME_COLOR });
+test('landing page uses the bare app name and dark F1 toolbar', () => {
+  assert.deepEqual(pageMetaFor('/'), { title: APP_NAME, themeColor: DARK_THEME_COLOR });
 });
 
 test('menu pages are named after the screen and use the dark toolbar', () => {
   assert.equal(pageMetaFor('/hub').title, 'Paddock · Math Racer');
   assert.equal(pageMetaFor('/leaderboard').title, 'Leaderboard · Math Racer');
-  assert.equal(pageMetaFor('/map?region=europe').title, 'Map · Math Racer');
+  assert.equal(pageMetaFor('/map?region=europe').title, 'Season Map · Math Racer');
+  assert.equal(pageMetaFor('/championship').title, '2026 Championship · Math Racer');
+  assert.equal(pageMetaFor('/circuit/monza').title, 'Circuit Guide · Math Racer');
   assert.equal(pageMetaFor('/hub').themeColor, DARK_THEME_COLOR);
 });
 
 test('game routes are named after the mode', () => {
   assert.equal(pageMetaFor('/game/quick-race').title, 'Quick Race · Math Racer');
   assert.equal(pageMetaFor('/game/grand-prix').title, 'Grand Prix · Math Racer');
+  assert.equal(pageMetaFor('/game/daily').title, 'Daily Grand Prix · Math Racer');
   assert.equal(pageMetaFor('/game').title, 'Free Practice · Math Racer');
   assert.equal(pageMetaFor('/game/unknown-mode').title, 'Race · Math Racer');
 });
