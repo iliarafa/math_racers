@@ -1,14 +1,14 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import type { TeamId } from '@/lib/carSvgs';
 import { TEAMS } from '@/lib/carSvgs';
-import {
-  LaneRacerController3D,
-  laneXForIndex,
-} from '@/lib/laneRacerController3d';
-import { FOG_COLOR, FOG_FAR, FOG_NEAR } from './atmosphere';
+import type { LaneRacerController3D } from '@/lib/laneRacerController3d';
+import { answerRow, CHASE_HEIGHT, CHASE_PITCH } from '@/lib/laneRacerCamera';
+import { FOG_FAR, FOG_NEAR, type CircuitSetting } from './atmosphere';
+import { ContactShadow, Trackside } from './Trackside';
+import { RearAssembly } from './RearAssembly';
 
 const ROAD_WIDTH = 7.2;
 /** Long enough that the far tip meets the skyline (past the grass plane edge). */
@@ -16,15 +16,9 @@ const ROAD_LENGTH = 420;
 const DASH_PERIOD = 3;
 const KERB_W = 0.38;
 const GROUND_SIZE = 800;
-/** Grass texture tiles across the ground plane — keep in sync with makeGrassTexture. */
+/** Ground texture tiles across the plane — keep in sync with makeGroundTexture. */
 const GRASS_REPEAT = 24;
 const GRASS_TILE = GROUND_SIZE / GRASS_REPEAT;
-const SKY_RADIUS = 500;
-const GRASS_GREEN = '#2a5230';
-/** Zenith / upper sky (deeper). */
-const SKY_ZENITH = '#5BA3D0';
-/** Near-horizon sky — desaturated blue-green so the join with grass softens. */
-const SKY_HORIZON = '#9bb8c4';
 
 function mod(n: number, m: number): number {
   return ((n % m) + m) % m;
@@ -43,11 +37,6 @@ function accentColor(hex: string, amount = 0.35): string {
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
 }
 
-function tokenScale(z: number): number {
-  const t = THREE.MathUtils.clamp((z + 48) / 49, 0, 1);
-  return THREE.MathUtils.lerp(0.78, 1.0, t);
-}
-
 const tokenTextureCache = new Map<number, THREE.CanvasTexture>();
 
 function getAnswerTokenTexture(value: number): THREE.CanvasTexture {
@@ -58,16 +47,19 @@ function getAnswerTokenTexture(value: number): THREE.CanvasTexture {
   canvas.width = 320;
   canvas.height = 200;
   const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#101e2d';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 320, 200, 22);
+  ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
-  ctx.fillStyle = '#000000';
-  ctx.font = 'bold 112px Oxanium, sans-serif';
+  ctx.beginPath();
+  ctx.roundRect(8, 8, 304, 176, 15);
+  ctx.fill();
+  ctx.fillStyle = '#0b1624';
+  ctx.font = '900 134px Oxanium, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(value), canvas.width / 2, canvas.height / 2 + 4);
+  ctx.fillText(String(value), 160, 101, 280);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.minFilter = THREE.LinearFilter;
@@ -78,16 +70,27 @@ function getAnswerTokenTexture(value: number): THREE.CanvasTexture {
   return texture;
 }
 
-function AnswerTokenFace({ value }: { value: number }) {
+function AnswerTokenFace({ value, lane, controller }: { value: number; lane: number; controller: LaneRacerController3D }) {
   const texture = useRef(getAnswerTokenTexture(value)).current;
+  const selection = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    if (selection.current) selection.current.visible = controller.renderState.carLane === lane;
+  });
   return (
     <Billboard>
+      {/* These are screen-fitted labels: the road and fence must not mask
+          enlarged faces near the horizon. Cyan marks steering, not correctness. */}
+      <mesh ref={selection} position={[0, -0.46, 0.01]} renderOrder={11}>
+        <planeGeometry args={[1.15, 0.08]} />
+        <meshBasicMaterial color="#36e6ff" transparent depthTest={false} depthWrite={false} toneMapped={false} fog={false} />
+      </mesh>
       <mesh renderOrder={10}>
         <planeGeometry args={[1.5, 0.95]} />
         <meshBasicMaterial
           map={texture}
           transparent
           toneMapped={false}
+          depthTest={false}
           depthWrite={false}
           fog={false}
         />
@@ -136,57 +139,39 @@ function makeLaneDashTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/** Vertical gradient for the inside of the sky sphere (v: bottom→top). */
-function makeSkyGradientTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 4;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  // Canvas y=0 is top of texture → maps toward sphere north (zenith) with default UVs.
-  g.addColorStop(0, SKY_ZENITH);
-  g.addColorStop(0.55, SKY_HORIZON);
-  g.addColorStop(1, '#6a8a78'); // soft ground-side fill if UVs show below horizon
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearFilter;
-  return tex;
-}
-
-function makeGrassTexture(): THREE.CanvasTexture {
+function makeGroundTexture(setting: CircuitSetting): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = GRASS_GREEN;
+  ctx.fillStyle = setting.ground;
   ctx.fillRect(0, 0, size, size);
-  // Soft mid-size patches — readable motion under mipmaps without looking tiled
-  for (let i = 0; i < 180; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    const lift = Math.floor(Math.random() * 36) - 14;
-    const r = Math.max(0, Math.min(255, 0x2a + lift));
-    const g = Math.max(0, Math.min(255, 0x52 + lift + 4));
-    const b = Math.max(0, Math.min(255, 0x30 + lift));
-    ctx.fillStyle = `rgb(${r},${g},${b})`;
-    const w = 3 + Math.floor(Math.random() * 8);
-    const h = 2 + Math.floor(Math.random() * 7);
-    ctx.fillRect(x, y, w, h);
-  }
-  for (let i = 0; i < 60; i++) {
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    ctx.fillStyle = Math.random() > 0.5 ? '#355f3a' : '#243f28';
-    ctx.fillRect(x, y, 2 + Math.floor(Math.random() * 3), 4 + Math.floor(Math.random() * 8));
+  const grass = setting.landscape === 'pines' || setting.landscape === 'hills';
+  if (grass) {
+    for (let i = 0; i < 240; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? '#ffffff0e' : '#00000014';
+      ctx.fillRect(Math.random() * size, Math.random() * size, 3 + Math.random() * 8, 2 + Math.random() * 7);
+    }
+  } else {
+    // Painted run-off beyond the kerbs, mirrored either side of the centre.
+    const half = size / 2;
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = setting.accent;
+      ctx.fillRect(half + side * 34, 0, side * 3, size);
+      ctx.fillStyle = '#ffffff64';
+      ctx.fillRect(half + side * 38, 0, side, size);
+      ctx.fillStyle = '#0d183648';
+      ctx.fillRect(half + side * 39, 0, side * 14, size);
+    }
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
+  // The painted stripes only belong beside the road, never past the fence.
+  tex.wrapS = grass ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(GRASS_REPEAT, GRASS_REPEAT);
+  tex.offset.x = (1 - GRASS_REPEAT) / 2;
+  tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -194,18 +179,9 @@ function makeGrassTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function Sky() {
-  const skyTex = useMemo(() => makeSkyGradientTexture(), []);
-  return (
-    <mesh frustumCulled={false}>
-      <sphereGeometry args={[SKY_RADIUS, 24, 12]} />
-      <meshBasicMaterial map={skyTex} side={THREE.BackSide} fog={false} toneMapped={false} />
-    </mesh>
-  );
-}
-
-function Ground({ controller }: { controller: LaneRacerController3D }) {
-  const grassTex = useMemo(() => makeGrassTexture(), []);
+function Ground({ controller, setting }: { controller: LaneRacerController3D; setting: CircuitSetting }) {
+  const grassTex = useMemo(() => makeGroundTexture(setting), [setting]);
+  useEffect(() => () => grassTex.dispose(), [grassTex]);
   const groundRef = useRef<THREE.Mesh>(null);
 
   useFrame(() => {
@@ -246,10 +222,17 @@ function Road({ controller }: { controller: LaneRacerController3D }) {
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1, ROAD_LENGTH / 8);
+    // Match the dash period so the grain doesn't jump each time the group wraps.
+    tex.repeat.set(1, ROAD_LENGTH / DASH_PERIOD);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    asphaltTex.dispose();
+    dashTex.dispose();
+    kerbTex.dispose();
+  }, [asphaltTex, dashTex, kerbTex]);
 
   const roadCenterZ = -ROAD_LENGTH / 2 + 20;
 
@@ -260,10 +243,10 @@ function Road({ controller }: { controller: LaneRacerController3D }) {
   });
 
   return (
-    <group ref={scrollGroupRef} renderOrder={1}>
+    <group ref={scrollGroupRef}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, roadCenterZ]}>
         <planeGeometry args={[ROAD_WIDTH, ROAD_LENGTH]} />
-        <meshStandardMaterial map={asphaltTex} color="#c8c8c8" roughness={0.95} metalness={0} fog={false} />
+        <meshStandardMaterial map={asphaltTex} color="#b4bfd0" roughness={0.95} metalness={0} />
       </mesh>
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-ROAD_WIDTH / 2 + 0.06, 0.02, roadCenterZ]}>
@@ -306,10 +289,9 @@ function Road({ controller }: { controller: LaneRacerController3D }) {
   );
 }
 
-function PlayerCar({ teamId }: { teamId: TeamId }) {
+function PlayerCar({ teamId, controller }: { teamId: TeamId; controller: LaneRacerController3D }) {
   const color = teamColor(teamId);
   const accent = accentColor(color, 0.45);
-  // Reference rear view: tires pure black; wing/diffuser carbon; body team color
   const graphite = '#2a2a2a';
   const carbon = '#3d3d3d';
   const rim = '#5a5a5a';
@@ -374,15 +356,6 @@ function PlayerCar({ teamId }: { teamId: TeamId }) {
         <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
       </mesh>
 
-      <mesh position={[-0.42, 0.2, 0.05]}>
-        <boxGeometry args={[0.32, 0.2, 0.65]} />
-        <meshStandardMaterial color={color} {...bodyMat} fog={false} />
-      </mesh>
-      <mesh position={[0.42, 0.2, 0.05]}>
-        <boxGeometry args={[0.32, 0.2, 0.65]} />
-        <meshStandardMaterial color={color} {...bodyMat} fog={false} />
-      </mesh>
-
       <mesh position={[0, 0.4, -0.05]}>
         <boxGeometry args={[0.32, 0.12, 0.4]} />
         <meshStandardMaterial color={graphite} {...darkMat} fog={false} />
@@ -396,147 +369,7 @@ function PlayerCar({ teamId }: { teamId: TeamId }) {
         <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
       </mesh>
 
-      {/* REAR END — matched to chase-cam F1 reference */}
-      <mesh position={[0, 0.36, 0.4]}>
-        <boxGeometry args={[0.28, 0.28, 0.55]} />
-        <meshStandardMaterial color={color} {...bodyMat} fog={false} />
-      </mesh>
-      <mesh position={[0, 0.32, 0.7]}>
-        <boxGeometry args={[0.2, 0.2, 0.25]} />
-        <meshStandardMaterial color={color} {...bodyMat} fog={false} />
-      </mesh>
-      <mesh position={[0, 0.58, 0.25]}>
-        <boxGeometry args={[0.16, 0.2, 0.2]} />
-        <meshBasicMaterial color={color} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0, 0.7, 0.25]}>
-        <boxGeometry args={[0.1, 0.06, 0.12]} />
-        <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
-      </mesh>
-
-      <mesh position={[-0.28, 0.28, 0.55]}>
-        <boxGeometry args={[0.28, 0.28, 0.35]} />
-        <meshStandardMaterial color={color} {...bodyMat} fog={false} />
-      </mesh>
-      <mesh position={[0.28, 0.28, 0.55]}>
-        <boxGeometry args={[0.28, 0.28, 0.35]} />
-        <meshStandardMaterial color={color} {...bodyMat} fog={false} />
-      </mesh>
-      <mesh position={[-0.28, 0.32, 0.72]}>
-        <boxGeometry args={[0.2, 0.14, 0.04]} />
-        <meshBasicMaterial color={accent} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0.28, 0.32, 0.72]}>
-        <boxGeometry args={[0.2, 0.14, 0.04]} />
-        <meshBasicMaterial color={accent} toneMapped={false} fog={false} />
-      </mesh>
-
-      <mesh position={[0, 0.22, 0.85]}>
-        <boxGeometry args={[0.35, 0.28, 0.28]} />
-        <meshBasicMaterial color={carbon} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0, 0.28, 1.0]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.055, 0.055, 0.08, 10]} />
-        <meshBasicMaterial color="#111111" toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0, 0.28, 1.04]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.035, 0.035, 0.04, 10]} />
-        <meshBasicMaterial color="#222222" toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0, 0.42, 0.98]}>
-        <boxGeometry args={[0.06, 0.04, 0.04]} />
-        <meshBasicMaterial color="#f0f0f0" toneMapped={false} fog={false} />
-      </mesh>
-
-      {/* Diffuser — raised clear of the road (~axle height), thin vanes */}
-      <mesh position={[0, 0.14, 0.9]}>
-        <boxGeometry args={[0.8, 0.03, 0.22]} />
-        <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
-      </mesh>
-      {[-0.28, -0.14, 0, 0.14, 0.28].map((x) => (
-        <mesh key={`diff-${x}`} position={[x, 0.18, 0.92]}>
-          <boxGeometry args={[0.025, 0.08, 0.2]} />
-          <meshBasicMaterial color={carbon} toneMapped={false} fog={false} />
-        </mesh>
-      ))}
-
-      {/*
-        Rear wing — every thickness ≤ ~0.04 (≈3–4").
-        Top plane sits just above short pylons (small air gap), not sky-high.
-        Endplates are thin sheets (X thickness), not thick blocks.
-      */}
-      {/* Short base pylons */}
-      <mesh position={[-0.12, 0.42, 0.88]}>
-        <boxGeometry args={[0.03, 0.2, 0.035]} />
-        <meshBasicMaterial color={carbon} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0.12, 0.42, 0.88]}>
-        <boxGeometry args={[0.03, 0.2, 0.035]} />
-        <meshBasicMaterial color={carbon} toneMapped={false} fog={false} />
-      </mesh>
-      {/* Thin swan-necks — bridge small gap to floating wing */}
-      <mesh position={[-0.12, 0.58, 0.9]} rotation={[0.25, 0, 0]}>
-        <boxGeometry args={[0.022, 0.14, 0.022]} />
-        <meshBasicMaterial color={carbon} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0.12, 0.58, 0.9]} rotation={[0.25, 0, 0]}>
-        <boxGeometry args={[0.022, 0.14, 0.022]} />
-        <meshBasicMaterial color={carbon} toneMapped={false} fog={false} />
-      </mesh>
-      {/* Endplates — thin in X (≤0.04), modest height, slight toe for face read */}
-      <mesh position={[-0.5, 0.72, 0.96]} rotation={[0, 0.2, 0]}>
-        <boxGeometry args={[0.035, 0.28, 0.16]} />
-        <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0.5, 0.72, 0.96]} rotation={[0, -0.2, 0]}>
-        <boxGeometry args={[0.035, 0.28, 0.16]} />
-        <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
-      </mesh>
-      {/* Main plane — thin, lower, separate from pylons */}
-      <mesh position={[0, 0.82, 0.98]}>
-        <boxGeometry args={[0.95, 0.028, 0.09]} />
-        <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
-      </mesh>
-      {/* DRS flap — separate thin element just above */}
-      <mesh position={[0, 0.88, 0.95]}>
-        <boxGeometry args={[0.85, 0.022, 0.06]} />
-        <meshBasicMaterial color="#1a1a1a" toneMapped={false} fog={false} />
-      </mesh>
-
-      <mesh position={[-0.35, 0.28, 0.55]} rotation={[0, 0.2, -0.25]}>
-        <boxGeometry args={[0.45, 0.025, 0.03]} />
-        <meshBasicMaterial color={carbon} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0.35, 0.28, 0.55]} rotation={[0, -0.2, 0.25]}>
-        <boxGeometry args={[0.45, 0.025, 0.03]} />
-        <meshBasicMaterial color={carbon} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[-0.35, 0.18, 0.62]} rotation={[0, 0.15, -0.2]}>
-        <boxGeometry args={[0.42, 0.02, 0.025]} />
-        <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
-      </mesh>
-      <mesh position={[0.35, 0.18, 0.62]} rotation={[0, -0.15, 0.2]}>
-        <boxGeometry args={[0.42, 0.02, 0.025]} />
-        <meshBasicMaterial color={graphite} toneMapped={false} fog={false} />
-      </mesh>
-
-      {/* REAR TIRES — hero of the reference: wide, tall, pure black */}
-      {([-0.68, 0.68] as const).map((sx) => (
-        <group key={`rw-${sx}`} position={[sx, 0.22, 0.55]} rotation={[0, 0, Math.PI / 2]}>
-          <mesh>
-            <cylinderGeometry args={[0.26, 0.26, 0.38, 14]} />
-            <meshStandardMaterial color={tire} metalness={0.05} roughness={0.95} fog={false} />
-          </mesh>
-          <mesh>
-            <cylinderGeometry args={[0.14, 0.14, 0.4, 12]} />
-            <meshStandardMaterial color={rim} metalness={0.45} roughness={0.45} fog={false} />
-          </mesh>
-          <mesh>
-            <cylinderGeometry args={[0.05, 0.05, 0.42, 8]} />
-            <meshStandardMaterial color="#888888" metalness={0.6} roughness={0.3} fog={false} />
-          </mesh>
-        </group>
-      ))}
+      <RearAssembly controller={controller} color={color} accent={accent} />
     </group>
   );
 }
@@ -544,23 +377,26 @@ function PlayerCar({ teamId }: { teamId: TeamId }) {
 function AnimatedTokens({ controller }: { controller: LaneRacerController3D }) {
   const groupsRef = useRef<Map<number, THREE.Group>>(new Map());
 
-  useFrame(() => {
-    const rs = controller.renderState;
-    const activeIds = new Set(rs.tokens.map(t => t.id));
-
-    for (const [id, group] of Array.from(groupsRef.current.entries())) {
-      if (!activeIds.has(id)) {
-        group.visible = false;
-      }
+  useFrame(({ camera, size }) => {
+    const { tokens } = controller.renderState;
+    if (!tokens.length || !size.height) {
+      groupsRef.current.forEach(group => { group.visible = false; });
+      return;
     }
-
-    for (const token of rs.tokens) {
+    // All three faces share one depth. Fit only their presentation, never
+    // their collision lanes or their distance from the player.
+    const y = 1.25;
+    const depth = (camera.position.z - tokens[0].z) * Math.cos(CHASE_PITCH)
+      + (CHASE_HEIGHT - y) * Math.sin(CHASE_PITCH);
+    const pixelsPerUnit = size.height * camera.projectionMatrix.elements[5] / (2 * depth);
+    const { board, center, gap } = answerRow(size.width, size.height, pixelsPerUnit, camera.position.x);
+    for (const token of tokens) {
       const group = groupsRef.current.get(token.id);
       if (!group) continue;
-      const scale = tokenScale(token.z);
       group.visible = true;
-      group.position.set(laneXForIndex(token.lane), 0.65 * scale + 0.35, token.z);
-      group.scale.setScalar(scale);
+      const x = camera.position.x + (center + (token.lane - 1) * gap) / pixelsPerUnit;
+      group.position.set(x, y, token.z);
+      group.scale.setScalar(board / (1.5 * pixelsPerUnit));
     }
   });
 
@@ -574,7 +410,7 @@ function AnimatedTokens({ controller }: { controller: LaneRacerController3D }) {
             else groupsRef.current.delete(token.id);
           }}
         >
-          <AnswerTokenFace value={token.value} />
+          <AnswerTokenFace value={token.value} lane={token.lane} controller={controller} />
         </group>
       ))}
     </>
@@ -583,19 +419,23 @@ function AnimatedTokens({ controller }: { controller: LaneRacerController3D }) {
 
 function AnimatedPlayerCar({ controller, teamId }: { controller: LaneRacerController3D; teamId: TeamId }) {
   const groupRef = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
 
   useFrame(() => {
     const rs = controller.renderState;
-    if (!groupRef.current) return;
+    if (!groupRef.current || !body.current) return;
     groupRef.current.position.set(rs.carX, 0, 1.2);
     groupRef.current.rotation.y = rs.carYaw;
-    groupRef.current.rotation.z = rs.carRoll;
-    groupRef.current.scale.setScalar(rs.carPunchScale);
+    body.current.rotation.z = rs.carRoll;
+    body.current.scale.setScalar(rs.carPunchScale);
   });
 
   return (
     <group ref={groupRef}>
-      <PlayerCar teamId={teamId} />
+      <ContactShadow />
+      <group ref={body}>
+        <PlayerCar teamId={teamId} controller={controller} />
+      </group>
     </group>
   );
 }
@@ -634,19 +474,20 @@ function Particles({ controller }: { controller: LaneRacerController3D }) {
 interface LaneRacerSceneProps {
   controller: LaneRacerController3D;
   teamId: TeamId;
+  setting: CircuitSetting;
 }
 
-export function LaneRacerScene({ controller, teamId }: LaneRacerSceneProps) {
+export function LaneRacerScene({ controller, teamId, setting }: LaneRacerSceneProps) {
   return (
     <>
-      <color attach="background" args={[FOG_COLOR]} />
-      <fog attach="fog" args={[FOG_COLOR, FOG_NEAR, FOG_FAR]} />
-      <ambientLight intensity={1.05} />
+      <color attach="background" args={[setting.sky.fog]} />
+      <fog attach="fog" args={[setting.sky.fog, FOG_NEAR, FOG_FAR]} />
+      <ambientLight intensity={1.05} color={setting.floodlit ? '#b0c7ff' : '#ffffff'} />
       <directionalLight position={[4, 16, 8]} intensity={1.15} castShadow={false} />
-      <directionalLight position={[-6, 8, 4]} intensity={0.35} castShadow={false} />
+      <directionalLight position={[-6, 5, -8]} intensity={1.5} color={setting.floodlit ? setting.accent : '#fff4db'} />
 
-      <Sky />
-      <Ground controller={controller} />
+      <Trackside controller={controller} setting={setting} />
+      <Ground controller={controller} setting={setting} />
       <Road controller={controller} />
 
       <AnimatedTokens controller={controller} />
@@ -659,8 +500,9 @@ export function LaneRacerScene({ controller, teamId }: LaneRacerSceneProps) {
 export function LaneRacerSceneKeyed({
   controller,
   teamId,
+  setting,
   structureVersion,
 }: LaneRacerSceneProps & { structureVersion: number }) {
   void structureVersion;
-  return <LaneRacerScene controller={controller} teamId={teamId} />;
+  return <LaneRacerScene controller={controller} teamId={teamId} setting={setting} />;
 }

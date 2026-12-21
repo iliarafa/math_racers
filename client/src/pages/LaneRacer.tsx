@@ -30,7 +30,7 @@ import { useKeyEcho } from "@/hooks/use-key-echo";
 import { LaneRacerEngine } from "@/lib/laneRacerEngine";
 import type { LaneRacerEngineRef } from "@/lib/laneRacerController3d";
 import { paceDifficultyForSpeed } from "@/lib/laneRacerHud";
-import { FOG_COLOR } from "@/components/lane-racer/atmosphere";
+import { circuitSetting } from "@/components/lane-racer/atmosphere";
 import { TEAMS, TEAM_SVGS, type TeamId } from "@/lib/carSvgs";
 import { featuredWeekend } from "@/lib/grandPrixWeekends";
 import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
@@ -577,8 +577,6 @@ export default function LaneRacer() {
       {
         id: 'chase-cam',
         label: 'Chase cam',
-        // Shown everywhere: only the soft-follow behaviour is native-gated, inside
-        // LaneRacerCanvas3D (NATIVE_SOFT_FOLLOW).
         options: [
           { id: '2d', label: 'Off' },
           { id: '3d', label: 'On' },
@@ -630,6 +628,7 @@ export default function LaneRacer() {
   // layout) are primed under the lights — no remount fight at lights-out.
   if (gameStatus === 'countdown' || gameStatus === 'racing') {
     const isRacing = gameStatus === 'racing';
+    const setting = circuitSetting(selectedCircuit.id);
     return (
       <div ref={containerRef} className="fixed inset-0 z-50 flex flex-col bg-black">
         {/* Fixed-height HUD strips keep the canvas size stable from first paint */}
@@ -689,7 +688,7 @@ export default function LaneRacer() {
           {renderMode === '3d' ? (
             <Suspense
               fallback={
-                <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: FOG_COLOR }}>
+                <div className="w-full h-full flex items-center justify-center" style={{ backgroundColor: setting.sky.fog }}>
                   <span className="text-white/60 text-sm uppercase tracking-widest" style={{ fontFamily: 'Oxanium, sans-serif' }}>
                     Loading 3D…
                   </span>
@@ -701,6 +700,7 @@ export default function LaneRacer() {
                 callbacks={engineCallbacks}
                 totalQuestions={raceLength}
                 teamId={selectedTeam}
+                setting={setting}
                 difficulty={paceDifficulty}
                 paused={!isRacing}
               />

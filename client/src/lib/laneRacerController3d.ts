@@ -5,6 +5,7 @@ import {
   seriesMaxSpeed,
   speedAfterCorrect,
   speedAfterWrong,
+  speedFraction,
   speedToKmh,
 } from './laneRacerHud';
 
@@ -42,7 +43,6 @@ export interface LaneRacerRenderState {
   speedKmh: number;
   popupLabel: string;
   popupAlpha: number;
-  shakeMagnitude: number;
   carPunchScale: number;
   particles: Array<{ x: number; y: number; z: number; life: number; maxLife: number; color: string }>;
 }
@@ -56,7 +56,6 @@ const LANE_EARLY_ROLL = 0;
 const LANE_LATE_YAW = (10 * Math.PI) / 180;
 const LANE_LATE_ROLL = (5 * Math.PI) / 180;
 const FLASH_FRAMES = 12;
-const SHAKE_FRAMES_WRONG = 14;
 const CAR_PUNCH_FRAMES = 10;
 const POPUP_FRAMES = 40;
 const TOKEN_SPAWN_Z = -48;
@@ -108,7 +107,6 @@ export class LaneRacerController3D {
   private wrongStreak = 0;
   private flashFrames = 0;
   private flashColor: 'green' | 'red' | null = null;
-  private shakeFrames = 0;
   private carPunchFrames = 0;
   private popupFrames = 0;
   private popupLabel = '';
@@ -130,7 +128,6 @@ export class LaneRacerController3D {
     speedKmh: speedToKmh(seriesBaseSpeed('beginner'), 'beginner'),
     popupLabel: '',
     popupAlpha: 0,
-    shakeMagnitude: 0,
     carPunchScale: 1,
     particles: [],
   };
@@ -151,10 +148,13 @@ export class LaneRacerController3D {
     this.onStructureChange = listener;
   }
 
-  /** Apply series pace on next-question boundary (Adaptive promote/demote). Snaps to new base. */
+  /** Change the series at spawn without losing acceleration or undoing braking. */
   setPaceDifficulty(difficulty: Difficulty) {
+    if (difficulty === this.difficulty) return;
+    const earned = speedFraction(this.speed, this.difficulty);
+    const base = seriesBaseSpeed(difficulty);
+    this.speed = base + earned * (seriesMaxSpeed(difficulty) - base);
     this.difficulty = difficulty;
-    this.speed = seriesBaseSpeed(difficulty);
     this.syncRenderState();
   }
 
@@ -274,7 +274,6 @@ export class LaneRacerController3D {
     }
 
     if (this.flashFrames > 0) this.flashFrames -= dt;
-    if (this.shakeFrames > 0) this.shakeFrames -= dt;
     if (this.carPunchFrames > 0) this.carPunchFrames -= dt;
     if (this.popupFrames > 0) this.popupFrames -= dt;
 
@@ -327,7 +326,6 @@ export class LaneRacerController3D {
     rs.speedKmh = speedToKmh(this.speed, this.difficulty);
     rs.popupLabel = this.popupLabel;
     rs.popupAlpha = this.popupFrames > 0 ? this.popupFrames / POPUP_FRAMES : 0;
-    rs.shakeMagnitude = this.shakeFrames > 0 ? (this.flashColor === 'red' ? 0.08 : 0.04) : 0;
     rs.carPunchScale = this.carPunchFrames > 0 ? 1 + (this.carPunchFrames / CAR_PUNCH_FRAMES) * 0.12 : 1;
     rs.particles = this.particles;
   }
@@ -342,7 +340,6 @@ export class LaneRacerController3D {
   private triggerWrongFeedback() {
     this.flashFrames = FLASH_FRAMES;
     this.flashColor = 'red';
-    this.shakeFrames = SHAKE_FRAMES_WRONG;
     this.popupFrames = 0;
   }
 
