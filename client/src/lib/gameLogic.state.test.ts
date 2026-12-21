@@ -11,6 +11,7 @@ import {
   mutateGameState,
   resetGameState,
   subscribeGameState,
+  switchDriverProfile,
 } from './gameLogic.ts';
 import { EMPTY_STREAK } from './dailyStreak.ts';
 import { trophyId, type Trophy } from './trophies.ts';
@@ -65,6 +66,31 @@ test('a mutation is applied to the saved state, not to a stale copy', () => {
     assert.equal(saved.racesWon, 1, 'the win must survive the sound toggle');
     assert.equal(saved.soundEnabled, false);
     assert.deepEqual(returned, saved, 'mutateGameState returns exactly what it saved');
+  });
+});
+
+test('switching drivers keeps the current sound setting without sharing progress or Team Radio', () => {
+  const store = memoryStorage();
+  withStorage(store, () => {
+    const junior = mutateGameState((s) => ({ ...s, racesWon: 2 }));
+    store.setItem('f1-math-racer-state:pro', JSON.stringify({ playerId: 'pro1', soundEnabled: false, racesWon: 7 }));
+
+    const heard: boolean[] = [];
+    const unsubscribe = subscribeGameState((s) => heard.push(s.soundEnabled));
+    try {
+      const pro = switchDriverProfile('pro');
+      assert.equal(pro.playerId, 'pro1');
+      assert.equal(pro.racesWon, 7);
+      assert.equal(pro.teamRadioEnabled, false);
+      assert.equal(loadGameState().soundEnabled, true);
+
+      mutateGameState((s) => ({ ...s, soundEnabled: false }));
+      switchDriverProfile('junior');
+      assert.deepEqual(loadGameState(), { ...junior, soundEnabled: false });
+      assert.deepEqual(heard, [true, false, false], 'no temporary change in playback during either switch');
+    } finally {
+      unsubscribe();
+    }
   });
 });
 

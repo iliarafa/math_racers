@@ -655,13 +655,17 @@ export function saveGameState(state: GameState): GameState {
   return next;
 }
 
-/** Switch the active driver profile (Junior vs Adult/Pro) and refresh every mounted view. */
+/** Switch drivers without changing the device's current sound setting. */
 export function switchDriverProfile(id: ProfileId): GameState {
+  const { soundEnabled } = loadGameState();
   cached = null;
   cachedKey = null;
   diskUnreliable = false;
   setActiveProfileId(id);
   const next = loadGameState();
+  if (next.soundEnabled !== soundEnabled) {
+    return saveGameState({ ...next, soundEnabled });
+  }
   listeners.forEach((listener) => listener(next));
   return next;
 }

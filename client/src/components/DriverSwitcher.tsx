@@ -1,10 +1,10 @@
 import { useGameState } from "@/lib/gameLogic";
-import { DRIVER_PROFILES, PROFILE_LIST, type ProfileId } from "@/lib/driverProfiles";
+import { PROFILE_LIST, type ProfileId } from "@/lib/driverProfiles";
 import { playCarouselClick } from "@/lib/uiSound";
 import { cn } from "@/lib/utils";
 
 /**
- * One-tap Driver Profile Switcher (`Junior` vs `Pro Adult`).
+ * One-tap Driver Profile Switcher (`Junior` vs `Pro`).
  * Each profile has its own isolated GameState, trophies, streak, fact stats and difficulty defaults.
  */
 export function DriverSwitcher({ compact = false }: { compact?: boolean }) {
@@ -53,7 +53,7 @@ export function DriverSwitcher({ compact = false }: { compact?: boolean }) {
             }
             data-testid={`driver-profile-${profile.id}`}
           >
-            {profile.id === 'pro' ? 'Pro · Adult' : DRIVER_PROFILES.junior.defaultLabel}
+            {profile.defaultLabel}
           </button>
         );
       })}

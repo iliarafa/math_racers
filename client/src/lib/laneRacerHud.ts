@@ -66,11 +66,15 @@ export function speedAfterWrong(speed: number, wrongStreak: number, difficulty: 
   return Math.max(speed * wrongSpeedMultiplier(wrongStreak), base);
 }
 
-/** Cosmetic km/h: maps the active series band onto 120..340. */
-export function speedToKmh(speed: number, difficulty: Difficulty = 'beginner'): number {
+/** Fraction of this series' acceleration range, before rounding for display. */
+export function speedFraction(speed: number, difficulty: Difficulty): number {
   const base = seriesBaseSpeed(difficulty);
   const max = seriesMaxSpeed(difficulty);
   const span = Math.max(max - base, 0.001);
-  const t = (clamp(speed, base, max) - base) / span;
-  return Math.round(120 + t * (340 - 120));
+  return (clamp(speed, base, max) - base) / span;
+}
+
+/** Cosmetic km/h: maps the active series band onto 120..340. */
+export function speedToKmh(speed: number, difficulty: Difficulty = 'beginner'): number {
+  return Math.round(120 + speedFraction(speed, difficulty) * (340 - 120));
 }

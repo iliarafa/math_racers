@@ -23,7 +23,10 @@
       "Skill(update-config:*)",
       "WebSearch",
       "Bash(python3 -c ' *)",
-      "WebFetch(domain:en.wikipedia.org)"
+      "WebFetch(domain:en.wikipedia.org)",
+      "Bash(ls -d node_modules node_modules/three 2>&1; ls ../../../node_modules/three/package.json 2>&1; lsof -nP -iTCP:8081 -sTCP:LISTEN 2>/dev/null | head -5)",
+      "Bash(ps -o pid,ppid,etime,command -p 24629)",
+      "Bash(node /private/tmp/claude-501/-Users-iliasrafailidis-development-math-racers--claude-worktrees-gallant-hamilton-c0b813/39f1d9de-4fa3-47e3-b249-3bed82c14dfe/scratchpad/fit.mjs)"
     ]
   },
   "hooks": {
