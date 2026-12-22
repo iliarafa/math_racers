@@ -226,10 +226,10 @@ export default function Hub() {
                 )}
                 <div className="flex-1 min-w-0 uppercase">
                   <div className="text-[10px] tracking-[0.14em] font-bold">
-                    Track of the day · {daily.name}
+                    Track of the day
                   </div>
                   <div className="mt-0.5 text-lg md:text-[1.35rem] font-bold leading-tight">
-                    Daily Grand Prix
+                    {daily.name}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 text-xs font-semibold tracking-wide">
                     <span>{daily.operation} · {daily.laps} laps · {activeProfile === 'pro' ? 'Pro' : 'F2'}</span>
