@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { RaceNotice } from "./RaceNotice";
+import { LANE_RACER_NAME } from "@/lib/modeNames";
 import { REACTION_LICENCE_MS, getLicenceStatus } from "@/lib/drivingSchoolLicence";
 import { createPortal } from "react-dom";
 import { playCarouselClick } from "@/lib/uiSound";
@@ -69,7 +70,7 @@ export function DrivingSchoolWhatsNew({
         {[
           ["Flashcards", "Clear all 10 stages"],
           ["Reaction Test", "Under " + (REACTION_LICENCE_MS / 1000).toFixed(2) + "s"],
-          ["Lane Racer", "Beat the instructor"],
+          [LANE_RACER_NAME, "Beat the instructor"],
         ].map(([name, goal]) => (
           <div key={name} className="flex flex-wrap justify-between gap-x-2">
             <dt className="font-bold">{name}</dt>

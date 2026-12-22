@@ -4,6 +4,8 @@ import { GameLayout } from "@/components/layout/GameLayout";
 import { CURRENT_ROUND, CURRENT_SEASON, SEASON_CALENDAR } from "@/lib/seasonCalendar";
 import { CHAMPIONSHIP_POINTS_BY_TIER as points } from "@/lib/championship";
 import { DAILY_RACE_LENGTH } from "@/lib/dailyChallenge";
+import { RACE_LENGTH } from "@/lib/gameLogic";
+import { LANE_RACER_NAME } from "@/lib/modeNames";
 import { REACTION_LICENCE_MS } from "@/lib/drivingSchoolLicence";
 
 const featuredTrack = CURRENT_ROUND === null ? "the track of the day" : "this week's circuit";
@@ -48,11 +50,11 @@ const chapters: Chapter[] = [
       {
         id: "race",
         title: "Race",
-        description: "Beat your opponent to the finish line — every correct answer moves you forward one lap. Race Now and Qualifying run 20 laps; Grand Prix Race Day runs the full race distance.",
+        description: "Each correct answer moves you forward one lap. Quick Race, Track of the Day and Qualifying run 20 laps. Grand Prix Race Day runs the full race distance.",
         details: [
           "#Math",
-          "You choose the math operation — Addition, Subtraction, Multiplication, Division, or Variables — wherever a race has a MATH selector (Free Practice, Grand Prix, Lane Racer, Multiplayer)",
-          `Race Now uses ${featuredTrack}. Free Practice, Lane Racer and Multiplayer start there too. Use the arrows beside the map to pick another circuit in those modes.`,
+          `You choose the math operation — Addition, Subtraction, Multiplication, Division, or Variables — wherever a race has a MATH selector (Free Practice, Grand Prix, ${LANE_RACER_NAME}, Multiplayer)`,
+          `Quick Race uses ${featuredTrack}. Free Practice, ${LANE_RACER_NAME} and Multiplayer start there too. Use the arrows beside the map to pick another circuit in those modes.`,
           "#Difficulty",
           "Karting through F1 use kid-sized number ranges (Adaptive soft-caps at F1):",
           "Karting — addition/subtraction about 1 to 10; times tables up to 5",
@@ -60,7 +62,7 @@ const chapters: Chapter[] = [
           "F2 — about 5 to 30; times tables up to 10",
           "F1 — about 10 to 50; times tables up to 12 (kid-reachable summit)",
           "Pro — multi-digit mental math and two-step equations. Adaptive stops at F1, so it never moves you into Pro.",
-          "Free Practice, Lane Racer and Multiplayer offer Adaptive or a fixed level from Karting through Pro.",
+          `Free Practice, ${LANE_RACER_NAME} and Multiplayer offer Adaptive or a fixed level from Karting through Pro.`,
         ],
       },
       {
@@ -70,9 +72,9 @@ const chapters: Chapter[] = [
         details: [
           "A wrong answer turns your answer red",
           "Team Radio — after a second miss, the answer appears. The keys pause for a moment, then you can type it to carry on.",
-          "In Race Now, Free Practice and Grand Prix weekends, a question the radio helps with comes back about three questions later.",
-          "Daily Grand Prix shows the same help but never adds a repeat. Everyone keeps the same question order.",
-          "Switch Team Radio on or off in the Garage. It also helps with flashcards, but not Lane Racer or Multiplayer.",
+          "In Quick Race, Free Practice and Grand Prix weekends, a question the radio helps with comes back about three questions later.",
+          "Track of the Day shows the same help but never adds a repeat. Everyone keeps the same question order.",
+          `Switch Team Radio on or off in the Garage. It also helps with flashcards. It stays off in ${LANE_RACER_NAME} and Multiplayer.`,
           "4th wrong attempt on the same question results in a crash (DNF)",
         ],
       },
@@ -129,8 +131,8 @@ const chapters: Chapter[] = [
     articles: [
       {
         id: "daily-gp",
-        title: "Daily Grand Prix",
-        description: `Race ${DAILY_RACE_LENGTH} laps on the track of the day. The track and math operation change at local midnight.`,
+        title: "Track of the Day",
+        description: `Start a ${DAILY_RACE_LENGTH}-lap race from the Paddock. The track and math operation change at local midnight.`,
         details: [
           "The level is fixed: F2 for Junior, Pro for adults. Everyone on the same date and level gets the same questions in the same order.",
           "No power-ups or extra questions. Team Radio can still show the answer after two misses if you turn it on.",
@@ -140,10 +142,10 @@ const chapters: Chapter[] = [
       },
       {
         id: "race-now",
-        title: "Race Now",
-        description: `One tap from the Paddock starts a 20-lap race against the bot on ${featuredTrack}.`,
+        title: "Quick Race",
+        description: `Open ${CURRENT_SEASON} Season in the Paddock and choose Quick Race to race the bot for ${RACE_LENGTH} laps on ${featuredTrack}.`,
         details: [
-          "Always Addition, even when today's Daily Grand Prix uses a different operation.",
+          "Always Addition, even when Track of the Day uses a different operation.",
           "Junior starts at Karting and adjusts as you race. Pro keeps the harder questions all race.",
           "No power-ups — pure racing",
         ],
@@ -193,9 +195,10 @@ const chapters: Chapter[] = [
       },
       {
         id: "lane-racer",
-        title: "Lane Racer",
-        description: "Arcade lane racing — pick the correct answer lane as numbers scroll toward you. Found under DRIVING SCHOOL in the Paddock.",
+        title: LANE_RACER_NAME,
+        description: "Steer into the lane with the correct answer. Start from the Paddock or Sector 03 in Driving School.",
         details: [
+          "Beat the instructor from either starting point to pass Sector 03.",
           `Choose track, team, operation and level before you start. The first track shown is ${featuredTrack}.`,
           "Level — Adaptive (Karting→F1) or Locked Karting / F3 / F2 / F1 / Pro; Adaptive adjusts during the race, Locked stays fixed",
           "Car speed scales with level (Karting slowest → F1 fastest); Pro uses F1 speed. Adaptive applies speed changes on the next question after a promote/demote",
@@ -221,7 +224,7 @@ const chapters: Chapter[] = [
           `Gold — take pole and win for ${points.gold} points.`,
           "Replay a weekend to upgrade your trophy. Only your best result counts, so you never lose points.",
           "Regional Cups — finish every round in the Americas, Europe, the Middle East or Asia-Pacific to win that region's cup.",
-          `Complete all ${SEASON_CALENDAR.length} rounds to earn the season badge. Race Now, Daily Grand Prix and Free Practice don't give Championship points.`,
+          `Complete all ${SEASON_CALENDAR.length} rounds to earn the season badge. Quick Race, Track of the Day and Free Practice don't give Championship points.`,
         ],
       },
       {
@@ -263,7 +266,7 @@ const chapters: Chapter[] = [
           "Score is pace × accuracy × series factor, capped at 100,000",
           "Karting 1.0× · F3 1.5× · F2 2.0× · F1 3.0× · Pro 4.0×",
           "Open one operation at a time — Addition and Multiplication do not share a list",
-          "Daily Grand Prix and Lane Racer are not on the public boards",
+          `Track of the Day and ${LANE_RACER_NAME} are not on the public boards`,
         ],
       },
     ],
@@ -281,7 +284,7 @@ const chapters: Chapter[] = [
           "Sound — toggle game audio",
           "Trophies — Grand Prix trophies, daily streak, badges and fact growth",
           "Racer Log — badges and race history grouped by series",
-          "Leaderboard — Free Practice, Grand Prix and Race Now standings",
+          "Leaderboard — Free Practice, Grand Prix and Quick Race standings",
           "Regulations — rules and guide (this page)",
           "Strategy — math reference guide with tips for each operation",
           "Reset — clears the selected driver's progress only (requires confirmation)",
@@ -293,7 +296,7 @@ const chapters: Chapter[] = [
         description: "Your trophy cabinet, under TROPHIES in the Garage: the daily streak, this season's Grand Prix trophies, badges and the facts you've mastered.",
         details: [
           "Grand Prix trophies — finish Race Day for bronze, beat the bot for silver, take pole and the win for gold; one per weekend, and a trophy is never downgraded",
-          "Daily streak — finish a race, clear a flashcard stage or complete a Lane Racer race to count the day; a DNF doesn't count",
+          `Daily streak — finish a race, including ${LANE_RACER_NAME}, or clear a flashcard stage to count the day. A DNF doesn't count.`,
           "Streak colours — orange to start, bronze at 7 days, silver at 14, gold at 30, purple at 100; the dots show this week of your streak, day 1 on the left",
           "Pit stops — every 7 days earns one (hold 2); after missed days they cover all of them or none, and a streak they can't cover starts again (you keep your pit stops)",
           "Badges — look for Daily 5, Regional Cup, the season badge and Pro Winner alongside your school, race, streak and math milestones.",
@@ -304,14 +307,14 @@ const chapters: Chapter[] = [
       {
         id: "driving-school",
         title: "Driving School",
-        description: "Learn the facts before you race — flashcards, Reaction Test, and Lane Racer, under DRIVING SCHOOL in the Paddock. Graduate to earn your Superlicence.",
+        description: `Open Driving School in the Paddock to practise with Flashcards, Reaction Test and ${LANE_RACER_NAME}. Graduate to earn your Superlicence.`,
         details: [
           "Flashcards — 10 gated stages: Addition (to 10, to 20), Subtraction (to 10, to 20), Multiplication (to 5, 8, 10), Division (to 5, 8, 10)",
           "Each stage is a 20-card deck — answer correctly within 1.5× the bot's expected time for purple; correct but slower is green; wrong is red, and the card then shows the right answer for you to type before you move on (unless the team radio is off)",
           "A stage is cleared with 15 purple cards out of 20 and no reds — greens are allowed. Cards that aren't purple return for another lap, and purples stay purple, so keep going and you get there",
           "Clearing a stage unlocks the next; progress is saved on your device",
-          "Licence path — clear every flashcard stage, beat the Reaction Test target, and win Lane Racer to graduate",
-          "Graduating earns the Superlicence badge in your Trophy Cabinet — Lane Racer stays in school and is not on the public board",
+          `Licence path — clear every flashcard stage, beat the Reaction Test target and win in ${LANE_RACER_NAME} to graduate`,
+          "Graduating earns the Superlicence badge in your Trophy Cabinet",
         ],
       },
       {

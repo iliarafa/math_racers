@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { LANE_RACER_NAME } from './modeNames';
 
 /**
  * Browser-only page chrome: the tab title, the toolbar tint (`theme-color`) and the
@@ -36,7 +37,7 @@ const PAGES: Record<string, PageEntry> = {
   '/trophies': { page: 'Trophies' },
   '/map': { page: 'Map' },
   '/leaderboard': { page: 'Leaderboard' },
-  '/lane-racer': { page: 'Lane Racer' },
+  '/lane-racer': { page: LANE_RACER_NAME },
   '/dev/circuit-maps': { page: 'Circuit Maps' },
 };
 

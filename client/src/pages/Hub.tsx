@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Flag, GraduationCap, Map as MapIcon, Timer, Trophy, Wrench, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Flag, GraduationCap, Map as MapIcon, Timer, Trophy, Wrench, Zap, createLucideIcon, type LucideIcon } from "lucide-react";
+import { LANE_RACER_NAME } from "@/lib/modeNames";
 import { useGameState, RACE_LENGTH } from "@/lib/gameLogic";
 import { playCarouselClick } from "@/lib/uiSound";
 import { useFeaturedWeekend } from "@/hooks/use-featured-weekend";
@@ -29,10 +30,9 @@ interface HubRowProps {
   testId: string;
   soundEnabled: boolean;
   onClick?: () => void;
-  ariaLabel?: string;
 }
 
-function HubRow({ href, icon: Icon, title, subtitle, badge, testId, soundEnabled, onClick, ariaLabel }: HubRowProps) {
+function HubRow({ href, icon: Icon, title, subtitle, badge, testId, soundEnabled, onClick }: HubRowProps) {
   const props = {
     onClick: () => {
       if (soundEnabled) playCarouselClick();
@@ -40,7 +40,6 @@ function HubRow({ href, icon: Icon, title, subtitle, badge, testId, soundEnabled
     },
     className: "paddock-row rounded-xl web-hover-glass active:bg-white/10",
     'data-testid': testId,
-    'aria-label': ariaLabel,
   };
   const content = (
     <>
@@ -59,6 +58,12 @@ function HubRow({ href, icon: Icon, title, subtitle, badge, testId, soundEnabled
 }
 
 type HubView = 'paddock' | 'season' | 'school';
+
+const Cockpit = createLucideIcon('Cockpit', [
+  ['rect', { x: '2', y: '4', width: '20', height: '14', rx: '2.5', key: 'screen' }],
+  ['path', { d: 'm6 18 4-10m8 10L14 8M12 11v1m0 3v2m-4 4h8', key: 'track' }],
+]);
+const laneRacer = { href: '/lane-racer', title: LANE_RACER_NAME, testId: 'link-lane-racer' };
 
 // The splash marks itself seen on mount. Keep it open until dismissed, and
 // re-check eligibility when the player switches drivers without leaving the Hub.
@@ -116,7 +121,7 @@ export default function Hub() {
     const sectors = [
       { href: '/driving-school', title: 'Flashcards', goal: `${cleared} of ${DRIVING_SCHOOL_STAGES.length} stages cleared`, testId: 'link-flashcards' },
       { href: '/reaction', title: 'Reaction Test', goal: `Launch in under ${(REACTION_LICENCE_MS / 1000).toFixed(2)}s`, testId: 'link-reaction-test' },
-      { href: '/lane-racer', title: 'Lane Racer', goal: 'Beat the instructor', testId: 'link-lane-racer' },
+      { ...laneRacer, goal: 'Beat the instructor' },
     ];
     return (
       <SchoolLayout backLabel="Back to paddock" onBack={() => {
@@ -202,9 +207,7 @@ export default function Hub() {
               </section>
 
               <nav aria-label="Paddock destinations">
-                <HubRow href="/game/quick-race" icon={Zap} title="Quick Race" testId="link-quick-race"
-                  ariaLabel={`Quick Race · ${featured.name} · Addition · ${RACE_LENGTH} laps`}
-                  subtitle={offSeason ? undefined : `This week · ${featured.name}`} soundEnabled={state.soundEnabled} />
+                <HubRow {...laneRacer} icon={Cockpit} soundEnabled={state.soundEnabled} />
                 <HubRow icon={MapIcon} title={`${CURRENT_SEASON} Season`} badge={seasonProgress}
                   testId="link-season" soundEnabled={state.soundEnabled} onClick={() => setView('season')} />
                 <HubRow icon={GraduationCap} title="Driving School"
@@ -242,6 +245,8 @@ export default function Hub() {
                     ? `Drivers’ standings · ${championship.regionalCups.length} regional cups`
                     : `P${championship.playerPosition} · ${championship.playerPoints} pts · ${championship.cupsWon}/${championship.regionalCups.length} cups`}
                   testId="link-championship" soundEnabled={state.soundEnabled} />
+                <HubRow href="/game/quick-race" icon={Zap} title="Quick Race" testId="link-quick-race"
+                  subtitle={`${featured.name} · Addition · ${RACE_LENGTH} laps`} soundEnabled={state.soundEnabled} />
                 <HubRow href="/game/free-practice" icon={Timer} title="Free Practice"
                   subtitle={`${featured.name} · 25, 50 or 100 laps`} testId="link-free-practice" soundEnabled={state.soundEnabled} />
               </nav>

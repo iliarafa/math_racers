@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { ChevronLeft, RotateCcw, Wrench } from "lucide-react";
 import { StartLightsScreen } from "@/components/race/StartLights";
 import { SchoolLayout } from "@/components/SchoolLayout";
+import { LANE_RACER_NAME } from "@/lib/modeNames";
 import {
   useGameState,
   generateQuestion,
@@ -608,7 +609,7 @@ export default function LaneRacer() {
                remount the card and replay its entry animation on every tap. */
             motionKey="lr-setup-card"
             testId="lr-setup"
-            header={{ eyebrow: 'Lane Racer', title: selectedCircuit.name, flagSrc: CIRCUIT_MENU_ART[selectedCircuit.id]?.flag }}
+            header={{ eyebrow: LANE_RACER_NAME, title: selectedCircuit.name, flagSrc: CIRCUIT_MENU_ART[selectedCircuit.id]?.flag }}
             mapImageSrc={CIRCUIT_MENU_ART[selectedCircuit.id]?.image}
             invertMap={CIRCUIT_MENU_ART[selectedCircuit.id]?.invert ?? true}
             /* No per-circuit stage override — every silhouette uses the same stage (Spa's). */
@@ -747,7 +748,7 @@ export default function LaneRacer() {
             <div className="lane-heading">
               <p className="school-label text-school-yellow mb-1">Driving School / Sector 03</p>
               <div className="flex items-baseline justify-between gap-2">
-                <h1 className="school-title">Lane Racer</h1>
+                <h1 className="school-title">{LANE_RACER_NAME}</h1>
                 <span className="school-label text-white/80">{selectedCircuit.name}</span>
               </div>
             </div>

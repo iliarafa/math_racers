@@ -1,4 +1,5 @@
 import { STREAK_LEVELS } from './dailyStreak';
+import { LANE_RACER_NAME } from './modeNames';
 
 /**
  * Trophy cabinet: one trophy per Grand Prix weekend raced (Race Day finished),
@@ -129,7 +130,7 @@ export const BADGES: readonly Badge[] = [
   { id: 'laps-100', label: '100 Laps', blurb: 'Answer 100 questions correctly.', glyph: '100' },
   { id: 'laps-1000', label: '1000 Laps', blurb: 'Answer 1000 questions correctly.', glyph: '1K' },
   { id: 'gp-all-purple', label: 'Purple Race Day', blurb: 'Every sector purple on a Grand Prix Race Day.', glyph: 'GP' },
-  { id: BADGE_SUPERLICENCE, label: 'Superlicence', blurb: 'Graduate Driving School: every flashcard stage, the Reaction Test target and a Lane Racer win.', glyph: 'SL' },
+  { id: BADGE_SUPERLICENCE, label: 'Superlicence', blurb: `Clear every flashcard stage, beat the Reaction Test target and win in ${LANE_RACER_NAME}.`, glyph: 'SL' },
   ...STREAK_BADGES,
   { id: 'facts-50', label: '50 Facts', blurb: 'Master fifty maths facts.', glyph: '50' },
   { id: 'daily-5', label: 'Daily 5', blurb: 'Complete five Daily Grand Prix challenges.', glyph: 'D5' },
