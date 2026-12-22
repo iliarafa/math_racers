@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronLeft, Delete, Lock } from "lucide-react";
-import { Link } from "wouter";
-import { FOCUS_SHELL, GameLayout } from "@/components/layout/GameLayout";
+import { ArrowRight, Check, Delete, Lock } from "lucide-react";
+import { SchoolLayout, SchoolProgress } from "@/components/SchoolLayout";
 import { KeyStrip } from "@/components/desktop/KeyStrip";
 import { RadioDigits } from "@/components/race/RadioDigits";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
@@ -32,11 +31,16 @@ type Screen = 'stages' | 'session' | 'cleared';
 
 const TOUCH_KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'Backspace', '0', 'Enter'] as const;
 
-function BackToPaddock() {
+function FlashcardHeading({ cleared }: { cleared: number }) {
   return (
-    <Link href="/hub" aria-label="Back to Paddock" className="absolute top-2.5 left-2 size-11 grid place-items-center rounded-lg text-flash-ink/70 web-hover-glass">
-      <ChevronLeft />
-    </Link>
+    <div className="shrink-0 pb-4">
+      <p className="school-label text-school-yellow mb-1">Driving School / Sector 01</p>
+      <h1 className="school-title mb-3">Flashcards</h1>
+      <div className="school-label flex justify-between mb-2">
+        <span>Stages</span><span>{cleared} / {DRIVING_SCHOOL_STAGES.length} cleared</span>
+      </div>
+      <SchoolProgress steps={DRIVING_SCHOOL_STAGES.map(s => s.id <= cleared)} />
+    </div>
   );
 }
 
@@ -248,37 +252,34 @@ export default function DrivingSchool() {
   if (screen === 'cleared' && stage) {
     const nextStage = DRIVING_SCHOOL_STAGES.find(s => s.id === stage.id + 1);
     const perfect = purpleCount === CARDS_PER_STAGE;
-    const primaryAction = "flex items-center justify-center gap-3 w-full h-14 rounded-xl bg-flash-purple text-flash-page font-bold uppercase tracking-wider active:scale-[0.98] web-hover-brighten";
+    const primaryAction = "flex items-center justify-center gap-3 w-full h-14 rounded-xl bg-school-yellow text-school-ink font-bold uppercase tracking-wider active:scale-[0.98] web-hover-brighten";
 
     return (
-      <GameLayout lockViewport hideHeader shellStyle={FOCUS_SHELL}>
-        <div className="relative flex-1 min-h-0 flex flex-col overflow-y-auto px-5 text-center tabular-nums">
-          <BackToPaddock />
-          <div className="m-auto w-full max-w-[min(32rem,var(--stage-h))] [container-type:inline-size] pt-14 pb-6 [@media(max-height:480px)]:py-3 flex flex-col items-center gap-[clamp(16px,calc(var(--stage-h)*0.05),48px)]">
-            <div>
+      <SchoolLayout>
+        <main className="flex-1 overflow-y-auto px-5 tabular-nums">
+          <div className="mx-auto w-full max-w-lg [container-type:inline-size] pt-4 pb-6">
+            <FlashcardHeading cleared={highestCleared} />
+            <div className="bg-school-panel rounded-2xl px-5 py-7 my-4 text-center">
               <p className="text-[clamp(11px,3.6cqw,15px)] font-bold uppercase tracking-widest text-flash-ink/70">
                 Stage {String(stage.id).padStart(2, '0')} · {stage.title}
               </p>
-              <h1 className="mt-3 -skew-x-12 text-[20cqw] font-bold leading-none uppercase tracking-tight text-flash-purple" data-testid="flashcard-result">
+              <h2 className="mt-4 -skew-x-12 text-[15cqw] font-bold leading-none uppercase tracking-tight text-flash-green" data-testid="flashcard-result">
                 {perfect ? 'Perfect' : 'Cleared'}
-              </h1>
+              </h2>
               {!nextStage && <p className="mt-2 font-semibold">All {DRIVING_SCHOOL_STAGES.length} stages cleared</p>}
-            </div>
-
-            <div className="w-full">
-              <div className="flex gap-[0.8cqw] -skew-x-12" aria-hidden="true" data-testid="flashcard-grades">
+              <div className="mt-7 flex gap-[0.8cqw] -skew-x-12" aria-hidden="true" data-testid="flashcard-grades">
                 {deck.map(card => (
                   <span key={card.id} className={cn("flex-1 h-[5cqw] rounded-sm", card.color === 'purple' ? "bg-flash-purple" : "bg-flash-green")} />
                 ))}
               </div>
-              <div className="mt-3 flex items-center gap-4 text-xs sm:text-sm font-bold uppercase tracking-wider">
+              <div className="mt-3 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold uppercase">
                 <span className="text-flash-purple">{purpleCount} purple</span>
                 {!perfect && <span className="text-flash-green">{CARDS_PER_STAGE - purpleCount} green</span>}
                 <span className="ml-auto text-flash-ink/70">{lap} {lap === 1 ? 'lap' : 'laps'}</span>
               </div>
             </div>
 
-            <div className="grid gap-2 w-full max-w-sm">
+            <div className="grid gap-2 w-full">
               {nextStage && (
                 <button
                   type="button"
@@ -302,8 +303,8 @@ export default function DrivingSchool() {
               </button>
             </div>
           </div>
-        </div>
-      </GameLayout>
+        </main>
+      </SchoolLayout>
     );
   }
 
@@ -326,26 +327,18 @@ export default function DrivingSchool() {
     };
 
     return (
-      <GameLayout lockViewport hideHeader shellStyle={FOCUS_SHELL}>
-        <div className="flex flex-1 min-h-0 flex-col px-4 pb-[clamp(12px,calc(var(--stage-h)*0.03),36px)] font-bold tabular-nums select-none" data-testid="driving-school-pane">
-          <header className="grid grid-cols-[1fr_auto_1fr] items-center h-16 shrink-0 text-xs sm:text-sm text-flash-ink/70 tracking-widest uppercase">
-            <button
-              type="button"
-              aria-label="Back to stages"
-              onClick={() => {
-                setScreen('stages');
-                setStage(null);
-              }}
-              className="-ml-2 size-11 grid place-items-center rounded-lg web-hover-glass"
-            >
-              <ChevronLeft />
-            </button>
-            <h1>Stage {String(stage.id).padStart(2, '0')}</h1>
-            <span className="justify-self-end mr-12" data-testid="flashcard-counter">
-              <span className="sr-only">Card </span>{queuePos + 1} / {queue.length}
-            </span>
-          </header>
-
+      <SchoolLayout gameplay backLabel="Back to stages" onBack={() => {
+        setScreen('stages');
+        setStage(null);
+      }}>
+        <div className="flex flex-1 min-h-0 flex-col px-4 pb-[clamp(8px,calc(var(--stage-h)*0.03),36px)] font-bold tabular-nums select-none" data-testid="driving-school-pane">
+          <div className="w-full max-w-[53rem] mx-auto grid gap-2 shrink-0">
+            <div className="school-label flex justify-between">
+              <h1 className="text-school-yellow">Stage {String(stage.id).padStart(2, '0')}</h1>
+              <span data-testid="flashcard-counter">Card {queuePos + 1} / {queue.length}</span>
+            </div>
+            <SchoolProgress active steps={queue.map((_, i) => i < queuePos)} />
+          </div>
           <div className={cn("flex flex-1 min-h-0 flex-col", !isDesktop && "landscape:flex-row landscape:gap-6")}>
             <div className="flex-1 min-h-0 min-w-0 flex flex-col items-center justify-center [container-type:size]" data-testid="flashcard-card">
               <div className="whitespace-nowrap text-[min(11rem,31cqh,21cqw)] leading-none tracking-tight" data-testid="flashcard-question">
@@ -360,7 +353,7 @@ export default function DrivingSchool() {
                 <div
                   className={cn(
                     "min-w-[2em] h-[1.14em] text-center text-[min(8rem,23cqh,16cqw)] leading-none border-b-[0.055em]",
-                    grading || showRadio ? "border-current" : "border-flash-ink/35",
+                    grading || showRadio ? "border-current" : "border-school-yellow",
                   )}
                   data-testid="flashcard-answer"
                 >
@@ -375,7 +368,7 @@ export default function DrivingSchool() {
 
             <div className={cn(
               "w-full mx-auto shrink-0 flex flex-col justify-center gap-3",
-              isDesktop ? "max-w-[53rem]" : "max-w-md sm:max-w-xl landscape:w-[46%]",
+              isDesktop ? "max-w-[53rem]" : "max-w-md sm:max-w-xl landscape:w-[46%] landscape:gap-1 landscape:[&>div]:gap-1",
             )}>
               <div className="flex items-center justify-between text-xs sm:text-sm uppercase tracking-widest">
                 <span className="text-flash-ink/70" data-testid="flashcard-lap">Lap {lap}</span>
@@ -408,7 +401,7 @@ export default function DrivingSchool() {
                         }}
                         className={cn(
                           "h-[clamp(44px,8.5dvh,80px)] grid place-items-center rounded-xl text-2xl sm:text-3xl active:scale-95 touch-manipulation",
-                          submit ? "bg-green-600 text-white disabled:bg-flash-ink/10 disabled:text-flash-ink/40 web-hover-brighten" : "bg-flash-ink/10 web-hover-glass",
+                          submit ? "bg-flash-green text-school-ink disabled:bg-school-panel disabled:text-flash-ink/40 web-hover-brighten" : "bg-school-panel web-hover-brighten",
                         )}
                         data-testid={`ds-keypad-${submit ? 'submit' : erase ? 'delete' : key}`}
                       >
@@ -421,28 +414,20 @@ export default function DrivingSchool() {
             </div>
           </div>
         </div>
-      </GameLayout>
+      </SchoolLayout>
     );
   }
 
   // Stage select
   return (
-    <GameLayout lockViewport hideHeader shellStyle={FOCUS_SHELL}>
-      <div className="relative flex-1 min-h-0 flex flex-col items-center px-4 pt-14 pb-5">
-        <BackToPaddock />
-        <section className="my-auto w-full max-w-[32rem] min-h-0 flex flex-col tabular-nums">
-          <div className="shrink-0 px-3 sm:px-4 pb-5">
-            <div className="flex items-baseline justify-between gap-2 uppercase font-bold">
-              <h1 className="-skew-x-12 text-2xl min-[360px]:text-3xl sm:text-4xl leading-none">Flashcards</h1>
-              <span className="text-xs sm:text-sm tracking-wide text-flash-purple">
-                {highestCleared}/{DRIVING_SCHOOL_STAGES.length} cleared
-              </span>
-            </div>
-            <p className="mt-2 text-sm font-medium text-flash-ink/80">
-              {CARDS_PER_STAGE} cards · {PURPLE_MAJORITY}+ purple · No reds
-            </p>
-          </div>
-          <div className="min-h-0 overflow-y-auto">
+    <SchoolLayout>
+      <main className="flex-1 min-h-0 flex flex-col items-center px-4 pt-4 pb-5 [@media(max-height:480px)]:py-1">
+        <section className="w-full max-w-lg min-h-0 flex flex-col tabular-nums">
+          <FlashcardHeading cleared={highestCleared} />
+          <p className="mb-3 text-sm text-white/85">
+            {CARDS_PER_STAGE} cards · {PURPLE_MAJORITY}+ purple · No reds
+          </p>
+          <div className="min-h-0 overflow-y-auto space-y-2">
             {DRIVING_SCHOOL_STAGES.map(s => {
               const unlocked = isStageUnlocked(s.id, highestCleared);
               const cleared = highestCleared >= s.id;
@@ -457,26 +442,26 @@ export default function DrivingSchool() {
                   aria-label={`${s.subtitle}: ${s.title}. ${current ? 'Start' : cleared ? 'Cleared, replay' : 'Locked'}`}
                   onClick={() => startStage(s)}
                   className={cn(
-                    "flex items-center gap-3 sm:gap-5 px-3 sm:px-4 w-full min-h-[clamp(46px,calc(var(--stage-h)*0.069),64px)] text-left font-semibold rounded-xl focus-visible:outline-offset-[-3px]",
-                    current ? "bg-flash-purple text-flash-page web-hover-brighten"
-                      : cleared ? "web-hover-glass" : "text-flash-ink/65 cursor-not-allowed",
+                    "flex items-center gap-3 sm:gap-5 px-3 sm:px-4 w-full min-h-[clamp(52px,calc(var(--stage-h)*0.075),68px)] text-left font-semibold rounded-xl focus-visible:outline-offset-[-3px]",
+                    current ? "bg-school-yellow text-school-ink web-hover-brighten"
+                      : cleared ? "bg-school-panel web-hover-brighten" : "bg-school-panel text-white/65 cursor-not-allowed",
                     unlocked && "active:scale-[0.99]",
                   )}
                   data-testid={`stage-${s.id}`}
                 >
-                  <span className={cn("text-sm sm:text-base font-bold", !current && "text-flash-ink/50")}>
+                  <span className={cn("text-lg sm:text-xl italic font-bold", !current && "text-flash-ink/50")}>
                     {String(s.id).padStart(2, '0')}
                   </span>
                   <span className={cn("flex-1 text-[15px] sm:text-lg", current && "font-bold")}>{s.title}</span>
                   {current ? <ArrowRight className="size-5" />
-                    : cleared ? <Check className="size-5 text-flash-purple" />
+                    : cleared ? <Check className="size-5 text-flash-green" />
                     : <Lock className="size-4 mx-0.5 text-flash-ink/50" />}
                 </button>
               );
             })}
           </div>
         </section>
-      </div>
-    </GameLayout>
+      </main>
+    </SchoolLayout>
   );
 }

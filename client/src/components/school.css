@@ -1,0 +1,55 @@
+.school {
+  font-family: Oxanium, sans-serif;
+  color-scheme: dark;
+  background: #0b101b center / cover;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  --color-flash-ink: #fff;
+  --color-flash-purple: #cf98ff;
+  --color-flash-green: #56edb3;
+  --color-flash-red: #ff7575;
+}
+.school .flashcard-radio {
+  --color-radio: #a4e4ff;
+  --radio-ghost-opacity: .55;
+}
+.school .school-label {
+  font-size: clamp(11px, 1.5vw, 14px);
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.school .school-title {
+  font-size: clamp(26px, 5vw, 36px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  text-transform: uppercase;
+}
+@media (max-height: 480px) {
+  .school .school-title { font-size: 22px; }
+}
+
+@media (orientation: landscape) and (max-height: 670px) {
+  .school .reaction-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 24px;
+    max-width: 880px;
+    align-items: center;
+    padding-block: 6px;
+  }
+  .reaction-grid .reaction-heading { grid-column: span 2; }
+  .reaction-heading .school-title { margin-bottom: 4px; }
+  .reaction-grid .reaction-lights { margin: 0; }
+  .reaction-grid [role="status"] { height: 88px; margin-bottom: 8px; }
+  .reaction-grid [role="status"] strong { font-size: 32px; }
+  .reaction-grid button { height: 48px; }
+  .reaction-grid .reaction-best { margin-top: 6px; }
+}
+
+/* Compensate for the desktop stage scaling down in narrow browser windows. */
+@media (max-width: 900px) and (min-height: 600px) {
+  html[data-desktop] .school > main {
+    zoom: 1.2;
+  }
+}

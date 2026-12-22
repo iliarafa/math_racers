@@ -4,9 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Keep these as variables so flashcards and the racing HUD follow the device
+/* The racing HUD follows the device, while Driving School scopes its dark palette
    without changing the menu, starting lights or finish palette. */
 @theme {
+  --color-school-yellow: #ffd233;
+  --color-school-panel: #202836;
+  --color-school-ink: #10141c;
   --color-radio: #2563eb;
   --color-flash-page: #f8f8fa;
   --color-flash-ink: #18181b;

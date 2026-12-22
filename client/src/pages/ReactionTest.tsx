@@ -1,8 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { StartLights, startLightsStyle } from "@/components/race/StartLights";
-import { GameLayout } from "@/components/layout/GameLayout";
+import { SchoolLayout } from "@/components/SchoolLayout";
 import { useGameState } from "@/lib/gameLogic";
 import { REACTION_LICENCE_MS, loadReactionBestMs, saveReactionTimeMs } from "@/lib/drivingSchoolLicence";
 import { cn } from "@/lib/utils";
@@ -152,85 +151,67 @@ export default function ReactionTest() {
     }
   };
 
-  const getResultDisplay = () => {
-    if (gameState === 'jumpstart') {
-      return (
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="text-red-600 font-bold text-2xl"
-        >
-          JUMP START! (Disqualified)
-        </motion.div>
-      );
-    }
-    if (gameState === 'result' && reactionTime !== null) {
-      const rating = reactionTime < 0.2 ? 'Perfect!' : reactionTime < 0.3 ? 'Excellent!' : reactionTime < 0.4 ? 'Good' : reactionTime < 0.5 ? 'Average' : 'Slow';
-      const ratingColor = reactionTime < 0.2 ? 'text-green-500' : reactionTime < 0.3 ? 'text-green-600' : reactionTime < 0.4 ? 'text-yellow-500' : reactionTime < 0.5 ? 'text-orange-500' : 'text-red-500';
-      return (
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="text-center space-y-2"
-        >
-          <div className="text-4xl font-bold font-mono">{reactionTime.toFixed(3)}s</div>
-          <div className={cn("text-lg font-medium", ratingColor)}>{rating}</div>
-        </motion.div>
-      );
-    }
-    return null;
-  };
+  const finished = gameState === 'result' || gameState === 'jumpstart';
+  const target = (REACTION_LICENCE_MS / 1000).toFixed(2);
+  const passed = reactionTime !== null && reactionTime * 1000 < REACTION_LICENCE_MS;
+  const rating = reactionTime === null ? '' : reactionTime < 0.2 ? 'Perfect!' : reactionTime < 0.3 ? 'Excellent!' : reactionTime < 0.4 ? 'Good' : reactionTime < 0.5 ? 'Average' : 'Slow';
 
   return (
-    <GameLayout trackName="Reflex Training" lockViewport hideGarageButton centerHeader backHref="/hub" menuFrame>
-      <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 py-2 overflow-hidden">
-        <div className="flex flex-col w-full max-w-md gap-4 [@media(max-height:640px)_and_(orientation:landscape)]:grid [@media(max-height:640px)_and_(orientation:landscape)]:grid-cols-2 [@media(max-height:640px)_and_(orientation:landscape)]:max-w-3xl">
-          <div className="flex items-center justify-center overflow-hidden rounded-xl py-6 row-span-3" style={startLightsStyle}>
+    <SchoolLayout gameplay={!finished}>
+      <main className="flex-1 overflow-y-auto px-4">
+        <div className="reaction-grid max-w-lg mx-auto pt-4 pb-6">
+          <div className="reaction-heading">
+            <p className="school-label text-school-yellow mb-1">Driving School / Sector 02</p>
+            <h1 className="school-title mb-3">Reaction Test</h1>
+            <div className="school-label flex justify-between">
+              <span>Licence target</span><span>Under {target} s</span>
+            </div>
+          </div>
+          <div className="reaction-lights flex items-center justify-center overflow-hidden rounded-2xl py-7 my-6" style={startLightsStyle}>
             <StartLights lit={lightsOn} />
           </div>
-
-          <div className="h-24 flex items-center justify-center text-center">
-            {getResultDisplay()}
-          </div>
-
-          <button
-            onClick={gameState === 'jumpstart' || gameState === 'result' ? resetGame : handleLaunch}
-            className={cn(
-              "w-full h-16 md:h-24 [@media(max-height:640px)_and_(orientation:landscape)]:h-12 rounded-xl font-bold text-xl md:text-3xl transition-all flex items-center justify-center gap-2 md:gap-3",
-              gameState === 'go' && "bg-green-600 text-white hover:bg-green-500 animate-pulse",
-              gameState === 'idle' && "bg-green-600 text-white hover:bg-green-500",
-              (gameState === 'sequence' || gameState === 'waiting') && "bg-yellow-600 text-white hover:bg-yellow-500",
-              (gameState === 'jumpstart' || gameState === 'result') && "bg-secondary text-secondary-foreground hover:bg-secondary/80 web-hover-darken"
-            )}
-            data-testid="button-launch"
-          >
-            {gameState === 'go' && <Zap className="w-6 h-6" />}
-            {(gameState === 'jumpstart' || gameState === 'result') && <RotateCcw className="w-6 h-6" />}
-            {getButtonText()}
-          </button>
-
-          {/* Licence line: best time + pass state (target from the Driving School licence path) */}
-          <div
-            className="min-h-5 flex items-center justify-center text-center gap-2 text-xs uppercase tracking-wider"
-            style={{ fontFamily: 'Oxanium, sans-serif' }}
-            data-testid="reaction-licence-line"
-          >
-            {bestMs !== null && bestMs < REACTION_LICENCE_MS ? (
-              <span className="text-purple-500 font-bold">
-                Best {(bestMs / 1000).toFixed(3)}s · Licence passed
-              </span>
-            ) : (
-              <span className="text-muted-foreground">
-                {bestMs !== null ? `Best ${(bestMs / 1000).toFixed(3)}s · ` : ''}
-                Licence target under {(REACTION_LICENCE_MS / 1000).toFixed(2)}s
-              </span>
-            )}
+          <div className="text-center">
+            <div role="status" className="flex flex-col items-center justify-center h-28 mb-3">
+              {reactionTime !== null ? (
+                <>
+                  <span className={cn("school-label", passed ? "text-flash-green" : "text-school-yellow")}>
+                    {passed ? "✓ Sector passed" : "Target missed"}
+                  </span>
+                  <strong className="text-5xl tabular-nums my-1">{reactionTime.toFixed(3)} s</strong>
+                  <span className="text-sm">{rating}</span>
+                </>
+              ) : (
+                <>
+                  <h2 className={cn("school-title mb-2", gameState === 'jumpstart' && "text-flash-red")}>
+                    {gameState === 'idle' ? 'Ready?' : gameState === 'jumpstart' ? 'Jump start' : gameState === 'go' ? 'Lights out' : 'Hold…'}
+                  </h2>
+                  <p className="text-sm text-white/80">
+                    {gameState === 'jumpstart' ? 'Disqualified. You launched too early.' : gameState === 'go' ? 'Tap now!' : 'Tap Launch when the lights go out.'}
+                  </p>
+                </>
+              )}
+            </div>
+            <button
+              onClick={finished ? resetGame : handleLaunch}
+              className={cn(
+                "w-full h-16 rounded-xl font-bold text-xl uppercase flex items-center justify-center gap-2 text-school-ink active:scale-[0.98]",
+                gameState === 'go' ? "bg-flash-green" : "bg-school-yellow"
+              )}
+              data-testid="button-launch"
+            >
+              {gameState === 'go' && <Zap />}
+              {finished && <RotateCcw />}
+              {getButtonText()}
+            </button>
+            <div className="reaction-best mt-4 text-sm text-white/80" data-testid="reaction-licence-line">
+              {bestMs !== null && <>Personal best · {(bestMs / 1000).toFixed(3)} s
+                {bestMs < REACTION_LICENCE_MS && <span className="text-flash-green"> · Licence passed</span>}
+              </>}
+            </div>
+            {finished && <Link href="/hub?school=1" className="inline-block py-3 text-sm font-bold">Back to Driving School</Link>}
           </div>
         </div>
-
-
-      </div>
-
-    </GameLayout>
+      </main>
+    </SchoolLayout>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ChevronLeft } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useGameState, RACE_LENGTH } from "@/lib/gameLogic";
 import { playCarouselClick } from "@/lib/uiSound";
 import { useFeaturedWeekend } from "@/hooks/use-featured-weekend";
@@ -14,7 +14,8 @@ import { SuperlicenceSplash } from "@/components/SuperlicenceSplash";
 import { DrivingSchoolWhatsNew } from "@/components/DrivingSchoolWhatsNew";
 import { DriverSwitcher } from "@/components/DriverSwitcher";
 import logoWhiteImage from "@assets/logo-white.svg";
-import schoolBgImage from "@assets/driving-school-bg.jpg";
+import { SchoolLayout, SchoolProgress } from "@/components/SchoolLayout";
+import { DRIVING_SCHOOL_STAGES, loadHighestClearedStage } from "@/lib/drivingSchool";
 
 const primaryCardStyle = { borderLeft: '3px solid #e10600', paddingLeft: 13 };
 
@@ -60,39 +61,6 @@ function HubCard({ href, title, subtitle, badge, testId, soundEnabled, onClick, 
     : <button type="button" {...props}>{content}</button>;
 }
 
-/** Sector station on the school track rail: done ✓ / current number / upcoming dashed. */
-function TrackNode({ state, num }: { state: 'done' | 'current' | 'upcoming'; num: number }) {
-  const base: React.CSSProperties = {
-    width: 32,
-    height: 32,
-    borderRadius: '50%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontFamily: 'Oxanium, sans-serif',
-    fontSize: '0.85rem',
-    fontWeight: 'bold',
-  };
-  if (state === 'done') {
-    return <div style={{ ...base, backgroundColor: '#a855f7', color: '#ffffff' }}>✓</div>;
-  }
-  if (state === 'current') {
-    return <div style={{ ...base, backgroundColor: '#ffcc00', color: '#141216' }}>{num}</div>;
-  }
-  return (
-    <div
-      style={{
-        ...base,
-        backgroundColor: 'rgba(0,0,0,0.35)',
-        border: '2px dashed rgba(255,255,255,0.35)',
-        color: 'rgba(255,255,255,0.5)',
-      }}
-    >
-      {num}
-    </div>
-  );
-}
-
 type HubView = 'paddock' | 'season' | 'school';
 
 // The splash marks itself seen on mount. Keep it open until dismissed, and
@@ -124,7 +92,7 @@ export default function Hub() {
   });
 
   const title =
-    view === 'season' ? `${CURRENT_SEASON} Season` : view === 'school' ? 'Driving School' : 'Paddock';
+    view === 'season' ? `${CURRENT_SEASON} Season` : 'Paddock';
 
   // Driving School drops the background video (App.tsx PersistentVideo listens).
   useEffect(() => {
@@ -135,7 +103,7 @@ export default function Hub() {
   }, [view]);
 
   // Licence path: flashcards → reaction → lane racer. It gates nothing — the Grand Prix is
-  // open to everyone — it just draws the school rail and earns the Superlicence badge.
+  // open to everyone — it shows sector progress and earns the Superlicence badge.
   const licence = getLicenceStatus(activeProfile);
   const licenceSteps = [licence.flashcards, licence.reaction, licence.laneRacer];
   const currentStep = licenceSteps.findIndex((done) => !done);
@@ -147,21 +115,58 @@ export default function Hub() {
     if (licence.complete) settleMilestones({ superlicence: true });
   }, [activeProfile, licence.complete]);
 
+  if (view === 'school') {
+    const cleared = loadHighestClearedStage(activeProfile);
+    const sectors = [
+      { href: '/driving-school', title: 'Flashcards', goal: `${cleared} of ${DRIVING_SCHOOL_STAGES.length} stages cleared`, testId: 'link-flashcards' },
+      { href: '/reaction', title: 'Reaction Test', goal: `Launch in under ${(REACTION_LICENCE_MS / 1000).toFixed(2)}s`, testId: 'link-reaction-test' },
+      { href: '/lane-racer', title: 'Lane Racer', goal: 'Beat the instructor', testId: 'link-lane-racer' },
+    ];
+    return (
+      <SchoolLayout backLabel="Back to paddock" onBack={() => {
+        if (state.soundEnabled) playCarouselClick();
+        setView('paddock');
+      }}>
+        {licence.complete && <LicenceCelebration key={activeProfile} />}
+        <main className="flex-1 overflow-y-auto">
+          <div className="max-w-lg mx-auto px-5 pt-5 pb-8 sm:pt-9">
+            <h1 className="school-title mb-4">Driving School</h1>
+            <div className="school-label flex justify-between mb-2" data-testid="school-caption">
+              <span>Superlicence</span><span>{licenceSteps.filter(Boolean).length} / {sectors.length} passed</span>
+            </div>
+            <SchoolProgress steps={licenceSteps} />
+            <div className="grid gap-3 mt-6">
+              {sectors.map((row, i) => {
+                const next = i === currentStep;
+                const passed = licenceSteps[i];
+                return (
+                  <Link key={row.href} href={row.href} data-testid={row.testId}
+                    onClick={() => { if (state.soundEnabled) playCarouselClick(); }}
+                    aria-current={next ? "step" : undefined}
+                    className={`flex items-center gap-3 sm:gap-5 px-4 py-4 sm:py-5 rounded-xl active:scale-[.98] web-hover-brighten ${next ? "bg-school-yellow text-school-ink" : "bg-school-panel"}`}>
+                    {passed ? <Check className="size-7 text-flash-green" /> : <span className="text-2xl font-bold italic opacity-70">0{i+1}</span>}
+                    <span className="flex-1">
+                      <span className="block text-lg sm:text-xl font-bold uppercase">{row.title}</span>
+                      <span className="block text-sm opacity-85">{passed ? "Passed · Replay" : row.goal}</span>
+                    </span>
+                    {next ? <ArrowRight /> : <ChevronRight />}
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-3 mt-7 school-label text-white/85" data-testid="school-finish-label">
+              <span className="w-8 h-6 shrink-0 -skew-x-12" style={{ background: "repeating-conic-gradient(white 0 25%, #20232a 0 50%) 0 0 / 12px 12px" }} />
+              {licence.complete ? 'Superlicence earned' : 'Pass all 3 to earn your licence'}
+            </div>
+          </div>
+        </main>
+      </SchoolLayout>
+    );
+  }
+
   return (
     <div className="h-[var(--stage-h)] flex flex-col relative overflow-hidden bg-gradient-to-b from-black/65 via-black/50 to-black/75" style={{ fontFamily: 'Oxanium, sans-serif' }}>
       {licence.complete && <LicenceCelebration key={activeProfile} />}
-
-      {/* Driving School backdrop: hand-drawn kerb art over black (video is hidden on this view) */}
-      {view === 'school' && (
-        <div className="absolute inset-0 z-0 bg-black">
-          <img
-            src={schoolBgImage}
-            alt=""
-            aria-hidden="true"
-            className="w-full h-full object-cover opacity-55"
-          />
-        </div>
-      )}
 
       {/* Logo */}
       <div className="flex justify-center relative z-10" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 18px)', paddingBottom: '14px' }}>
@@ -194,15 +199,6 @@ export default function Hub() {
           {title}
         </h2>
         {view === 'paddock' && <DriverSwitcher compact />}
-        {view === 'school' && (
-          <p
-            className="mt-1.5 text-center text-[9px] uppercase tracking-[0.16em] text-white/45 whitespace-nowrap"
-            style={{ fontFamily: 'Oxanium, sans-serif', fontWeight: 300 }}
-            data-testid="school-caption"
-          >
-            Complete to earn your superlicence
-          </p>
-        )}
       </div>
 
       {/* Modes */}
@@ -324,84 +320,6 @@ export default function Hub() {
             </>
           )}
 
-          {view === 'school' && (
-            <div className="relative">
-              {/* Track rail: ribbon + dashed centerline, from sector 1 down to the finish flag */}
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 14,
-                  top: 24,
-                  bottom: 16,
-                  width: 12,
-                  backgroundColor: 'rgba(255,255,255,0.12)',
-                  borderRadius: 6,
-                }}
-              />
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 19,
-                  top: 24,
-                  bottom: 16,
-                  width: 0,
-                  borderLeft: '2px dashed rgba(255,255,255,0.35)',
-                }}
-              />
-
-              {(
-                [
-                  { href: '/driving-school', title: 'FLASHCARDS', goal: '10 STAGES', testId: 'link-flashcards' },
-                  { href: '/reaction', title: 'REACTION TEST', goal: `UNDER ${(REACTION_LICENCE_MS / 1000).toFixed(2)}S`, testId: 'link-reaction-test' },
-                  { href: '/lane-racer', title: 'LANE RACER', goal: 'BEAT THE INSTRUCTOR', testId: 'link-lane-racer' },
-                ] as const
-              ).map((row, i) => {
-                const nodeState = licenceSteps[i] ? 'done' : i === currentStep ? 'current' : 'upcoming';
-                return (
-                  <div key={row.href} className="relative flex items-center gap-3 mb-4">
-                    <div className="w-10 flex justify-center shrink-0 z-[1]">
-                      <TrackNode state={nodeState} num={i + 1} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <HubCard
-                        href={row.href}
-                        title={row.title}
-                        subtitle={`SECTOR ${i + 1} · ${row.goal}`}
-                        testId={row.testId}
-                        soundEnabled={state.soundEnabled}
-                        style={nodeState === 'current' ? { border: '1px solid #ffcc00' } : undefined}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Finish line */}
-              <div className="relative flex items-center gap-3">
-                <div className="w-10 flex justify-center shrink-0 z-[1]">
-                  <div
-                    style={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: 6,
-                      background: 'repeating-conic-gradient(#ffffff 0% 25%, #141216 0% 50%) 0 0 / 13px 13px',
-                    }}
-                  />
-                </div>
-                <span
-                  className="text-xs uppercase tracking-[0.14em]"
-                  style={{
-                    fontFamily: 'Oxanium, sans-serif',
-                    color: licence.complete ? '#19c37d' : 'rgba(255,255,255,0.5)',
-                    fontWeight: licence.complete ? 'bold' : 'normal',
-                  }}
-                  data-testid="school-finish-label"
-                >
-                  {licence.complete ? 'School completed' : 'Finish line'}
-                </span>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

@@ -163,7 +163,7 @@ function MenuMusic() {
   if (hideToggle) return null;
 
   // Multiplayer keeps mute accessible across the dark lobby and either race theme.
-  const toggleColor = location === '/driving-school' ? 'text-flash-ink opacity-50'
+  const toggleColor = location === '/driving-school' || location === '/reaction' ? 'text-white opacity-70'
     : location === '/multiplayer' ? 'text-white mix-blend-difference opacity-50'
     : 'text-white opacity-30';
   return (
