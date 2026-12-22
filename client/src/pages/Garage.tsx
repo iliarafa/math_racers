@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { useGameState } from "@/lib/gameLogic";
-import { TrendingUp, Volume2, VolumeX, Flag, Trophy, ClipboardList, RotateCcw, ChevronLeft, Award, Radio } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Flag, Headset, ListOrdered, Route, Trophy, Volume2, VolumeX } from "lucide-react";
 import { DriverSwitcher } from "@/components/DriverSwitcher";
 import { DRIVER_PROFILES } from "@/lib/driverProfiles";
 import { usePurchase } from "@/hooks/use-purchase";
@@ -9,9 +9,22 @@ import { isNativePlatform } from "@/lib/purchases";
 import garageSound from "@/assets/garsound.m4a";
 import garageBackground from "@assets/garage_background.mp4";
 
+import "./Garage.css";
+
+const destinations = [
+  { href: "/trophies", label: "Trophies", icon: Trophy, testId: "button-trophies" },
+  { href: "/racer-log", label: "Racer Log", icon: BookOpen, testId: "button-racer-log" },
+  { href: "/leaderboard", label: "Leaderboard", icon: ListOrdered, testId: "button-leaderboard" },
+  { href: "/regulations", label: "Regulations", icon: Flag, testId: "button-regulations" },
+  { href: "/strategy", label: "Strategy", icon: Route, testId: "button-strategy-guide" },
+];
+
+const radioHint = "Shows the answer after a second miss, or on a red flashcard";
+
 export default function Garage() {
   const { state, activeProfile, toggleSound, toggleTeamRadio, resetAllData } = useGameState();
-  const profileLabel = DRIVER_PROFILES[activeProfile].defaultLabel;
+  const { defaultLabel: profileLabel, tagline } = DRIVER_PROFILES[activeProfile];
+  const SoundIcon = state.soundEnabled ? Volume2 : VolumeX;
   const { restore } = usePurchase();
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -44,155 +57,85 @@ export default function Garage() {
   };
 
   return (
-    <div className="h-[var(--stage-h)] flex flex-col relative overflow-hidden" style={{ backgroundColor: '#000000', fontFamily: 'Oxanium, sans-serif' }}>
-      {/* Background Video */}
-      <video
-        autoPlay
-        loop
-        muted
-        playsInline
-        className="absolute inset-0 w-full h-full object-cover opacity-30 scale-150"
-      >
+    <div className="garage">
+      <video className="garage-video" autoPlay loop muted playsInline aria-hidden="true">
         <source src={garageBackground} type="video/mp4" />
       </video>
 
-      {/* Header */}
-      <div className="flex items-center px-4 relative z-10" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)', paddingBottom: '8px' }}>
-        <Link href="/hub">
-          <button className="flex items-center justify-center w-10 h-10 text-white/60 hover:text-white transition-colors">
-            <ChevronLeft size={24} />
-          </button>
-        </Link>
-      </div>
-
-      {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto px-6 md:px-10 relative z-10" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}>
-        <div className="max-w-2xl md:max-w-4xl mx-auto menu-frame">
-
-          <h1 className="text-4xl md:text-5xl font-bold tracking-widest uppercase text-white mb-5 text-center">Garage</h1>
-
-          <div className="flex flex-col gap-6">
-
-            {/* Driver Profile Switcher */}
-            <div className="rounded-xl border border-white/10 bg-white/[0.07] backdrop-blur-sm p-4 flex flex-col items-center gap-2.5 text-center">
-              <span className="text-[10px] uppercase tracking-[0.24em] text-white/45">Driver Profile</span>
-              <DriverSwitcher />
-              <span className="text-xs text-white/55">
-                {DRIVER_PROFILES[activeProfile].tagline} · separate trophies, streaks &amp; mastery
-              </span>
+      <div className="garage-scroll">
+        <main className="garage-content menu-frame">
+          <header>
+            <div className="relative flex h-11 items-center justify-center mb-4">
+              <Link href="/hub" aria-label="Back to Paddock" data-testid="button-back"
+                className="absolute -left-3 size-11 grid place-items-center text-[#c3cede] web-hover-text">
+                <ChevronLeft size={23} aria-hidden />
+              </Link>
+              <h1 className="text-3xl font-extrabold uppercase tracking-wide">Garage</h1>
             </div>
+            <DriverSwitcher />
+            <p className="text-center text-xs text-[#c3cede] mt-2">{tagline}</p>
+          </header>
 
-            {/* Navigation grid */}
-            <div className="grid grid-cols-3 gap-2">
-              <div
-                onClick={toggleSound}
-                className="rounded-xl bg-white/10 backdrop-blur-sm p-4 flex flex-col items-center gap-3 cursor-pointer active:scale-[0.97] transition-all web-hover-glass"
-                data-testid="button-sound"
-              >
-                {state.soundEnabled ? (
-                  <Volume2 className="w-10 h-10 text-green-500" />
-                ) : (
-                  <VolumeX className="w-10 h-10 text-white" />
+          <nav aria-label="Garage">
+            {destinations.map(({ href, label, icon: Icon, testId }) => (
+              <Link key={href} href={href} data-testid={testId}
+                className="garage-row rounded-xl web-hover-glass active:bg-white/10">
+                <Icon size={20} className="text-school-yellow" aria-hidden />
+                <span className="flex-1">{label}</span>
+                {href === "/trophies" && state.unseenRewards.length > 0 && (
+                  <span className="text-xs uppercase tracking-wide text-[#56edb3]" data-testid="trophies-new-count">
+                    {state.unseenRewards.length} new
+                  </span>
                 )}
-                <span className="text-xs uppercase tracking-widest text-white/70 text-center leading-tight">Sound</span>
-              </div>
-              <Link href="/trophies">
-                <div className="rounded-xl bg-white/10 backdrop-blur-sm p-4 flex flex-col items-center gap-3 cursor-pointer active:scale-[0.97] transition-all web-hover-glass relative" data-testid="button-trophies">
-                  <Award className="w-10 h-10 text-[#ffcc00]" />
-                  <span className="text-xs uppercase tracking-widest text-white/70 text-center leading-tight">Trophies</span>
-                  {state.unseenRewards.length > 0 && (
-                    <span
-                      className="absolute top-2 right-2 rounded-full bg-[#ffcc00] text-black text-[10px] font-bold px-1.5 py-0.5"
-                      data-testid="trophies-new-count"
-                    >
-                      {state.unseenRewards.length}
-                    </span>
-                  )}
-                </div>
+                <ChevronRight size={17} className="text-[#c3cede]" aria-hidden />
               </Link>
-              <Link href="/racer-log">
-                <div className="rounded-xl bg-white/10 backdrop-blur-sm p-4 flex flex-col items-center gap-3 cursor-pointer active:scale-[0.97] transition-all web-hover-glass" data-testid="button-racer-log">
-                  <ClipboardList className="w-10 h-10 text-white" />
-                  <span className="text-xs uppercase tracking-widest text-white/70 text-center leading-tight">Racer Log</span>
-                </div>
-              </Link>
-              <Link href="/leaderboard">
-                <div className="rounded-xl bg-white/10 backdrop-blur-sm p-4 flex flex-col items-center gap-3 cursor-pointer active:scale-[0.97] transition-all web-hover-glass" data-testid="button-leaderboard">
-                  <Trophy className="w-10 h-10 text-white" />
-                  <span className="text-xs uppercase tracking-widest text-white/70 text-center leading-tight">Leaderboard</span>
-                </div>
-              </Link>
-              <Link href="/regulations">
-                <div className="rounded-xl bg-white/10 backdrop-blur-sm p-4 flex flex-col items-center gap-3 cursor-pointer active:scale-[0.97] transition-all web-hover-glass" data-testid="button-regulations">
-                  <Flag className="w-10 h-10 text-white" />
-                  <span className="text-xs uppercase tracking-widest text-white/70 text-center leading-tight">Regulations</span>
-                </div>
-              </Link>
-              <Link href="/strategy">
-                <div className="rounded-xl bg-white/10 backdrop-blur-sm p-4 flex flex-col items-center gap-3 cursor-pointer active:scale-[0.97] transition-all web-hover-glass" data-testid="button-strategy-guide">
-                  <TrendingUp className="w-10 h-10 text-white" />
-                  <span className="text-xs uppercase tracking-widest text-white/70 text-center leading-tight">Strategy</span>
-                </div>
-              </Link>
-              {/* Team radio switch (lib/answerReveal.ts): a full row under the tiles */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={state.teamRadioEnabled}
-                aria-label="Team Radio"
-                aria-describedby="team-radio-hint"
-                onClick={toggleTeamRadio}
-                className="col-span-3 rounded-xl bg-white/10 backdrop-blur-sm p-4 flex items-center gap-3 text-left cursor-pointer active:scale-[0.97] transition-all web-hover-glass"
-                data-testid="button-team-radio"
-              >
-                <Radio className={`w-8 h-8 shrink-0 ${state.teamRadioEnabled ? 'text-radio' : 'text-white/40'}`} />
-                <span className="flex-1 flex flex-col gap-1">
-                  <span className="text-xs uppercase tracking-widest text-white/70 leading-tight">Team Radio</span>
-                  <span id="team-radio-hint" className="text-xs text-white/50 leading-snug">Shows the answer after a second miss, or on a red flashcard</span>
-                </span>
-                {/* Fixed width, so the line beside it doesn't re-wrap between On and Off */}
-                <span className={`w-10 shrink-0 text-right text-xs uppercase tracking-widest ${state.teamRadioEnabled ? 'text-white' : 'text-white/40'}`}>
-                  {state.teamRadioEnabled ? 'On' : 'Off'}
-                </span>
-              </button>
-            </div>
+            ))}
+          </nav>
 
-            {/* Reset lives under the grid as plain text so a stray tap on a tile can't wipe progress. */}
-            <button
-              type="button"
-              onClick={handleRetireCar}
-              className="self-center flex items-center gap-2 text-xs text-white/40 hover:text-white/60 transition-colors uppercase tracking-widest"
-              data-testid="button-retire"
-            >
-              <RotateCcw className="w-4 h-4" /> Reset {profileLabel} progress
+          <div className="rounded-2xl bg-[#1b2536] px-4">
+            <button type="button" role="switch" aria-checked={state.soundEnabled} onClick={toggleSound}
+              className="garage-row" data-testid="button-sound">
+              <SoundIcon size={20} className="text-[#c3cede]" aria-hidden />
+              Sound
+              <span className="garage-switch" aria-hidden />
             </button>
+            <button type="button" role="switch" aria-checked={state.teamRadioEnabled} onClick={toggleTeamRadio}
+              className="garage-row border-t border-white/15" data-testid="button-team-radio"
+              aria-describedby="team-radio-hint" title={radioHint}>
+              <Headset size={20} className="text-[#c3cede]" aria-hidden />
+              Team Radio
+              <span className="garage-switch" aria-hidden />
+            </button>
+            <span id="team-radio-hint" className="sr-only">{radioHint}</span>
+          </div>
 
+          <footer className="text-center text-xs text-[#c3cede]">
+            <div className="flex justify-center items-center gap-3">
+              <button type="button" onClick={handleRetireCar} className="min-h-11 web-hover-text" data-testid="button-retire">
+                Reset {profileLabel} progress
+              </button>
+              <span aria-hidden>·</span>
+              <span data-testid="app-version">v{__APP_VERSION__}</span>
+            </div>
             {isNativePlatform() && (
-              <div className="flex flex-col items-center gap-3">
+              <>
                 <button
+                  type="button"
                   onClick={async () => {
                     setRestoreMessage(null);
                     const success = await restore();
                     setRestoreMessage(success ? 'Purchases restored!' : 'No purchases found.');
                     setTimeout(() => setRestoreMessage(null), 3000);
                   }}
-                  className="text-xs text-white/40 hover:text-white/60 transition-colors uppercase tracking-widest"
+                  className="min-h-11"
                 >
                   Restore Purchases
                 </button>
-                {restoreMessage && (
-                  <span className="text-xs text-gray-500">{restoreMessage}</span>
-                )}
-              </div>
+                {restoreMessage && <p role="status">{restoreMessage}</p>}
+              </>
             )}
-
-            <p className="text-center text-[10px] uppercase tracking-widest text-white/25" data-testid="app-version">
-              Math Racer v{__APP_VERSION__}
-            </p>
-
-          </div>
-
-        </div>
+          </footer>
+        </main>
       </div>
     </div>
   );

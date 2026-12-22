@@ -1,0 +1,96 @@
+.garage {
+  position: relative;
+  isolation: isolate;
+  height: var(--stage-h);
+  overflow: hidden;
+  background: var(--color-school-navy);
+  color: white;
+  font-family: Oxanium, sans-serif;
+}
+
+/* Turn the video's pencil lines light against the navy, then shade the text side. */
+.garage-video, .garage::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.garage-video {
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.4);
+  filter: invert(1) brightness(1.8);
+  mix-blend-mode: screen;
+  opacity: .44;
+}
+.garage::before {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #0b101bc2, #0b101b18 60%, #0b101b50),
+    linear-gradient(0deg, #0b101be6, transparent 36%, transparent 64%, #0b101bc4);
+}
+
+.garage-scroll {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: calc(12px + env(safe-area-inset-top)) max(22px, env(safe-area-inset-right))
+           calc(12px + env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+}
+.garage-content {
+  flex: none;
+  width: min(100%, 440px);
+  margin: auto;
+}
+.garage-content nav { margin: 16px 0 20px; }
+.garage-content footer { margin-top: 8px; }
+.garage-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: clamp(44px, 8.3cqh, 52px);
+  font-weight: 700;
+}
+.garage-content nav, .garage-content header p, .garage-content footer {
+  text-shadow: 0 1px 4px var(--color-school-navy);
+}
+.garage-switch {
+  margin-left: auto;
+  width: 39px;
+  padding: 3px;
+  background: #708099;
+  border-radius: 12px;
+}
+.garage-switch::before {
+  content: "";
+  display: block;
+  height: 17px;
+  width: 17px;
+  border-radius: 50%;
+  background: var(--color-school-navy);
+}
+.garage-row[aria-checked=true] .garage-switch { background: #56edb3; }
+.garage-row[aria-checked=true] .garage-switch::before { margin-left: auto; }
+
+/* In short landscape windows keep the profile and settings beside the destinations. */
+@container (min-width: 460px) and (max-height: 530px) {
+  .garage-content {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    column-gap: 6%;
+    width: min(100%, 740px);
+  }
+  .garage-content header { margin-bottom: 12px; }
+  .garage-content nav {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: center;
+    margin: 0;
+  }
+  .garage-content footer { margin-top: 0; }
+}

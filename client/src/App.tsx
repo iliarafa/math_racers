@@ -160,7 +160,8 @@ function MenuMusic() {
     }
   }, [location, state.soundEnabled, userInteracted, isRacing]);
 
-  if (hideToggle) return null;
+  // The Garage has its own full-width Sound switch.
+  if (hideToggle || location === '/garage') return null;
 
   // Multiplayer keeps mute accessible across the dark lobby and either race theme.
   const toggleColor = location === '/driving-school' || location === '/reaction' ? 'text-white opacity-70'
