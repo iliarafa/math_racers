@@ -3,6 +3,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, Trophy as TrophyIcon } from "lucide-react";
 import { GameLayout } from "@/components/layout/GameLayout";
+import { MenuSoundButton } from "@/components/MenuSoundButton";
 import { TIER_COLORS } from "@/components/RewardStrip";
 import { computeRegionalCups, trophyChampionshipPoints } from "@/lib/championship";
 import { useGameState } from "@/lib/gameLogic";
@@ -28,21 +29,20 @@ import { cn } from "@/lib/utils";
 import worldMapUrl from "@/assets/world_map.svg";
 
 const OXANIUM = { fontFamily: 'Oxanium, sans-serif' } as const;
-const F1_RED = '#e10600';
+const NAVY = 'var(--color-school-navy)';
+const YELLOW = 'var(--color-school-yellow)';
+const OPEN = '#73c6fa';
+const MINT = '#56edb3';
 
-/** Screen strips the title and the status line cover; regions fit between them. */
+/** On short landscape screens the controls sit either side of the map, leaving room above the pins. */
 const INSET = { top: 84, bottom: 64 };
+const LANDSCAPE_INSET = { top: 12, bottom: 60 };
 /** Pin footprint (centre to centre, px) that `spreadPins` keeps apart. */
 const PIN_SPACING = 64;
 /** A round pin's circle (px, border included) and the dot that marks a nudged pin's true spot. */
 const PIN_SIZE = 40;
 const LEADER_DOT = 3;
-/**
- * Region bubbles: the circle is full size on desktop and shrinks to `min` on a phone-width map,
- * `spreadPins` keeps them `size + gap` apart, and the `labelBox`-wide button stays `edge` px
- * inside the map so a long label (ASIA-PACIFIC) is never cut off at the side.
- */
-const BUBBLE = { max: 72, min: 52, perWidth: 0.13, gap: 28, labelBox: 120, edge: 8 };
+const BUBBLE = { max: 72, min: 48, perWidth: 0.13, gap: 28 };
 const GLIDE = { duration: 0.7, ease: [0.4, 0, 0.2, 1] as const };
 
 /** Both overlays stay in map coordinates so they follow the viewBox during a glide. */
@@ -132,13 +132,15 @@ function describe(row: CalendarRound, trophy: Trophy | undefined): string {
  * The region lives in the URL (`?region=`), so the weekend's exits land back where the kid was.
  */
 export default function SeasonMap() {
-  const { state } = useGameState();
+  const { state, toggleSound } = useGameState();
   const [, setLocation] = useLocation();
   const region = parseMapRegion(useSearch());
   const reduceMotion = useReducedMotion();
 
   const stageRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(stageRef);
+  const shortMap = size.h < 360 && size.w >= 480;
+  const inset = shortMap ? LANDSCAPE_INSET : INSET;
 
   const [paths, setPaths] = useState<LandPaths | null>(null);
   useEffect(() => {
@@ -190,8 +192,8 @@ export default function SeasonMap() {
     const box = boundsBox(region ? regionSpec(region).bounds : WORLD_BOUNDS);
     const w = size.w || 16;
     const h = size.h || 9;
-    return fitViewBoxInset(box, w, h, INSET, region ? 0.06 : 0.01);
-  }, [region, size.w, size.h]);
+    return fitViewBoxInset(box, w, h, inset, region ? 0.06 : 0.01);
+  }, [region, size.w, size.h, inset]);
   const vbKey = viewBoxString(vb);
 
   const pins = useMemo(() => {
@@ -199,21 +201,24 @@ export default function SeasonMap() {
     const rows = roundsInRegion(region);
     const truePx = rows.map((r) => toPx(project(r.lng, r.lat), vb, size));
     const placed = spreadPins(truePx, PIN_SPACING);
+    // Spreading closely spaced rounds can nudge the northernmost pin under the header.
+    for (const pin of placed) pin.y = Math.max(pin.y, PIN_SIZE / 2 + 4);
     return rows.map((row, i) => ({ row, at: truePx[i], pin: placed[i] }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [region, vbKey, size.w, size.h]);
 
-  const bubbleSize = Math.round(Math.min(BUBBLE.max, Math.max(BUBBLE.min, size.w * BUBBLE.perWidth)));
+  const bubbleSize = shortMap ? 52 : Math.round(Math.min(BUBBLE.max, Math.max(BUBBLE.min, size.w * BUBBLE.perWidth)));
   const compactBubbles = bubbleSize < BUBBLE.max;
 
   const bubbles = useMemo(() => {
     if (region || !size.w) return [];
     const centres = MAP_REGIONS.map((spec) => toPx(centreOf(roundsInRegion(spec.id)), vb, size));
     const placed = spreadPins(centres, bubbleSize + BUBBLE.gap);
-    const maxLeft = size.w - BUBBLE.labelBox - BUBBLE.edge;
+    // Leave the longest label on screen without extending the hit area over a neighbouring bubble.
+    const edge = compactBubbles ? 46 : 60;
     return MAP_REGIONS.map((spec, i) => ({
       spec,
-      left: Math.max(BUBBLE.edge, Math.min(maxLeft, placed[i].x - BUBBLE.labelBox / 2)),
+      left: Math.max(edge, Math.min(size.w - edge, placed[i].x)) - bubbleSize / 2,
       top: placed[i].y - bubbleSize / 2,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -232,16 +237,20 @@ export default function SeasonMap() {
   const status = notice
     ?? hovered
     ?? (region
-      ? `${regionRaced.length} of ${regionOpen.length} weekends raced here · pick a round to start its weekend`
-      : `${racedCount} of ${openCount} weekends raced · pick a region`);
+      ? `${regionRaced.length} of ${regionOpen.length} raced · pick a round`
+      : `${racedCount} of ${openCount} raced · pick a region`);
 
   return (
-    <GameLayout hideGarageButton lockViewport darkBackground wideContent backHref="/hub">
+    <GameLayout hideGarageButton lockViewport darkBackground wideContent backHref="/hub" shellStyle={{ backgroundColor: NAVY }}
+      headerRight={<MenuSoundButton inline enabled={state.soundEnabled} onToggle={toggleSound} />}>
       <div
         ref={stageRef}
         className="relative flex-1 min-h-0 overflow-hidden"
         // Break out of <main>'s width cap so the map always fills the window.
-        style={{ width: 'var(--stage-w)', marginLeft: 'calc(50% - var(--stage-w) / 2)' }}
+        style={{
+          width: 'var(--stage-w)', marginLeft: 'calc(50% - var(--stage-w) / 2)',
+          background: 'radial-gradient(ellipse at center, #112946, var(--color-school-navy) 78%)',
+        }}
         data-testid="season-map"
       >
         <motion.svg
@@ -253,17 +262,19 @@ export default function SeasonMap() {
           onAnimationComplete={() => setSettledRegion(region)}
           aria-hidden="true"
         >
-          <path d={GRID} stroke="rgba(255,255,255,0.06)" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
+          <path d={GRID} stroke="#6bb4f028" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
           {paths && (
             <>
-              <path d={paths.land} fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.30)" strokeWidth={0.8} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-              <path d={paths.borders} fill="none" stroke="rgba(255,255,255,0.13)" strokeWidth={0.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              <path d={paths.land} fill="#1d4162" stroke="#5089af" strokeWidth={0.8} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              <path d={paths.borders} fill="none" stroke="#37668b" strokeWidth={0.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             </>
           )}
           {!region && (
-            <polyline points={TOUR} fill="none" stroke="rgba(225,6,0,0.28)" strokeWidth={1.1} strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+            <polyline points={TOUR} fill="none" stroke={YELLOW} strokeOpacity={0.58} strokeWidth={1.2} strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
           )}
         </motion.svg>
+
+        <div className="absolute inset-x-0 top-0 h-24 pointer-events-none bg-gradient-to-b from-school-navy/80 to-transparent" />
 
         {/* World view: trophy-coloured dots along the season tour. */}
         {!region && !zooming && (
@@ -281,7 +292,7 @@ export default function SeasonMap() {
                     top: at.y - 3.5,
                     width: 7,
                     height: 7,
-                    backgroundColor: s === 'current' ? F1_RED : s === 'upcoming' ? 'rgba(255,255,255,0.25)' : tier ?? 'rgba(255,255,255,0.75)',
+                    backgroundColor: s === 'current' ? YELLOW : s === 'upcoming' ? '#7892ad' : tier ?? OPEN,
                     boxShadow: tier ? `0 0 8px ${tier}` : undefined,
                   }}
                 />
@@ -307,7 +318,7 @@ export default function SeasonMap() {
                 "absolute flex flex-col items-center outline-none rounded-xl focus-visible:ring-2 focus-visible:ring-white web-hover-brighten",
                 compactBubbles ? 'gap-1' : 'gap-1.5',
               )}
-              style={{ left, top, width: BUBBLE.labelBox, ...OXANIUM }}
+              style={{ left, top, width: bubbleSize, ...OXANIUM }}
               onClick={() => { click(); goRegion(spec.id); }}
               onMouseEnter={() => showHover(label)}
               onMouseLeave={() => setHovered(null)}
@@ -321,21 +332,21 @@ export default function SeasonMap() {
                 style={{
                   width: bubbleSize,
                   height: bubbleSize,
-                  backgroundColor: 'rgba(18,18,22,0.88)',
-                  border: `2px solid ${hasCurrent ? F1_RED : cupColor ?? 'rgba(255,255,255,0.8)'}`,
-                  boxShadow: cupColor ? `0 4px 20px ${cupColor}44` : '0 4px 18px rgba(0,0,0,0.45)',
+                  backgroundColor: NAVY,
+                  border: `2px solid ${hasCurrent ? YELLOW : cupColor ?? OPEN}`,
+                  boxShadow: cupColor ? `0 4px 20px ${cupColor}44` : '0 4px 18px #03071299',
                 }}
               >
                 {hasCurrent && !reduceMotion && (
-                  <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${F1_RED}`, opacity: 0.6 }} />
+                  <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${YELLOW}`, opacity: 0.6 }} />
                 )}
-                <span className="leading-none">{racedRounds}/{totalRounds}</span>
-                <span className="text-[9px] uppercase tracking-wider mt-0.5 text-white/60" style={{ color: cupColor }}>
+                <span className="leading-none" style={{ color: racedRounds ? MINT : undefined }}>{racedRounds}/{totalRounds}</span>
+                <span className="text-[9px] uppercase tracking-wider mt-0.5 text-[#b6c3d6]" style={{ color: cupColor }}>
                   {cupTier ?? 'raced'}
                 </span>
               </span>
               <span
-                className={cn("font-bold uppercase text-white", compactBubbles ? 'text-[10px] tracking-wider' : 'text-xs tracking-widest')}
+                className={cn("whitespace-nowrap font-bold uppercase text-white", compactBubbles ? 'text-[10px] tracking-wider' : 'text-xs tracking-widest')}
                 style={{ textShadow: '0 1px 3px rgba(0,0,0,0.8)' }}
               >
                 {spec.label}
@@ -344,17 +355,15 @@ export default function SeasonMap() {
           );
         })}
 
-        {/* Region view: leader lines from a nudged pin's rim back to its true spot. A pin that
-            still covers its spot gets none, and nothing is drawn under a pin: trophy pins are
-            see-through. */}
+        {/* Connect displaced pins to their true location when it lies outside the pin. */}
         {region && !zooming && size.w > 0 && (
           <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
             {pins.map(({ row, at, pin }) => {
               const line = leaderLine(at, pin, PIN_SIZE / 2, LEADER_DOT);
               return line && (
                 <g key={row.round}>
-                  <line x1={line.to.x} y1={line.to.y} x2={line.from.x} y2={line.from.y} stroke="rgba(255,255,255,0.45)" strokeWidth={1} />
-                  <circle cx={line.to.x} cy={line.to.y} r={LEADER_DOT} fill="rgba(255,255,255,0.85)" />
+                  <line x1={line.to.x} y1={line.to.y} x2={line.from.x} y2={line.from.y} stroke={OPEN} strokeWidth={1} />
+                  <circle cx={line.to.x} cy={line.to.y} r={LEADER_DOT} fill={OPEN} />
                 </g>
               );
             })}
@@ -368,12 +377,12 @@ export default function SeasonMap() {
           const label = describe(row, trophy);
           const circle: CSSProperties =
             s === 'current'
-              ? { backgroundColor: F1_RED, border: `2px solid ${tier ?? '#ffffff'}`, color: '#ffffff' }
+              ? { backgroundColor: YELLOW, border: `2px solid ${tier ?? NAVY}`, color: NAVY }
               : s === 'raced'
-                ? { backgroundColor: `${tier}33`, border: `3px solid ${tier}`, color: '#ffffff' }
+                ? { backgroundColor: NAVY, border: `3px solid ${tier}`, color: tier }
                 : s === 'open'
-                  ? { backgroundColor: 'rgba(23,23,23,0.85)', border: '2px solid rgba(255,255,255,0.85)', color: '#ffffff' }
-                  : { backgroundColor: 'rgba(23,23,23,0.6)', border: '2px dashed rgba(255,255,255,0.35)', color: 'rgba(255,255,255,0.45)' };
+                  ? { backgroundColor: NAVY, border: `2px solid ${OPEN}`, color: '#fff' }
+                  : { backgroundColor: '#15243b', border: '2px dashed #7892ad', color: '#b6c3d6' };
           return (
             <motion.button
               key={row.round}
@@ -407,7 +416,7 @@ export default function SeasonMap() {
                 style={{ width: PIN_SIZE, height: PIN_SIZE, boxShadow: '0 3px 12px rgba(0,0,0,0.5)', ...circle }}
               >
                 {s === 'current' && !reduceMotion && (
-                  <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${F1_RED}`, opacity: 0.55 }} />
+                  <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${YELLOW}`, opacity: 0.55 }} />
                 )}
                 <span className="relative">{row.round}</span>
               </span>
@@ -428,7 +437,7 @@ export default function SeasonMap() {
               <button
                 type="button"
                 onClick={() => { click(); goRegion(null); }}
-                className="flex items-center gap-1 pl-1.5 pr-3 h-8 rounded-full bg-white/10 text-xs font-bold uppercase tracking-widest text-white/80 web-hover-glass"
+                className="flex items-center gap-1 pl-1.5 pr-3 h-10 rounded-xl bg-school-panel text-xs font-bold uppercase tracking-widest text-school-yellow web-hover-brighten"
                 data-testid="map-world"
               >
                 <ChevronLeft className="w-4 h-4" /> World
@@ -438,7 +447,7 @@ export default function SeasonMap() {
               </h1>
             </>
           ) : (
-            <h1 className="text-xl min-[360px]:text-2xl md:text-3xl font-bold tracking-wider text-white leading-none">
+            <h1 className="flex items-center h-10 text-xl min-[360px]:text-2xl md:text-3xl font-bold tracking-wider text-white leading-none">
               {CURRENT_SEASON} SEASON
             </h1>
           )}
@@ -447,7 +456,7 @@ export default function SeasonMap() {
         <Link
           href="/championship"
           onClick={click}
-          className="absolute right-4 top-3 md:right-8 md:top-5 z-10 flex items-center gap-1.5 rounded-full border border-[#e5b949]/40 bg-[#e5b949]/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-[#e5b949] web-hover-brighten"
+          className="absolute right-4 top-3 md:right-8 md:top-5 z-10 flex h-10 items-center gap-1.5 rounded-xl bg-school-yellow px-3 text-xs font-bold uppercase tracking-wide text-school-ink web-hover-brighten"
           style={OXANIUM}
           data-testid="map-championship-link"
         >
@@ -455,7 +464,7 @@ export default function SeasonMap() {
         </Link>
 
         {/* Key to the pins (desktop has the room). */}
-        <div className="hidden md:flex absolute right-40 top-7 z-10 items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-white/50" style={OXANIUM} aria-hidden="true">
+        <div className="hidden md:flex absolute right-44 top-8 z-10 items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-[#b6c3d6]" style={{ ...OXANIUM, display: shortMap ? 'none' : undefined }} aria-hidden="true">
           {(['gold', 'silver', 'bronze'] as const).map((tier) => (
             <span key={tier} className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full" style={{ border: `2px solid ${TIER_COLORS[tier]}` }} />
@@ -465,13 +474,13 @@ export default function SeasonMap() {
           {/* Between seasons no pin is this week's and every round is open, so these two keys hide. */}
           {CURRENT_ROUND !== null && (
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full" style={{ backgroundColor: F1_RED }} />
+              <span className="w-3 h-3 rounded-full bg-school-yellow" />
               This week
             </span>
           )}
           {openCount < SEASON_CALENDAR.length && (
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full border-2 border-dashed border-white/35" />
+              <span className="w-3 h-3 rounded-full border-2 border-dashed border-[#7892ad]" />
               Coming up
             </span>
           )}
@@ -479,8 +488,8 @@ export default function SeasonMap() {
 
         {/* Status line: what the pointer is on, or the season so far. */}
         <div
-          className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-center px-4 text-center text-xs md:text-sm uppercase tracking-widest text-white/70"
-          style={{ ...OXANIUM, height: INSET.bottom }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-center px-4 text-center text-xs md:text-sm font-semibold uppercase tracking-wide text-[#c5cede] bg-gradient-to-t from-school-navy to-transparent"
+          style={{ ...OXANIUM, height: shortMap ? 32 : inset.bottom }}
           role="status"
           data-testid="map-status"
         >

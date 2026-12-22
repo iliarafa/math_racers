@@ -91,7 +91,7 @@
   font-weight: 700;
   color: var(--muted-tower);
 }
-.tower-modes button[aria-pressed=true] { background: var(--color-school-yellow); color: var(--color-school-ink); }
+.tower-modes button:is([aria-pressed=true], [data-state=active]) { background: var(--color-school-yellow); color: var(--color-school-ink); }
 .tower-tools {
   justify-content: space-between;
   color: var(--muted-tower);

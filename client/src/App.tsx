@@ -161,8 +161,8 @@ function MenuMusic() {
     }
   }, [location, state.soundEnabled, userInteracted, isRacing]);
 
-  // The Paddock positions sound beside the driver switcher. Garage has its own switch.
-  if (hideToggle || location === '/garage' || location === '/hub') return null;
+  // These screens position sound in their own headers or settings.
+  if (hideToggle || ['/garage', '/hub', '/championship', '/map'].includes(location)) return null;
 
   // Multiplayer keeps mute accessible across the dark lobby and either race theme.
   const toggleColor = location === '/driving-school' || location === '/reaction' ? 'text-white opacity-70'
