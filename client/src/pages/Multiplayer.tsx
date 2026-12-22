@@ -1468,7 +1468,7 @@ export default function Multiplayer() {
           </span>
         </div>
 
-        <div className="flex-1 flex flex-col items-center justify-center px-4 py-2 overflow-y-auto">
+        <div className="flex-1 flex flex-col items-center px-4 py-2 overflow-y-auto">
           <RaceSetupCard
             /* Stable per-surface key: cycling TRACK must update the hero in place, not
                remount the card and replay its entry animation on every tap. */

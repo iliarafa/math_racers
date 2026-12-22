@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X } from 'lucide-react';
+import { Link } from 'wouter';
+import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Trophy, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { playCarouselClick } from '@/lib/uiSound';
-import { SetupRow, type SetupRowSpec } from './SetupRow';
+import './RaceSetupCard.css';
+import type { SetupRowSpec } from './SetupRow';
 
 export type { SetupOption, SetupRowSpec } from './SetupRow';
 
@@ -36,6 +38,7 @@ export interface RaceSetupCardProps {
   readouts?: { label: string; value: string }[];
   start: { label: string; tone: keyof typeof TONE_COLORS; onStart: () => void; disabled?: boolean };
   onBack?: () => void;
+  leaderboardHref?: string;
   /** Mode rules, reachable from the "?" — not shown before every race. */
   helpText?: string;
   soundEnabled?: boolean;
@@ -43,16 +46,48 @@ export interface RaceSetupCardProps {
   children?: React.ReactNode;
 }
 
-/**
- * The shared pre-race setup card for Free Practice, Grand Prix, Lane Racer and Multiplayer.
- *
- * Setup reads as a race engineer's readout: a hero band of circuit art, then one row per
- * setting with its current value right-aligned. Rows are passed as data rather than
- * hardcoded, which is what lets four modes with different setting counts share one layout
- * with no variant prop and no branching — a mode simply contributes more or fewer rows.
- *
- * The card owns which row is open so only one can be at a time.
- */
+function SetupChoice({ spec, click }: { spec: SetupRowSpec; click: () => void }) {
+  const selected = spec.options.find(option => option.id === spec.selectedId) ?? spec.options[0];
+  const label = <span className="setup-label">{spec.label}</span>;
+
+  if (spec.id === 'laps' || spec.id === 'chase-cam') {
+    return (
+      <div className="setup-field" role="group" aria-label={spec.label} data-testid={`setup-row-${spec.id}`}>
+        {label}
+        <div className="flex gap-1 ml-auto">
+          {spec.options.map(option => (
+            <button key={option.id} type="button" aria-pressed={spec.selectedId === option.id}
+              onClick={() => { click(); spec.onSelect(option.id); }}
+              className="h-11 w-12 sm:w-16 rounded-lg font-bold uppercase hover:bg-white/10 aria-pressed:bg-white/20 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-white/75">
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const interactive = spec.options.length > 1;
+  return (
+    <div className="setup-field relative focus-within:ring-2 focus-within:ring-white/80">
+      {label}
+      <div className="ml-auto flex items-center gap-2 font-bold uppercase" data-testid={`setup-value-${spec.id}`}>
+        {selected?.thumb
+          ? <img src={selected.thumb} alt={selected.label} style={selected.thumbStyle} className="h-11 w-12 object-contain" />
+          : selected?.label}
+        {interactive && <ChevronDown size={18} aria-hidden />}
+      </div>
+      {interactive && (
+        <select aria-label={spec.label} value={spec.selectedId} data-testid={`setup-row-${spec.id}`}
+          onChange={event => { click(); spec.onSelect(event.target.value); }}
+          className="absolute inset-0 w-full h-full cursor-pointer opacity-0 text-base text-black bg-white">
+          {spec.options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
+
 export function RaceSetupCard({
   motionKey,
   testId,
@@ -64,6 +99,7 @@ export function RaceSetupCard({
   readouts,
   start,
   onBack,
+  leaderboardHref,
   helpText,
   soundEnabled = true,
   children,
@@ -74,248 +110,96 @@ export function RaceSetupCard({
     if (soundEnabled) playCarouselClick();
   };
 
+  const track = rows.find(row => row.id === 'track');
+  const canChangeTrack = track && track.options.length > 1;
+  const changeTrack = (direction: number) => {
+    if (!canChangeTrack) return;
+    const index = track.options.findIndex(option => option.id === track.selectedId);
+    const count = track.options.length;
+    click();
+    track.onSelect(track.options[(index + direction + count) % count].id);
+  };
+
   return (
-    <div className="flex flex-col items-center w-full">
+    <div className="flex flex-col items-center w-full my-auto shrink-0">
       <motion.div
         key={motionKey}
         initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.2 }}
-        className="w-[292px] md:w-[420px] rounded-[20px] px-5 py-4 md:px-6 md:py-5 flex flex-col select-none backdrop-blur-xl"
-        style={{
-          backgroundColor: 'rgba(255,255,255,0.12)',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-        }}
+        className="circuit-setup text-white rounded-[20px] select-none backdrop-blur-xl bg-white/12 shadow-[0_20px_60px_rgba(0,0,0,0.3)]"
         data-testid={testId}
       >
-        {/* Header — a centered column: eyebrow, the title line (small flag + name), then
-            the circuit art centered beneath it. The art keeps equal comfortable padding
-            on both sides by construction: it is centered in a symmetric stage whose px
-            floor caps squat silhouettes (Monaco) and whose height class caps tall ones
-            (Zandvoort). "?" floats in the corner. */}
-        {header.eyebrow && (
-          <div
-            className="uppercase text-center"
-            style={{
-              fontFamily: 'Oxanium, sans-serif',
-              fontSize: '9px',
-              letterSpacing: '0.3em',
-              color: 'rgba(255,255,255,0.35)',
-            }}
-          >
-            {header.eyebrow}
-          </div>
-        )}
-        <div className="relative mb-3">
-          <div className="flex items-center justify-center gap-2 pt-1">
-            {header.flagSrc && (
-              <img
-                src={header.flagSrc}
-                alt=""
-                aria-hidden="true"
-                className="h-[18px] w-[27px] md:h-5 md:w-[30px] object-cover rounded shrink-0"
-              />
+        <div className="setup-circuit min-w-0">
+          <div className="relative flex items-center min-h-8 mb-1">
+            <span className="setup-label pr-7">{header.eyebrow}</span>
+            {helpText && (
+              <button type="button" onClick={() => { click(); setHelpOpen(true); }}
+                className="absolute -right-2 size-11 grid place-items-center text-white/80 hover:text-white"
+                aria-label="How this mode works" data-testid="setup-help">
+                <CircleHelp size={20} />
+              </button>
             )}
-            <h2
-              className="text-xl md:text-2xl font-bold uppercase tracking-wider text-white leading-tight whitespace-nowrap"
-              style={{ fontFamily: 'Oxanium, sans-serif' }}
-            >
-              {header.title}
-            </h2>
           </div>
+          <div className="flex items-center justify-center gap-2" aria-live="polite">
+            {header.flagSrc && <img src={header.flagSrc} alt="" className="h-5 w-[30px] object-cover rounded" />}
+            <h2 className="text-[clamp(20px,6vw,28px)] font-bold uppercase leading-tight">{header.title}</h2>
+          </div>
+          <div className={cn('setup-map flex items-center justify-center gap-1 my-2', mapStageClass)}>
+            {canChangeTrack && (
+              <button type="button" aria-label="Previous circuit" className="setup-arrow" onClick={() => changeTrack(-1)}>
+                <ChevronLeft />
+              </button>
+            )}
+            {mapImageSrc && (
+              <img src={mapImageSrc} alt={`${header.title} circuit`} className="h-full min-w-0 flex-1 object-contain"
+                style={invertMap ? { filter: 'invert(1)' } : undefined} />
+            )}
+            {canChangeTrack && (
+              <button type="button" aria-label="Next circuit" className="setup-arrow" onClick={() => changeTrack(1)}>
+                <ChevronRight />
+              </button>
+            )}
+          </div>
+        </div>
 
-          {mapImageSrc && (
-            <div className={cn('w-full overflow-visible mt-2 px-6', mapStageClass ?? 'h-36 md:h-52')}>
-              <img
-                src={mapImageSrc}
-                alt={`${header.title} circuit`}
-                className="h-full w-full object-contain"
-                style={invertMap ? { filter: 'invert(1)' } : undefined}
-              />
+        <div className="setup-controls min-w-0 flex flex-col gap-2">
+          {header.phase}
+          {rows.filter(row => row.id !== 'track').map(spec => <SetupChoice key={spec.id} spec={spec} click={click} />)}
+          {readouts?.map(r => (
+            <div key={r.label} className="setup-field" data-testid={`setup-readout-${r.label.toLowerCase()}`}>
+              <span className="setup-label">{r.label}</span>
+              <span className="font-bold uppercase text-white/85">{r.value}</span>
             </div>
-          )}
-
-          {helpText && (
-            <button
-              type="button"
-              onClick={() => {
-                click();
-                setHelpOpen(true);
-              }}
-              className="absolute right-0 top-0 z-[1] w-7 h-7 flex items-center justify-center text-white/45 hover:text-white transition-colors outline-none focus:outline-none"
-              style={{
-                fontFamily: 'Oxanium, sans-serif',
-                fontSize: '12px',
-                fontWeight: 700,
-              }}
-              aria-label="How this mode works"
-              data-testid="setup-help"
-            >
-              ?
+          ))}
+          {children}
+          <motion.button
+            type="button"
+            disabled={start.disabled}
+            whileTap={!start.disabled ? { scale: 0.98 } : undefined}
+            onClick={() => { click(); start.onStart(); }}
+            className="setup-start flex items-center justify-center gap-3 mt-2 min-h-[54px] rounded-xl font-bold text-base md:text-lg uppercase tracking-wider web-hover-brighten disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ backgroundColor: start.disabled ? '#999999' : TONE_COLORS[start.tone] }}
+            data-testid="button-start-race"
+          >
+            <span aria-hidden className="w-6 h-4 -skew-x-12" style={{ background: 'repeating-conic-gradient(white 0 25%, transparent 0 50%) 0 0 / 8px 8px' }} />
+            {start.label}
+          </motion.button>
+        </div>
+        <div className="setup-footer flex justify-around items-center text-xs font-semibold uppercase tracking-wider text-white/80">
+          {onBack && (
+            <button type="button" onClick={() => { click(); onBack(); }}
+              className="flex items-center justify-center gap-1 min-h-11 px-2 uppercase hover:text-white"
+              data-testid="button-back-menu">
+              <ChevronLeft size={16} /> Back
             </button>
           )}
-        </div>
-
-        {/* Indent by rail width + gap so the tabs centre on the pills column, not the whole card. */}
-        {header.phase && <div className="mt-3 mb-4 pl-[34px]">{header.phase}</div>}
-
-        {/* Track path: every setting is a numbered station on the rail; the start button is THE GRID. */}
-        <div className={cn('relative', mapImageSrc ? 'mt-0' : 'mt-4')}>
-          {/* Rail: ribbon + dashed centerline, from station 1 down to the GRID node */}
-          <div
-            style={{
-              position: 'absolute',
-              left: 8,
-              top: 14,
-              bottom: 30,
-              width: 8,
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              borderRadius: 4,
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              left: 11,
-              top: 14,
-              bottom: 30,
-              width: 0,
-              borderLeft: '2px dashed rgba(255,255,255,0.3)',
-            }}
-          />
-
-          {rows.map((spec, i) => (
-            <div key={spec.id} className="relative flex items-center gap-2.5 mb-2">
-              <div className="w-6 flex justify-center shrink-0 z-[1]">
-                <div
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: '50%',
-                    backgroundColor: 'rgba(0,0,0,0.35)',
-                    border: '2px solid rgba(255,255,255,0.25)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontFamily: 'Oxanium, sans-serif',
-                    fontSize: '0.7rem',
-                    fontWeight: 'bold',
-                    color: 'rgba(255,255,255,0.8)',
-                  }}
-                >
-                  {i + 1}
-                </div>
-              </div>
-              <div
-                className="flex-1 min-w-0 rounded-xl px-3 web-hover-glass-within"
-                style={{ backgroundColor: 'rgba(255,255,255,0.06)' }}
-              >
-                <SetupRow
-                  /* The card owns the click so every row sounds identical and callers can't forget. */
-                  spec={{ ...spec, onSelect: (id) => { click(); spec.onSelect(id); } }}
-                  bare
-                />
-              </div>
-            </div>
-          ))}
-
-          {readouts?.map((r) => (
-            <div key={r.label} className="relative flex items-center gap-2.5 mb-2">
-              <div className="w-6 flex justify-center shrink-0 z-[1]">
-                <div
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    backgroundColor: 'rgba(255,255,255,0.3)',
-                  }}
-                />
-              </div>
-              <div
-                className="flex-1 min-w-0 rounded-xl px-3 py-3 flex items-center justify-between gap-3"
-                style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
-                data-testid={`setup-readout-${r.label.toLowerCase()}`}
-              >
-                <span
-                  className="uppercase"
-                  style={{
-                    fontFamily: 'Oxanium, sans-serif',
-                    fontSize: '9px',
-                    letterSpacing: '0.24em',
-                    color: 'rgba(255,255,255,0.4)',
-                  }}
-                >
-                  {r.label}
-                </span>
-                <span
-                  className="font-bold text-sm md:text-base uppercase tracking-wider"
-                  style={{ fontFamily: 'Oxanium, sans-serif', color: 'rgba(255,255,255,0.5)' }}
-                >
-                  {r.value}
-                </span>
-              </div>
-            </div>
-          ))}
-
-          {children && (
-            <div className="relative flex gap-2.5 mb-2">
-              <div className="w-6 shrink-0" />
-              <div className="flex-1 min-w-0">{children}</div>
-            </div>
+          {leaderboardHref && (
+            <Link href={leaderboardHref} className="flex items-center justify-center gap-1.5 min-h-11 px-2 hover:text-white">
+              <Trophy size={16} /> Leaderboard
+            </Link>
           )}
-
-          {/* The checkered node — the finish of the setup path; the start button needs no label. */}
-          <div className="relative flex items-center gap-2.5 mt-3">
-            <div className="w-6 flex justify-center shrink-0 z-[1]">
-              <div
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 5,
-                  background: 'repeating-conic-gradient(#ffffff 0% 25%, #141216 0% 50%) 0 0 / 11px 11px',
-                }}
-              />
-            </div>
-            <div className="flex-1 min-w-0">
-              <motion.button
-                whileHover={!start.disabled ? { scale: 1.02 } : undefined}
-                whileTap={!start.disabled ? { scale: 0.98 } : undefined}
-                onClick={() => {
-                  if (start.disabled) return;
-                  click();
-                  start.onStart();
-                }}
-                className={cn(
-                  'w-full py-3.5 rounded-xl font-bold text-base md:text-lg uppercase tracking-wider text-white',
-                  start.disabled && 'opacity-40 cursor-not-allowed',
-                )}
-                style={{
-                  fontFamily: 'Oxanium, sans-serif',
-                  backgroundColor: start.disabled ? '#999999' : TONE_COLORS[start.tone],
-                  animation: start.disabled ? 'none' : `pulse-${start.tone} 2s infinite`,
-                }}
-                data-testid="button-start-race"
-              >
-                {start.label}
-              </motion.button>
-            </div>
-          </div>
         </div>
-
-        {onBack && (
-          <button
-            type="button"
-            onClick={() => {
-              click();
-              onBack();
-            }}
-            className="mt-3 transition-colors text-xs uppercase tracking-wider text-white/45 hover:text-white"
-            style={{ fontFamily: 'Oxanium, sans-serif' }}
-            data-testid="button-back-menu"
-          >
-            Back
-          </button>
-        )}
       </motion.div>
 
       <AnimatePresence>
@@ -332,7 +216,7 @@ export function RaceSetupCard({
               initial={{ scale: 0.95, y: 10 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 10 }}
-              className="w-full max-w-sm rounded-[20px] p-6 backdrop-blur-xl"
+              className="w-full max-w-sm max-h-full overflow-y-auto rounded-[20px] p-6 backdrop-blur-xl"
               style={{
                 backgroundColor: 'rgba(30,30,32,0.96)',
               }}
@@ -365,21 +249,6 @@ export function RaceSetupCard({
           </motion.div>
         )}
       </AnimatePresence>
-
-      <style>{`
-        @keyframes pulse-green {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7); }
-          50% { box-shadow: 0 0 20px 10px rgba(22, 163, 74, 0.3); }
-        }
-        @keyframes pulse-amber {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
-          50% { box-shadow: 0 0 20px 10px rgba(245, 158, 11, 0.3); }
-        }
-        @keyframes pulse-red {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
-          50% { box-shadow: 0 0 20px 10px rgba(220, 38, 38, 0.3); }
-        }
-      `}</style>
     </div>
   );
 }

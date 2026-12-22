@@ -53,3 +53,27 @@
     zoom: 1.2;
   }
 }
+
+.school .lane-result {
+  display: grid;
+  gap: clamp(14px, 3vh, 28px);
+}
+@media (orientation: landscape) and (max-height: 670px) {
+  .school .lane-result {
+    max-width: 880px;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 10px 20px;
+    padding-block: 6px;
+  }
+  .lane-result .lane-heading { grid-column: span 2; }
+  .lane-result section { padding: 12px; }
+  .lane-result h2 { font-size: 42px; margin-block: 4px; }
+  .lane-result button { height: 46px; margin-top: 10px; }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  .school .lane-result { padding-block: 4px; gap: 10px; }
+  .lane-result section { padding: 14px; }
+  .lane-result h2 { font-size: 48px; }
+  .lane-result button { margin-top: 12px; }
+}

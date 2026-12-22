@@ -24,7 +24,7 @@ import { submitFpLeaderboardEntry, submitGpWeekendEntry, submitQuickRaceEntry, G
 import { localBestKey, fpSessionForLaps, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { X, RotateCcw, Home, Play, BarChart3, ChevronLeft, Download, Share2, Trophy, RotateCw, Map as MapIcon } from "lucide-react";
+import { X, RotateCcw, Home, Play, BarChart3, ChevronLeft, Download, Share2, RotateCw, Map as MapIcon } from "lucide-react";
 import { usePurchase } from "@/hooks/use-purchase";
 import { Paywall } from "@/components/Paywall";
 import { grandPrixDevBypass } from "@/lib/drivingSchoolLicence";
@@ -2038,7 +2038,7 @@ export default function Game() {
 
     const helpText = isGrandPrix
       ? `${isPro ? 'Pro difficulty is locked for all three sessions.' : 'Practice (30 questions) adjusts difficulty as you go. Your difficulty locks at the end of Practice for the rest of the weekend.'} Beat the bot in Qualifying for Pole Position — a 2-sector head start on Race Day. ${gp.welcomeBlurb}`
-      : `${CURRENT_ROUND === null ? 'Free Practice starts on the track of the day' : "Free Practice starts on this week's circuit"}: tap TRACK to race any circuit of the ${gp.season} season. Choose 25, 50 or 100 laps with Adaptive difficulty (or locked to a series) and no penalties. Box at any time to end your current stint — go back on track to start a new one. Every finished session saves a personal best on this device; only full 100-lap sessions post to the global Leaderboard.`;
+      : `${CURRENT_ROUND === null ? 'Free Practice starts on the track of the day' : "Free Practice starts on this week's circuit"}. Use the arrows beside the map to choose any circuit of the ${gp.season} season. Choose 25, 50 or 100 laps with Adaptive difficulty (or locked to a series) and no penalties. Box at any time to end your current stint — go back on track to start a new one. Every finished session saves a personal best on this device; only full 100-lap sessions post to the global Leaderboard.`;
 
     // Prefer the rotation's own stripped setup art; fall back to the briefing detail map.
     const setupDetailMap =
@@ -2046,7 +2046,7 @@ export default function Game() {
       getGrandPrixHistory(gp.circuitId)?.detailMapImage;
 
     const phaseTabs = isGrandPrix ? (
-      <div className="flex items-center justify-center gap-4 pt-1" data-testid="gp-phase-tabs">
+      <div className="flex items-center justify-between gap-1" data-testid="gp-phase-tabs">
         {GP_PHASES.map((p) => {
           const active = selectedTab === p.id;
           return (
@@ -2062,12 +2062,12 @@ export default function Game() {
                 setRaceMode(p.id === 'rw_practice' ? 'solo' : 'bot');
                 if (state.soundEnabled) playCarouselClick();
               }}
-              className={cn("font-bold uppercase tracking-widest transition-colors outline-none focus:outline-none disabled:cursor-not-allowed", p.unlocked && !active && "web-hover-text")}
+              className={cn("flex-1 min-h-11 font-bold uppercase tracking-widest transition-colors disabled:cursor-not-allowed", p.unlocked && !active && "web-hover-text")}
               style={{
                 fontFamily: 'Oxanium, sans-serif',
                 fontSize: '10px',
-                color: active ? p.color : 'rgba(255,255,255,0.4)',
-                opacity: p.unlocked ? 1 : 0.25,
+                color: active ? p.color : 'rgba(255,255,255,0.8)',
+                opacity: p.unlocked ? 1 : 0.55,
               }}
               data-testid={`gp-phase-${p.id}`}
             >
@@ -2079,7 +2079,7 @@ export default function Game() {
     ) : undefined;
 
     return (
-      <div className="min-h-[var(--stage-h)] flex flex-col relative overflow-hidden" style={{ backgroundColor: '#000000' }}>
+      <div className="h-[var(--stage-h)] flex flex-col relative overflow-hidden" style={{ backgroundColor: '#000000' }}>
         {awaitingLandscape && (
           <div
             className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-6 bg-black text-white px-8 text-center"
@@ -2123,24 +2123,23 @@ export default function Game() {
           <img src={logoImage} alt="F1 Math Racer" className="h-8 md:h-12 object-contain" />
         </div>
 
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-4 overflow-y-auto">
+        <div className="relative z-10 flex-1 flex flex-col items-center px-4 py-3 overflow-y-auto">
           <RaceSetupCard
             // Free Practice keeps one key so changing TRACK doesn't replay the card's entrance.
             motionKey={isGrandPrix ? `gp-${gp.circuitId}-card` : 'fp-setup-card'}
             testId={`hero-card-${isGrandPrix ? '' : 'pst-'}${gp.circuitId}`}
             header={{
               eyebrow: !isGrandPrix && CURRENT_ROUND === null && gp.round === sessionWeekend.round
-                ? 'Track of the day · Free Practice'
-                : `Round ${gp.round} · ${isGrandPrix ? 'Grand Prix' : 'Free Practice'}`,
+                ? 'Free Practice · Track of the day'
+                : `${isGrandPrix ? 'Grand Prix' : 'Free Practice'} · Round ${gp.round}`,
               title: gp.name,
               flagSrc: gp.flagImage,
               phase: phaseTabs,
             }}
             mapImageSrc={setupDetailMap ?? gp.trackImage}
             invertMap={!setupDetailMap}
-            // Free Practice's TRACK row adds a fourth row, so on desktop widths its track art
-            // stands a little shorter and the Leaderboard link stays inside a 720px window.
-            mapStageClass={gp.mapStageClass ?? (isGrandPrix ? undefined : 'h-36 md:h-40')}
+            mapStageClass={gp.mapStageClass}
+            leaderboardHref={leaderboardHref}
             rows={rows}
             readouts={isGrandPrix ? [{ label: 'Laps', value: String(raceLength) }] : undefined}
             start={{ ...start, onStart: handleStartRace }}
@@ -2148,17 +2147,6 @@ export default function Game() {
             helpText={helpText}
             soundEnabled={state.soundEnabled}
           />
-
-          {(isGrandPrix || isPreSeasonTesting) && (
-            <Link href={leaderboardHref}>
-              <button
-                className="mt-4 flex items-center gap-2 transition-colors text-xs uppercase tracking-wider text-white/45 hover:text-white"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-              >
-                <Trophy className="w-4 h-4" /> Leaderboard
-              </button>
-            </Link>
-          )}
         </div>
       </div>
     );

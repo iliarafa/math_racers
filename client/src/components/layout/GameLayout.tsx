@@ -18,7 +18,7 @@ interface GameLayoutProps {
   hideHeader?: boolean;
   hideLogo?: boolean;
   lockViewport?: boolean;
-  darkBackground?: boolean | "school";
+  darkBackground?: boolean;
   /** Full-bleed art behind a dark page. Header goes translucent so the image shows through. */
   backdropSrc?: string;
   hideGarageButton?: boolean;
@@ -50,13 +50,12 @@ export function GameLayout({ children, trackName, hideHeader = false, hideLogo =
     ) : null;
 
   const overlayChrome = Boolean(backdropSrc);
-  const darkSurface = darkBackground === "school" ? "relative bg-school-navy" : "bg-neutral-800";
 
   return (
     <div className={cn(
       "text-foreground flex flex-col",
       lockViewport ? "h-[var(--stage-h)] overflow-hidden" : "min-h-[var(--stage-h)]",
-      overlayChrome ? "relative bg-black" : darkBackground ? darkSurface : "bg-background"
+      overlayChrome ? "relative bg-black" : darkBackground ? "bg-neutral-800" : "bg-background"
     )} style={{ 
       fontFamily: 'Oxanium, sans-serif',
       paddingTop: 'env(safe-area-inset-top)',
@@ -74,7 +73,7 @@ export function GameLayout({ children, trackName, hideHeader = false, hideLogo =
         />
       )}
       {!hideHeader && (
-        <header className={cn("py-3 px-3 md:py-4 md:px-6 flex items-center sticky top-0 z-50", overlayChrome ? "bg-transparent" : darkBackground === "school" ? "bg-school-navy" : darkBackground ? "bg-neutral-800/80 backdrop-blur-sm" : "bg-[#ffffff]", centerHeader ? "justify-center relative" : "justify-between", !hideGarageButton && !overlayChrome && (darkBackground ? "border-b border-white/10" : "border-b border-border"))}>
+        <header className={cn("py-3 px-3 md:py-4 md:px-6 flex items-center sticky top-0 z-50", overlayChrome ? "bg-transparent" : darkBackground ? "bg-neutral-800/80 backdrop-blur-sm" : "bg-[#ffffff]", centerHeader ? "justify-center relative" : "justify-between", !hideGarageButton && !overlayChrome && (darkBackground ? "border-b border-white/10" : "border-b border-border"))}>
           {centerHeader && backChevron(cn("absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-10 h-10 transition-colors", darkBackground ? "text-white/60 hover:text-white" : "text-gray-500 hover:text-black"))}
           <div className="flex items-center gap-4 md:gap-6">
             {!centerHeader && backChevron(cn("flex items-center justify-center w-10 h-10 transition-colors", darkBackground ? "text-white/60 hover:text-white" : "text-gray-500 hover:text-black"))}
@@ -117,7 +116,7 @@ export function GameLayout({ children, trackName, hideHeader = false, hideLogo =
         menuFrame && "menu-frame",
         overlayChrome && "relative z-10",
         lockViewport ? "p-0" : "p-6 md:p-10",
-        darkBackground && !overlayChrome && darkSurface
+        darkBackground && !overlayChrome && "bg-neutral-800"
       )}>
         {children}
       </main>

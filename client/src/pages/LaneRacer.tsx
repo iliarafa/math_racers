@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
 import { Link, useLocation } from "wouter";
-import { motion } from "framer-motion";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, RotateCcw, Wrench } from "lucide-react";
 import { StartLightsScreen } from "@/components/race/StartLights";
-import { GameLayout } from "@/components/layout/GameLayout";
+import { SchoolLayout } from "@/components/SchoolLayout";
 import {
   useGameState,
   generateQuestion,
@@ -152,7 +151,8 @@ export default function LaneRacer() {
   });
   const [questionDisplay, setQuestionDisplay] = useState('');
   const [questionNum, setQuestionNum] = useState(0);
-  const [correctCount, setCorrectCount] = useState(0);
+  const [answers, setAnswers] = useState<boolean[]>([]);
+  const correctCount = useMemo(() => answers.filter(Boolean).length, [answers]);
   const [lightsOn, setLightsOn] = useState(0);
   const [totalTime, setTotalTime] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -216,17 +216,13 @@ export default function LaneRacer() {
 
   const handleCorrect = useCallback(() => {
     applyDynamicDifficulty(true);
-    setCorrectCount(prev => prev + 1);
+    setAnswers(prev => [...prev, true]);
     if (state.soundEnabled) playBeep(880, 0.1);
   }, [applyDynamicDifficulty, state.soundEnabled]);
 
   const handleWrong = useCallback(() => {
     applyDynamicDifficulty(false);
-    if (state.soundEnabled) playBeep(220, 0.2);
-  }, [applyDynamicDifficulty, state.soundEnabled]);
-
-  const handleMiss = useCallback(() => {
-    applyDynamicDifficulty(false);
+    setAnswers(prev => [...prev, false]);
     if (state.soundEnabled) playBeep(220, 0.2);
   }, [applyDynamicDifficulty, state.soundEnabled]);
 
@@ -258,7 +254,7 @@ export default function LaneRacer() {
     setGameStatus('countdown');
     setLightsOn(0);
     setQuestionNum(0);
-    setCorrectCount(0);
+    setAnswers([]);
     setQuestionDisplay('');
     prevDisplayRef.current = undefined;
   };
@@ -307,9 +303,9 @@ export default function LaneRacer() {
   const engineCallbacks = useMemo(() => ({
     onCorrect: handleCorrect,
     onWrong: handleWrong,
-    onMiss: handleMiss,
+    onMiss: handleWrong,
     onFinished: handleFinished,
-  }), [handleCorrect, handleWrong, handleMiss, handleFinished]);
+  }), [handleCorrect, handleWrong, handleFinished]);
 
   // Applied series pace (Adaptive follows live level on next-question boundary; Pro→F1 speeds).
   const paceDifficulty = appliedPaceDifficulty;
@@ -345,7 +341,7 @@ export default function LaneRacer() {
     const engine = new LaneRacerEngine(canvas, {
       onCorrect: handleCorrect,
       onWrong: handleWrong,
-      onMiss: handleMiss,
+      onMiss: handleWrong,
       onFinished: handleFinished,
     }, raceLength, selectedTeam, appliedPaceDifficultyRef.current);
 
@@ -374,7 +370,7 @@ export default function LaneRacer() {
       window.removeEventListener('resize', measureSafeBottom);
       resizeObserver.disconnect();
     };
-  }, [gameStatus, renderMode, raceLength, selectedTeam, handleCorrect, handleWrong, handleMiss, handleFinished]);
+  }, [gameStatus, renderMode, raceLength, selectedTeam, handleCorrect, handleWrong, handleFinished]);
 
   // Track race start time for 3D mode (2D sets this in its init effect above)
   useEffect(() => {
@@ -606,7 +602,7 @@ export default function LaneRacer() {
           <img src={logoImage} alt="F1 Math Racer" className="h-8 md:h-12 object-contain" />
         </div>
 
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-2 overflow-y-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="relative z-10 flex-1 flex flex-col items-center px-4 py-2 overflow-y-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <RaceSetupCard
             /* Stable per-surface key: cycling TRACK must update the hero in place, not
                remount the card and replay its entry animation on every tap. */
@@ -740,78 +736,68 @@ export default function LaneRacer() {
         ? lockedDifficulty
         : (dynamicDifficultyRef.current?.currentDifficulty ?? dynamicDifficultyDisplay);
     const score = calculateLaneRacerScore(totalTime, correctCount, raceLength, achieved);
+    const rating = accuracy === 100 ? 'Perfect Race' : accuracy >= 80 ? 'Podium Finish' : accuracy >= 50 ? 'Points Finish' : 'Did Not Score';
     return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport darkBackground="school">
+      <SchoolLayout solidBackground>
         {showSuperlicenceSplash && (
           <SuperlicenceSplash secondaryLabel="See race result" onClose={() => setShowSuperlicenceSplash(false)} />
         )}
-        <div className="flex-1 flex flex-col items-center justify-start max-w-xl mx-auto w-full overflow-y-auto p-4">
-          <div className="rounded-xl p-6 w-full text-center space-y-6">
+        <main className="flex-1 overflow-y-auto px-4 tabular-nums">
+          <div className="lane-result mx-auto max-w-lg py-4">
+            <div className="lane-heading">
+              <p className="school-label text-school-yellow mb-1">Driving School / Sector 03</p>
+              <div className="flex items-baseline justify-between gap-2">
+                <h1 className="school-title">Lane Racer</h1>
+                <span className="school-label text-white/80">{selectedCircuit.name}</span>
+              </div>
+            </div>
 
-            <div className="space-y-2">
-              <div className="text-sm font-medium text-white/50 uppercase tracking-widest">Race Result</div>
-              <div className="text-6xl font-bold tracking-tighter text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                {accuracy}%
+            <section className="rounded-2xl bg-school-panel p-5 sm:p-6 text-center" aria-label="Race result">
+              <p className="school-label text-white/75">Race result · Accuracy</p>
+              <h2 className="text-6xl sm:text-7xl font-bold -skew-x-12 tracking-tight my-2">{accuracy}%</h2>
+              <p className="font-bold uppercase tracking-wide">{rating}</p>
+              <div className="flex gap-[2px] -skew-x-12 mt-5 mb-3" aria-hidden="true" data-testid="lane-racer-answers">
+                {answers.map((correct, i) => (
+                  <span key={i} className={`h-4 flex-1 rounded-[1px] ${correct ? 'bg-flash-green' : 'bg-flash-red'}`} />
+                ))}
               </div>
-              <div className="text-xl font-medium text-white/80">
-                {accuracy === 100 ? 'Perfect Race' : accuracy >= 80 ? 'Podium Finish' : accuracy >= 50 ? 'Points Finish' : 'Did Not Score'}
+              <div className="school-label flex justify-between gap-2">
+                <span className="text-flash-green">{correctCount} / {raceLength} correct</span>
+                <span className={mistakes ? 'text-flash-red' : 'text-white/80'}>{mistakes} {mistakes === 1 ? 'mistake' : 'mistakes'}</span>
               </div>
-              {licenceWin && (
-                <div className="text-sm font-bold uppercase tracking-widest text-green-400" data-testid="lane-racer-p1">
-                  P1 · Beat the rival
+            </section>
+
+            <div className="text-center">
+              <dl className="grid grid-cols-2 divide-x divide-white/15">
+                <div>
+                  <dt className="school-label text-white/70">Total time</dt>
+                  <dd className="font-bold text-2xl">{timeStr}</dd>
                 </div>
+                <div>
+                  <dt className="school-label text-white/70">Score</dt>
+                  <dd className="font-bold text-2xl text-school-yellow">{score.toLocaleString()}</dd>
+                </div>
+              </dl>
+              {licenceWin && (
+                <p className="school-label text-flash-green mt-3" data-testid="lane-racer-p1">P1 · Beat the instructor</p>
               )}
               {licenceWin === 'new' && (
-                <div className="text-xs uppercase tracking-wider text-purple-400" data-testid="lane-racer-licence-note">
-                  Driving School licence: final race won
-                </div>
+                <p className="school-label text-flash-purple" data-testid="lane-racer-licence-note">Sector 03 passed</p>
               )}
-            </div>
-
-            <div className="py-6 space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-white/50">Circuit</span>
-                <span className="font-bold text-white">{selectedCircuit?.name}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-white/50">Total Time</span>
-                <span className="font-bold font-mono text-white">{timeStr}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-white/50">Correct</span>
-                <span className="font-bold text-white">{correctCount} / {raceLength}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-white/50">Mistakes</span>
-                <span className={`font-bold ${mistakes === 0 ? 'text-green-400' : 'text-red-400'}`}>{mistakes}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-white/50">Accuracy</span>
-                <span className="font-bold text-white">{accuracy}%</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-white/50">Score</span>
-                <span className="font-bold text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>{score.toLocaleString()}</span>
-              </div>
-            </div>
-
-            <div className="grid gap-3">
               <button
-                onClick={() => { setGameStatus('setup'); }}
-                className="w-full bg-green-600 hover:bg-green-700 text-white h-12 rounded-lg font-medium transition-all flex items-center justify-center gap-2"
+                onClick={() => setGameStatus('setup')}
+                className="mt-5 w-full bg-school-yellow text-school-ink h-14 rounded-xl font-bold uppercase tracking-wide flex items-center justify-center gap-2 active:scale-[.98] web-hover-brighten"
               >
-                Race Again
+                <RotateCcw size={20} /> Race Again
               </button>
-              <Link href="/hub">
-                <button className="w-full bg-white/10 text-white h-12 rounded-lg font-medium hover:bg-white/20 transition-all flex items-center justify-center gap-2">
-                  Paddock
-                </button>
-              </Link>
+              <div className="flex items-center justify-evenly text-sm font-bold text-white/85">
+                <Link href="/hub" className="p-3">Paddock</Link>
+                <Link href="/garage" className="flex items-center gap-2 p-3"><Wrench size={15} /> Garage</Link>
+              </div>
             </div>
-
           </div>
-        </div>
-      </GameLayout>
+        </main>
+      </SchoolLayout>
     );
   }
 

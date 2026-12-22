@@ -52,7 +52,7 @@ const chapters: Chapter[] = [
         details: [
           "#Math",
           "You choose the math operation — Addition, Subtraction, Multiplication, Division, or Variables — wherever a race has a MATH selector (Free Practice, Grand Prix, Lane Racer, Multiplayer)",
-          `Race Now uses ${featuredTrack}. Free Practice, Lane Racer and Multiplayer start there too. Tap TRACK to pick another circuit in those modes.`,
+          `Race Now uses ${featuredTrack}. Free Practice, Lane Racer and Multiplayer start there too. Use the arrows beside the map to pick another circuit in those modes.`,
           "#Difficulty",
           "Karting through F1 use kid-sized number ranges (Adaptive soft-caps at F1):",
           "Karting — addition/subtraction about 1 to 10; times tables up to 5",
@@ -168,7 +168,7 @@ const chapters: Chapter[] = [
         title: "Free Practice",
         description: "Free Practice is available to everyone — no purchase required. Select any math operation and a session of 25, 50, or 100 laps.",
         details: [
-          `Track — starts on ${featuredTrack}; tap TRACK to race any circuit of the season.`,
+          `Track — starts on ${featuredTrack}. Use the arrows beside the map to choose any circuit of the season.`,
           "Adaptive (Junior default) — difficulty adjusts from your speed and accuracy (starts at Karting, stops at F1).",
           "Locked — pick Karting / F3 / F2 / F1 / Pro; level stays fixed for the session (no promotion or demotion).",
           "No penalties — wrong answers don't count against you.",
