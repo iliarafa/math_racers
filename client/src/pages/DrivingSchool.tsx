@@ -255,7 +255,7 @@ export default function DrivingSchool() {
     const primaryAction = "flex items-center justify-center gap-3 w-full h-14 rounded-xl bg-school-yellow text-school-ink font-bold uppercase tracking-wider active:scale-[0.98] web-hover-brighten";
 
     return (
-      <SchoolLayout>
+      <SchoolLayout solidBackground>
         <main className="flex-1 overflow-y-auto px-5 tabular-nums">
           <div className="mx-auto w-full max-w-lg [container-type:inline-size] pt-4 pb-6">
             <FlashcardHeading cleared={highestCleared} />
