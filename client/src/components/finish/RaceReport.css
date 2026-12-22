@@ -118,8 +118,8 @@
 .report-label i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; }
 .report-details p { font-size: 14px; margin-top: 6px; }
 
-/* The DNF review keeps its heading and return action in view as earlier laps scroll. */
-.dnf-debrief {
+/* Reviews keep their heading and return action in view as laps scroll. */
+:is(.dnf-debrief, .lap-review) {
   --space: clamp(8px, calc(var(--stage-h) * .05 - 10px), 28px);
   position: fixed;
   inset: 0;
@@ -133,16 +133,16 @@
   background: var(--color-school-navy);
   font-variant-numeric: tabular-nums;
 }
-.dnf-debrief[open] { display: flex; }
-.dnf-debrief .report-layout {
+:is(.dnf-debrief, .lap-review)[open] { display: flex; }
+:is(.dnf-debrief, .lap-review) .report-layout {
   display: flex;
   flex-direction: column;
   max-width: 340px;
   max-height: 100%;
   text-align: left;
 }
-.dnf-debrief .report-track { justify-content: flex-start; margin-bottom: 4px; }
-.dnf-debrief h2 {
+:is(.dnf-debrief, .lap-review) .report-track { justify-content: flex-start; margin-bottom: 4px; }
+:is(.dnf-debrief, .lap-review) h2 {
   font-size: clamp(24px, calc(var(--stage-h) * .065), 36px);
   font-weight: 800;
   letter-spacing: -.02em;
@@ -156,4 +156,18 @@
 .dnf-questions li:first-child .dnf-equation { font-size: clamp(25px, 9cqw, 31px); }
 .dnf-equation strong { color: #56edb3; font-weight: inherit; }
 .dnf-questions p { font-size: 15px; color: #c5cede; overflow-wrap: anywhere; }
-.dnf-debrief .report-actions { width: 100%; margin-top: var(--space); }
+:is(.dnf-debrief, .lap-review) .report-actions { width: 100%; margin-top: var(--space); }
+
+.lap-review .report-layout { max-width: 440px; }
+.lap-review .report-actions { flex-shrink: 0; }
+.lap-line {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 2em 1fr auto;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  min-height: 48px;
+  padding: 8px 0;
+}
+.lap-review li + li { border-top: 1px solid #ffffff18; }

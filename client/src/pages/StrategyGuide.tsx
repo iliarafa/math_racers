@@ -24,11 +24,11 @@ function MultiplicationGrid() {
     <div className="space-y-4">
       <div className="tech-card">
         <h3 className="text-lg font-bold mb-2 text-red-400 text-center">MULTIPLICATION DATA MATRIX</h3>
-        <p className="text-sm text-white/40 mb-4 text-center">Hover over any cell to highlight the row and column factors.</p>
+        <p className="text-sm text-white/70 text-center">Select a number to highlight its two factors.</p>
       </div>
       
-      <div className="overflow-x-auto -mx-2 px-2">
-        <div className="grid-container text-xs md:text-base" style={{ display: 'grid', gridTemplateColumns: 'repeat(10, minmax(32px, 1fr))', gap: '2px', minWidth: '340px' }}>
+      <div role="group" aria-label="Multiplication table">
+        <div className="grid-container grid grid-cols-10 gap-0.5 text-xs md:text-base">
           <div className="grid-header-corner bg-white/10 p-1.5 md:p-2.5 text-center font-bold text-white/40">×</div>
           {numbers.map(n => (
             <div 
@@ -56,12 +56,16 @@ function MultiplicationGrid() {
                 const isHighlighted = hoveredCell?.row === row || hoveredCell?.col === col;
                 const isIntersection = hoveredCell?.row === row && hoveredCell?.col === col;
                 return (
-                  <div
+                  <button type="button"
                     key={`cell-${row}-${col}`}
-                    onMouseEnter={() => setHoveredCell({ row, col })}
-                    onMouseLeave={() => setHoveredCell(null)}
+                    aria-label={`${row} times ${col} equals ${row * col}`}
+                    onPointerEnter={e => { if (e.pointerType === "mouse") setHoveredCell({ row, col }); }}
+                    onPointerLeave={e => { if (e.pointerType === "mouse") setHoveredCell(null); }}
+                    onClick={() => setHoveredCell({ row, col })}
+                    onFocus={() => setHoveredCell({ row, col })}
+                    onBlur={() => setHoveredCell(null)}
                     className={cn(
-                      "p-1.5 md:p-2.5 text-center transition-all cursor-pointer",
+                      "py-1.5 md:py-2.5 text-center transition-all cursor-pointer",
                       isIntersection
                         ? "bg-yellow-400 text-black font-bold scale-110 z-10 shadow-lg shadow-yellow-400/50"
                         : isHighlighted
@@ -71,7 +75,7 @@ function MultiplicationGrid() {
                     data-testid={`grid-cell-${row}-${col}`}
                   >
                     {row * col}
-                  </div>
+                  </button>
                 );
               })}
             </Fragment>
@@ -382,6 +386,8 @@ export default function StrategyGuide() {
             {tabs.map(tab => (
               <button
                 key={tab.id}
+                aria-label={tab.id}
+                aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
                   "flex items-center justify-center gap-1.5 px-3 min-h-11 rounded-lg text-xs md:text-base transition-all w-full",

@@ -48,7 +48,7 @@ export default function RacerLog() {
 
   return (
     <GameLayout hideGarageButton lockViewport backHref="/garage" darkBackground menuFrame>
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 pb-24">
+      <div className="flex-1 overflow-y-auto p-4 md:p-8">
         <h1 className="text-2xl md:text-3xl font-bold tracking-wider text-white text-center mb-6"
             style={{ fontFamily: 'Oxanium, sans-serif' }}>RACER LOG</h1>
         <div className="max-w-2xl md:max-w-4xl mx-auto">
@@ -57,7 +57,7 @@ export default function RacerLog() {
             <h2 className="text-xs font-bold tracking-widest uppercase text-white/40 mb-3 pb-2">
               Badges
             </h2>
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
               {BADGES.map((badge) => (
                 <BadgeTile key={badge.id} badge={badge} earned={state.earnedBadges.includes(badge.id)} />
               ))}
@@ -77,7 +77,7 @@ export default function RacerLog() {
                       {label}
                     </h2>
                     <div className="space-y-0">
-                      <div className="grid grid-cols-[2rem_1fr_5.5rem_4.5rem] gap-2 px-2 pb-1 text-[10px] uppercase tracking-widest text-white/30 font-mono">
+                      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_4.75rem_4rem] gap-1 pb-1 text-[10px] uppercase tracking-widest text-white/60 font-mono">
                         <span>#</span>
                         <span>Circuit</span>
                         <span className="text-right">Time</span>
@@ -86,10 +86,10 @@ export default function RacerLog() {
                       {entries.map((lap, index) => (
                         <div
                           key={index}
-                          className="grid grid-cols-[2rem_1fr_5.5rem_4.5rem] gap-2 px-2 py-2 text-sm"
+                          className="grid grid-cols-[1.5rem_minmax(0,1fr)_4.75rem_4rem] gap-1 py-2 text-sm"
                         >
                           <span className="text-white/30 font-mono text-xs leading-5">{index + 1}</span>
-                          <span className="text-white/80">{lap.trackName}</span>
+                          <span className="text-white/80 [overflow-wrap:anywhere]">{lap.trackName}</span>
                           <span className="text-white font-mono text-xs text-right leading-5">{formatTime(lap.time)}</span>
                           <span className="text-white/40 font-mono text-xs text-right leading-5">{formatDate(lap.timestamp)}</span>
                         </div>
@@ -104,7 +104,7 @@ export default function RacerLog() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 bg-neutral-700/90 backdrop-blur-sm py-4 px-4 z-50" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
+      <div className="shrink-0 bg-neutral-700/90 pt-4 px-4 pb-3">
         <div className="max-w-2xl md:max-w-4xl mx-auto flex justify-between items-end">
           <div className="text-center flex-1">
             <div className="text-2xl md:text-3xl text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>

@@ -8,7 +8,7 @@ export function BadgeTile({ badge, earned }: { badge: Badge; earned: boolean }) 
 
   return (
     <div
-      className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 min-w-[7.5rem]"
+      className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2 py-2.5"
       style={{
         fontFamily: 'Oxanium, sans-serif',
         borderColor: earned ? `${accent}80` : undefined,

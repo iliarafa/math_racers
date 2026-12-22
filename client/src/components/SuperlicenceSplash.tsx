@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
-import { motion } from "framer-motion";
+import { RaceNotice } from "./RaceNotice";
+import { BadgeEmblemSvg } from "./TrophyArtwork";
+import { BADGE_SUPERLICENCE } from "@/lib/trophies";
 import confetti from "canvas-confetti";
 import { markSuperlicenceCelebrated } from "@/lib/drivingSchoolLicence";
 
@@ -23,6 +25,7 @@ export function SuperlicenceSplash({ onClose, secondaryLabel = "Back to Paddock"
 
   useEffect(() => {
     markSuperlicenceCelebrated();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const burst = (x: number, angle: number) =>
       confetti({
         particleCount: 90,
@@ -43,58 +46,18 @@ export function SuperlicenceSplash({ onClose, secondaryLabel = "Back to Paddock"
   }, []);
 
   return (
-    <div
-      className="fixed inset-0 z-[80] flex flex-col items-center justify-center px-8 text-center text-white"
-      style={{ background: "radial-gradient(ellipse at 50% 30%, #2a1508 0%, #0a0a0c 60%)" }}
-      data-testid="superlicence-splash"
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.86, y: 16 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 260, damping: 22 }}
-        className="flex flex-col items-center"
-      >
-        <div
-          className="text-[11px] font-bold uppercase tracking-[0.35em] text-white/50"
-          style={{ fontFamily: "Oxanium, sans-serif" }}
-        >
-          Driving School · Graduated
-        </div>
-        <h1
-          className="mt-4 text-5xl sm:text-6xl font-bold uppercase tracking-[0.16em] text-[#ffcc00]"
-          style={{ fontFamily: "Oxanium, sans-serif", textShadow: "0 0 40px rgba(255,204,0,0.35)" }}
-        >
-          Superlicence
-        </h1>
-        <div
-          className="mt-3 text-lg font-bold uppercase tracking-[0.4em] text-white"
-          style={{ fontFamily: "Oxanium, sans-serif" }}
-        >
-          Granted
-        </div>
-        <p className="mt-6 max-w-sm text-base leading-relaxed text-white/70">
-          You cleared the flashcards, beat the lights and out-raced the instructor. The
-          Superlicence is yours — it is in the cabinet with your trophies.
-        </p>
-        <button
-          type="button"
-          onClick={() => setLocation("/trophies")}
-          className="mt-10 h-14 w-full max-w-xs rounded-xl bg-[#ffcc00] text-black font-bold uppercase tracking-wider text-lg hover:bg-yellow-300 active:scale-[0.98] transition"
-          style={{ fontFamily: "Oxanium, sans-serif" }}
-          data-testid="superlicence-go-trophies"
-        >
+    <RaceNotice variant="award" testId="superlicence-splash"
+      label="Driving School · Graduated"
+      title={<><BadgeEmblemSvg id={BADGE_SUPERLICENCE} glyph="SL" earned />Superlicence</>}
+      actions={<>
+        <button type="button" onClick={() => setLocation("/trophies")} className="notice-primary" data-testid="superlicence-go-trophies">
           View Superlicence
         </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-3 h-12 w-full max-w-xs rounded-xl bg-white/10 text-white/80 font-bold uppercase tracking-wider hover:bg-white/15 transition"
-          style={{ fontFamily: "Oxanium, sans-serif" }}
-          data-testid="superlicence-secondary"
-        >
+        <button type="button" onClick={onClose} className="notice-secondary" data-testid="superlicence-secondary">
           {secondaryLabel}
         </button>
-      </motion.div>
-    </div>
+      </>}>
+      <p>You cleared all three sectors. Your Superlicence is in the trophy cabinet.</p>
+    </RaceNotice>
   );
 }

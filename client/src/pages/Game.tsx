@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Link, useLocation, useParams, useSearch } from "wouter";
+import { RaceNotice } from "@/components/RaceNotice";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { getMapLapLength } from "@/components/LiveCircuitMap";
 import { RaceScreen } from "@/components/race/RaceScreen";
@@ -24,7 +25,7 @@ import { submitFpLeaderboardEntry, submitGpWeekendEntry, submitQuickRaceEntry, G
 import { localBestKey, fpSessionForLaps, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { X, RotateCcw, Home, Play, BarChart3, ChevronLeft, Download, Share2, RotateCw, Map as MapIcon, Wrench } from "lucide-react";
+import { RotateCcw, Home, Play, BarChart3, ChevronLeft, RotateCw, Map as MapIcon, Wrench } from "lucide-react";
 import { usePurchase } from "@/hooks/use-purchase";
 import { Paywall } from "@/components/Paywall";
 import { grandPrixDevBypass } from "@/lib/drivingSchoolLicence";
@@ -40,6 +41,7 @@ import {
   type RewardOutcome,
 } from "@/lib/raceReport";
 import { displayedLap } from "@/lib/raceHud";
+import { LapReview } from "@/components/finish/LapReview";
 import { DnfReport } from "@/components/finish/DnfReport";
 import { FlagSweep } from "@/components/finish/FlagSweep";
 import { RaceReport, type FinishAction } from "@/components/finish/RaceReport";
@@ -416,8 +418,7 @@ export default function Game() {
   /** Free Practice: lit after an all-purple circuit tour until next non-purple sector. */
   const [purpleLapLit, setPurpleLapLit] = useState(false);
   const questionStartTimeRef = useRef<number>(Date.now());
-  // Track the best time for each sector and who holds it (F1-style competitive timing)
-  const [revealedAttempts, setRevealedAttempts] = useState<Set<string>>(new Set());
+  const [revealedAttempts, setRevealedAttempts] = useState<Set<number>>(new Set());
   const [gameStatus, setGameStatus] = useState<'selecting' | 'countdown' | 'racing' | 'finished' | 'crashed' | 'paywall'>(() =>
     isInstantRace ? 'countdown' : 'selecting',
   );
@@ -1980,11 +1981,9 @@ export default function Game() {
   // Quick Race never shows setup — hold a brief shell while the route effect starts countdown.
   if (gameStatus === 'selecting' && isInstantRace) {
     return (
-      <GameLayout trackName={selectedCircuit?.name || gp.name} lockViewport hideHeader>
-        <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm uppercase tracking-widest">
-          Loading…
-        </div>
-      </GameLayout>
+      <main className="grid h-[var(--stage-h)] place-items-center bg-school-navy text-white" role="status">
+        Loading…
+      </main>
     );
   }
 
@@ -2076,27 +2075,15 @@ export default function Game() {
     return (
       <div className="h-[var(--stage-h)] flex flex-col relative overflow-hidden" style={{ backgroundColor: '#000000' }}>
         {awaitingLandscape && (
-          <div
-            className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-6 bg-black text-white px-8 text-center"
-            data-testid="flip-to-landscape"
-          >
-            <RotateCw className="w-16 h-16 text-red-500" />
-            <div className="text-3xl font-bold uppercase tracking-widest" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-              Turn your iPad
-            </div>
-            <div className="text-base text-white/60 max-w-sm">
-              Race Weekend runs in landscape. Rotate the iPad and the lights will start.
-            </div>
-            <button
-              type="button"
-              onClick={() => setAwaitingLandscape(false)}
-              className="mt-4 px-6 py-3 rounded-xl bg-white/10 text-white/80 font-bold uppercase tracking-wider web-hover-glass"
-              style={{ fontFamily: 'Oxanium, sans-serif' }}
-              data-testid="flip-to-landscape-back"
-            >
-              Back
-            </button>
-          </div>
+          <RaceNotice testId="flip-to-landscape" label={<RotateCw size={42} />} title="Turn your iPad"
+            actions={
+              <button type="button" onClick={() => setAwaitingLandscape(false)}
+                className="notice-secondary" data-testid="flip-to-landscape-back">
+                <ChevronLeft size={18} /> Back
+              </button>
+            }>
+            <p>The lights will start in landscape.</p>
+          </RaceNotice>
         )}
         {/* Background Video */}
         <video autoPlay loop muted playsInline className="absolute inset-0 w-full h-full object-cover opacity-30">
@@ -2152,45 +2139,25 @@ export default function Game() {
     // First-run Quick Race onboarding: explain the race before the lights.
     if (isQuickRace && showQuickRaceIntro) {
       return (
-        <GameLayout trackName={selectedCircuit?.name || ""} lockViewport hideHeader>
-          <div className="flex-1 flex flex-col items-center justify-center px-6 overflow-hidden pb-16">
-            <div className="w-full max-w-sm bg-black rounded-2xl border-4 border-zinc-800 shadow-2xl p-6 text-center space-y-5">
-              <div>
-                <div
-                  className="text-red-500 text-[10px] font-bold uppercase tracking-[0.3em]"
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                >
-                  Welcome to
-                </div>
-                <h2
-                  className="text-white text-3xl font-bold uppercase tracking-wider mt-1"
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                >
-                  Quick Race
-                </h2>
-              </div>
-              <p className="text-white/80 text-sm leading-relaxed">
-                Race {raceLength} laps against the bot — every correct answer is a lap. First across the line wins.
-              </p>
-              <button
-                onClick={() => {
-                  try {
-                    localStorage.setItem(profileKey(QUICK_RACE_INTRO_KEY), '1');
-                  } catch {
-                    /* non-persistent storage: intro just shows again next time */
-                  }
-                  if (state.soundEnabled) playCarouselClick();
-                  setShowQuickRaceIntro(false);
-                }}
-                className="w-full h-12 bg-green-600 hover:bg-green-700 text-white rounded-lg font-bold uppercase tracking-wider transition-colors"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-                data-testid="button-quick-race-intro-go"
-              >
-                Lights Out
-              </button>
-            </div>
-          </div>
-        </GameLayout>
+        <RaceNotice testId="quick-race-intro" title="Quick Race"
+          label={<><img src={gp.flagImage} alt="" />{gp.name} · {raceLength} laps</>}
+          actions={
+            <button type="button" className="notice-primary" data-testid="button-quick-race-intro-go"
+              onClick={() => {
+                try {
+                  localStorage.setItem(profileKey(QUICK_RACE_INTRO_KEY), '1');
+                } catch {
+                  /* non-persistent storage: intro just shows again next time */
+                }
+                if (state.soundEnabled) playCarouselClick();
+                setShowQuickRaceIntro(false);
+              }}>
+              <CheckeredFlag className="size-5" /> Lights Out
+            </button>
+          }>
+          <img className="notice-circuit" src={gp.setupTrackImage ?? gp.trackImage} alt="" />
+          <p>Each correct answer earns a lap.<br />Beat the bot to the finish.</p>
+        </RaceNotice>
       );
     }
 
@@ -2290,6 +2257,14 @@ export default function Game() {
         id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
       }];
 
+    const submitName = () => {
+      const trimmed = nameInput.trim();
+      if (!trimmed) return;
+      setPlayerName(trimmed);
+      flushPendingSubmissions(trimmed);
+      setShowNamePrompt(false);
+    };
+
     return (
       <GameLayout trackName={circuitName} lockViewport hideHeader hideGarageButton wideContent={isDesktop}>
         {/* Not keyed: opening and closing the Debrief or the trophy splash never replays it. */}
@@ -2322,176 +2297,38 @@ export default function Game() {
         )}
         {/* After the moment, never over it. */}
         {finishMomentDone && showNamePrompt && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-            <div className="bg-[#111] rounded-2xl p-6 w-full max-w-sm mx-4 space-y-4">
-              <div className="text-center space-y-1">
-                <h2 className="text-xl font-bold text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>Enter Your Name</h2>
-                <p className="text-sm text-white/50">This will appear on the {isPreSeasonTesting ? 'global' : isQuickRace ? 'Quick Race' : 'Grand Prix'} leaderboard</p>
-              </div>
-              <input
-                type="text"
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value.slice(0, 20))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && nameInput.trim()) {
-                    const trimmed = nameInput.trim();
-                    setPlayerName(trimmed);
-                    flushPendingSubmissions(trimmed);
-                    setShowNamePrompt(false);
-                  }
-                }}
-                autoFocus
-                maxLength={20}
-                placeholder="Your name..."
-                className="w-full px-4 py-3 bg-black border border-[#444] rounded-xl text-white text-center text-lg focus:outline-none focus:border-yellow-400 transition-colors"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-              />
-              <div className="flex gap-3">
-                <button
-                  onClick={() => {
-                    if (!namePromptArmed()) return;
-                    setPendingScoreSubmission(null);
-                    setPendingGPSubmission(null);
-                    setPendingQuickRaceSubmission(null);
-                    setShowNamePrompt(false);
-                  }}
-                  className="flex-1 py-3 rounded-xl text-sm font-medium text-white/50 bg-white/5 transition-colors web-hover-glass"
-                >
-                  Skip
-                </button>
-                <button
-                  onClick={() => {
-                    if (namePromptArmed() && nameInput.trim()) {
-                      const trimmed = nameInput.trim();
-                      setPlayerName(trimmed);
-                      flushPendingSubmissions(trimmed);
-                      setShowNamePrompt(false);
-                    }
-                  }}
-                  disabled={!nameInput.trim()}
-                  className="flex-1 py-3 rounded-xl text-sm font-bold text-black bg-yellow-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors web-hover-brighten"
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                >
-                  Submit
-                </button>
-              </div>
-            </div>
-          </div>
+          <RaceNotice variant="panel" title="Driver name" label="Leaderboard"
+            actions={<>
+              <button type="button" className="notice-primary" disabled={!nameInput.trim()}
+                onClick={() => { if (namePromptArmed()) submitName(); }}>
+                Submit
+              </button>
+              <button type="button" className="notice-secondary" onClick={() => {
+                if (!namePromptArmed()) return;
+                setPendingScoreSubmission(null);
+                setPendingGPSubmission(null);
+                setPendingQuickRaceSubmission(null);
+                setShowNamePrompt(false);
+              }}>
+                Skip
+              </button>
+            </>}>
+            <p>This name will appear on the {isPreSeasonTesting ? 'global' : isQuickRace ? 'Quick Race' : 'Grand Prix'} leaderboard.</p>
+            <input type="text" aria-label="Driver name" autoFocus maxLength={20} placeholder="Your name"
+              value={nameInput} onChange={e => setNameInput(e.target.value.slice(0, 20))}
+              onKeyDown={e => { if (e.key === 'Enter') submitName(); }}
+              className="mt-4 w-full rounded-xl bg-school-navy p-3 text-center text-lg text-white placeholder:text-[#a9b4c7] focus:outline-school-yellow" />
+          </RaceNotice>
         )}
 
-        {/* Debrief Modal */}
         {showAnalytics && (
-          <div className="fixed inset-0 bg-black z-50 flex items-center justify-center p-4">
-            <div className="bg-black p-6 w-full max-w-2xl max-h-[calc(var(--stage-h)*0.8)] overflow-y-auto">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold uppercase tracking-wider text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>Debrief</h2>
-                <button
-                  onClick={() => setShowAnalytics(false)}
-                  className="p-2 hover:bg-white/10 rounded-full transition-colors"
-                  data-testid="button-close-debrief"
-                >
-                  <X className="w-6 h-6 text-white" />
-                </button>
-              </div>
-
-              {/* Sector Summary */}
-              <div className="grid grid-cols-4 gap-2 md:gap-3 mb-6">
-                <div className="bg-purple-600/20 rounded-lg p-2 md:p-4 text-center">
-                  <div className="text-2xl font-bold text-purple-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                    {lapResults.filter(l => l.sectorColor === 'purple').length}
-                  </div>
-                  <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Purple</div>
-                </div>
-                <div className="bg-green-600/20 rounded-lg p-2 md:p-4 text-center">
-                  <div className="text-2xl font-bold text-green-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                    {lapResults.filter(l => l.sectorColor === 'green').length}
-                  </div>
-                  <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Green</div>
-                </div>
-                <div className="bg-yellow-600/20 rounded-lg p-2 md:p-4 text-center">
-                  <div className="text-2xl font-bold text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                    {lapResults.filter(l => l.sectorColor === 'yellow').length}
-                  </div>
-                  <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Yellow</div>
-                </div>
-                <div className="bg-red-600/20 rounded-lg p-2 md:p-4 text-center">
-                  <div className="text-2xl font-bold text-red-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                    {lapResults.filter(l => l.sectorColor === 'red').length}
-                  </div>
-                  <div className="text-[10px] md:text-xs text-gray-400 uppercase tracking-wide">Red</div>
-                </div>
-              </div>
-
-              {/* Lap-by-lap breakdown */}
-              <div className="space-y-2">
-                {lapResults.map((lap, index) => {
-                  const hasWrong = lap.wrongAttempts && lap.wrongAttempts.length > 0;
-                  const revealed = hasWrong && revealedAttempts.has(String(index));
-                  return (
-                    <div
-                      key={index}
-                      className={cn(
-                        "flex items-center gap-3 bg-white/5 rounded-lg p-3",
-                        hasWrong && "cursor-pointer web-hover-glass"
-                      )}
-                      onClick={hasWrong ? () => setRevealedAttempts(prev => {
-                        const next = new Set(prev);
-                        const k = String(index);
-                        if (next.has(k)) next.delete(k); else next.add(k);
-                        return next;
-                      }) : undefined}
-                    >
-                      <div className={cn(
-                        "w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm text-white",
-                        lap.sectorColor === 'purple' && "bg-purple-600",
-                        lap.sectorColor === 'green' && "bg-green-600",
-                        lap.sectorColor === 'yellow' && "bg-yellow-600",
-                        lap.sectorColor === 'red' && "bg-red-600"
-                      )} style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                        {index + 1}
-                      </div>
-                      <div className="flex-1">
-                        <div className={cn("text-lg font-bold", revealed ? "text-green-500" : "text-white")} style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                          {revealed ? `${lap.question} = ${lap.correctAnswer}` : lap.question}
-                        </div>
-                      </div>
-                      <div className="text-right flex items-center gap-3">
-                        <span className="text-xs text-gray-400 font-mono">
-                          {(lap.responseTime / 1000).toFixed(3)}s
-                        </span>
-                        {!revealed && (
-                          hasWrong
-                            ? lap.wrongAttempts!.map((a, i) => (
-                                <span key={i} className="text-red-500 font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{i > 0 ? ',' : ''}{a}</span>
-                              ))
-                            : <span className="text-green-500 font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>{lap.playerAnswer}</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex gap-3 mt-6">
-                <button
-                  onClick={exportTelemetryCSV}
-                  className="flex-1 bg-cyan-600 hover:bg-cyan-700 text-white h-12 rounded-lg font-medium transition-all flex items-center justify-center gap-2 uppercase tracking-wider"
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  data-testid="button-share-debrief"
-                >
-                  <Share2 className="w-4 h-4" /> Share
-                </button>
-                <button
-                  onClick={() => setShowAnalytics(false)}
-                  className="flex-1 bg-primary text-primary-foreground h-12 rounded-lg font-medium hover:opacity-90 transition-all uppercase tracking-wider"
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  data-testid="button-close-debrief-bottom"
-                >
-                  Close Review
-                </button>
-              </div>
-            </div>
-          </div>
+          <LapReview kind="debrief" circuitName={circuitName} flagSrc={flagSrc} laps={lapResults}
+            onClose={() => setShowAnalytics(false)} onShare={exportTelemetryCSV}
+            revealed={revealedAttempts} onReveal={index => setRevealedAttempts(prev => {
+              const next = new Set(prev);
+              if (next.has(index)) next.delete(index); else next.add(index);
+              return next;
+            })} />
         )}
       </GameLayout>
     );
@@ -2548,115 +2385,26 @@ export default function Game() {
         },
       } : undefined}
     >
-        {isPaused && (
-          <div className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center px-6" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
-            <div className="w-full max-w-xs bg-flash-page text-flash-ink rounded-2xl p-6 text-center">
-              <h2 id="pause-heading" className="text-2xl uppercase -skew-x-12 mb-6">{raceDay ? 'Retire from race?' : 'Paused'}</h2>
-              <button
-                onClick={() => setIsPaused(false)}
-                className="w-full h-14 bg-green-600 text-white rounded-xl uppercase flex items-center justify-center gap-2 web-hover-brighten"
-                data-testid={raceDay ? 'button-retire-no' : 'button-resume'}
-              >
-                <Play className="size-5" /> Resume
-              </button>
-              <button
-                onClick={raceDay ? () => setRetiredLap(displayedLap(lapResults, feedback).lap) : quitToPaddock}
-                className="mt-3 w-full h-12 bg-flash-ink/10 text-flash-red rounded-xl uppercase text-sm flex items-center justify-center gap-2 web-hover-glass"
-                data-testid={raceDay ? 'button-retire-yes' : 'button-quit-race'}
-              >
-                {!raceDay && <Home className="size-4" />}
-                {raceDay ? 'Retire' : 'Quit race'}
-              </button>
-            </div>
-          </div>
-        )}
+      {isPaused && (
+        <RaceNotice variant="panel" label={<><img src={flagSrc} alt="" />{circuitName}</>}
+          title={raceDay ? "Retire from race?" : "Paused"}
+          actions={<>
+            <button type="button" onClick={() => setIsPaused(false)} className="notice-primary"
+              data-testid={raceDay ? 'button-retire-no' : 'button-resume'}>
+              <Play size={20} /> Resume
+            </button>
+            <button type="button" className="notice-secondary notice-danger"
+              onClick={raceDay ? () => setRetiredLap(displayedLap(lapResults, feedback).lap) : quitToPaddock}
+              data-testid={raceDay ? 'button-retire-yes' : 'button-quit-race'}>
+              {raceDay ? 'Retire' : 'Quit race'}
+            </button>
+          </>} />
+      )}
 
-        {/* PST Session Log Overlay */}
-        {pstSessionLog && (
-          <div className="fixed inset-0 bg-black z-[100] flex flex-col overflow-hidden" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-            <div className="px-4 py-3 border-b border-white/10 flex-shrink-0">
-              <div className="text-sm font-medium text-muted-foreground uppercase tracking-widest" style={{ fontFamily: 'Oxanium, sans-serif' }}>Session Log</div>
-              <div className="text-xs text-muted-foreground mt-0.5">{lapResults.length} questions answered</div>
-            </div>
-            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-              {/* Stint summaries */}
-              {pstStintsRef.current.length > 0 && (
-                <div className="space-y-2 pb-3 border-b border-white/10">
-                  {pstStintsRef.current.map((stint, si) => {
-                    const stintLaps = lapResults.slice(stint.startIndex, stint.endIndex);
-                    const correct = stintLaps.filter(l => !l.wrongAttempts || l.wrongAttempts.length === 0).length;
-                    const prevTime = si > 0 ? pstStintsRef.current[si - 1].time : 0;
-                    const stintTime = stint.time - prevTime;
-                    return (
-                      <div key={si} className="bg-white/5 rounded-lg px-3 py-2">
-                        <div className="text-xs font-bold text-white uppercase tracking-wider" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                          Stint {si + 1}
-                        </div>
-                        <div className="flex gap-4 mt-1 text-xs text-gray-400">
-                          <span>{stintLaps.length} questions</span>
-                          <span className="text-green-400">{correct} correct</span>
-                          <span className="font-mono">{formatTime(stintTime)}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Lap-by-lap list */}
-              {lapResults.length === 0 ? (
-                <div className="text-muted-foreground text-sm text-center py-8">No answers yet</div>
-              ) : (
-                <div className="space-y-1">
-                  {lapResults.map((lap, index) => {
-                    const hasWrong = lap.wrongAttempts && lap.wrongAttempts.length > 0;
-                    return (
-                      <div key={index} className="flex items-center gap-3 py-1.5 border-b border-white/5 text-sm">
-                        <span className={cn(
-                          "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0",
-                          lap.sectorColor === 'purple' && "bg-purple-600",
-                          lap.sectorColor === 'green' && "bg-green-600",
-                          lap.sectorColor === 'yellow' && "bg-yellow-600",
-                          lap.sectorColor === 'red' && "bg-red-600"
-                        )}>
-                          {index + 1}
-                        </span>
-                        <span className="font-bold text-white flex-1" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                          {lap.question} = {lap.correctAnswer}
-                        </span>
-                        <span className="text-xs text-gray-400 font-mono">
-                          {(lap.responseTime / 1000).toFixed(1)}s
-                        </span>
-                        {hasWrong && (
-                          <span className="text-xs text-red-400">
-                            {lap.wrongAttempts!.map((a, i) => (i > 0 ? ',' : '') + a)}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            <div className="px-4 py-3 border-t border-white/10 flex-shrink-0 grid grid-cols-2 gap-3">
-              <button
-                onClick={() => setPstSessionLog(false)}
-                className="h-12 bg-green-600 hover:bg-green-700 text-white rounded-lg font-bold uppercase tracking-wider transition-colors"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-              >
-                Back to Track
-              </button>
-              <Link href="/">
-                <button
-                  className="w-full h-12 bg-secondary text-secondary-foreground rounded-lg font-bold uppercase tracking-wider hover:bg-secondary/80 transition-colors"
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                >
-                  End Session
-                </button>
-              </Link>
-            </div>
-          </div>
-        )}
+      {pstSessionLog && (
+        <LapReview kind="session" circuitName={circuitName} flagSrc={flagSrc} laps={lapResults}
+          stints={pstStintsRef.current} onClose={() => setPstSessionLog(false)} />
+      )}
       {/* The chequered flag sweeps in over the race as it stood; the race report takes over once it covers the screen. */}
       {gameStatus === 'finished' && !finishScreenUp && <FlagSweep soundEnabled={state.soundEnabled} />}
     </RaceScreen>

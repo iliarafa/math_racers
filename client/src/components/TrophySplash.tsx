@@ -1,6 +1,7 @@
 import { useEffect, type KeyboardEvent } from "react";
 import { useLocation } from "wouter";
-import { motion } from "framer-motion";
+import { RaceNotice } from "./RaceNotice";
+import { TrophyCupSvg } from "./TrophyArtwork";
 import confetti from "canvas-confetti";
 import type { TrophyTier, TrophyUpgrade } from "@/lib/trophies";
 import { TIER_COLORS } from "@/components/RewardStrip";
@@ -18,9 +19,9 @@ interface TrophySplashProps {
 }
 
 const TIER_BLURB: Record<TrophyTier, string> = {
-  bronze: 'You finished the Grand Prix. The trophy is in the cabinet.',
-  silver: 'You beat the bot on Race Day. Silver goes in the cabinet.',
-  gold: 'Pole position and the win. A perfect weekend, and gold in the cabinet.',
+  bronze: 'You finished the Grand Prix.',
+  silver: 'You beat the bot on Race Day.',
+  gold: 'You took pole position and won the race.',
 };
 
 /** A held Enter or Space auto-repeats onto the focused button; only a fresh press counts. */
@@ -40,6 +41,7 @@ export function TrophySplash({ tier, status, name, round, onClose }: TrophySplas
   const armed = useStrayTapGuard();
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const burst = (x: number, angle: number) =>
       confetti({
         particleCount: 90,
@@ -60,62 +62,22 @@ export function TrophySplash({ tier, status, name, round, onClose }: TrophySplas
   }, [color]);
 
   return (
-    <div
-      className="fixed inset-0 z-[80] flex flex-col items-center justify-center px-8 text-center text-white"
-      style={{ background: "radial-gradient(ellipse at 50% 30%, #2a1508 0%, #0a0a0c 60%)" }}
-      data-testid="trophy-splash"
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.86, y: 16 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 260, damping: 22 }}
-        className="flex flex-col items-center"
-      >
-        <div
-          className="text-[11px] font-bold uppercase tracking-[0.35em] text-white/50"
-          style={{ fontFamily: "Oxanium, sans-serif" }}
-        >
-          Round {round} · {name}
-        </div>
-        <h1
-          className="mt-4 text-5xl sm:text-6xl font-bold uppercase tracking-[0.16em]"
-          style={{ fontFamily: "Oxanium, sans-serif", color, textShadow: `0 0 40px ${color}59` }}
-        >
-          {tier}
-        </h1>
-        <div
-          className="mt-3 text-lg font-bold uppercase tracking-[0.4em] text-white"
-          style={{ fontFamily: "Oxanium, sans-serif" }}
-        >
-          {status === 'upgraded' ? 'Trophy upgraded' : 'Trophy earned'}
-        </div>
-        <p className="mt-6 max-w-sm text-base leading-relaxed text-white/70">{TIER_BLURB[tier]}</p>
-        <button
-          type="button"
-          onClick={() => {
-            if (armed()) setLocation("/trophies");
-          }}
-          onKeyDown={ignoreHeldPress}
-          className="mt-10 h-14 w-full max-w-xs rounded-xl text-black font-bold uppercase tracking-wider text-lg active:scale-[0.98] transition"
-          style={{ fontFamily: "Oxanium, sans-serif", backgroundColor: color }}
-          data-testid="trophy-go-cabinet"
-        >
+    <RaceNotice variant="award" testId="trophy-splash" label={<>Round {round} · {name}</>}
+      title={<><TrophyCupSvg tier={tier} showcase /><span style={{ color }}>{tier}</span></>}
+      actions={<>
+        <button type="button" className="notice-primary" data-testid="trophy-go-cabinet"
+          onClick={() => { if (armed()) setLocation("/trophies"); }} onKeyDown={ignoreHeldPress}>
           Open the cabinet
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (armed()) onClose();
-          }}
-          onKeyDown={ignoreHeldPress}
-          autoFocus
-          className="mt-3 h-12 w-full max-w-xs rounded-xl bg-white/10 text-white/80 font-bold uppercase tracking-wider hover:bg-white/15 transition"
-          style={{ fontFamily: "Oxanium, sans-serif" }}
-          data-testid="trophy-secondary"
-        >
+        <button type="button" className="notice-secondary" data-testid="trophy-secondary" autoFocus
+          onClick={() => { if (armed()) onClose(); }} onKeyDown={ignoreHeldPress}>
           See race result
         </button>
-      </motion.div>
-    </div>
+      </>}>
+      <div className="mt-2 font-bold uppercase tracking-wide">
+        {status === 'upgraded' ? 'Trophy upgraded' : 'Trophy earned'}
+      </div>
+      <p>{TIER_BLURB[tier]}</p>
+    </RaceNotice>
   );
 }

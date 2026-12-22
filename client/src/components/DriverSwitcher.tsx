@@ -18,9 +18,7 @@ export function DriverSwitcher({ compact = false }: { compact?: boolean }) {
 
   return (
     <div
-      className={compact
-        ? "inline-flex items-center gap-0.5 rounded-full border border-white/15 bg-white/[0.07] p-0.5 backdrop-blur-md"
-        : "flex gap-1 rounded-[13px] bg-[#1b2536] p-1"}
+      className={cn("flex rounded-[13px] bg-[#1b2536]", compact ? "gap-0.5 p-[3px]" : "gap-1 p-1")}
       role="group"
       aria-label="Driver profile"
       data-testid="driver-switcher"
@@ -35,21 +33,10 @@ export function DriverSwitcher({ compact = false }: { compact?: boolean }) {
             aria-pressed={active}
             onClick={() => handleSelect(profile.id)}
             className={cn(
-              "font-bold uppercase transition-colors cursor-pointer",
-              compact
-                ? "rounded-full min-h-9 px-4 text-[11px] tracking-[0.16em]"
-                : "rounded-[10px] min-h-11 flex-1 text-sm tracking-wide",
-              !active && "text-white/70 web-hover-text",
-              active && (compact ? "shadow-sm" : "bg-school-yellow text-school-ink"),
+              "rounded-[10px] min-h-11 font-bold uppercase tracking-wide transition-colors cursor-pointer",
+              compact ? "min-w-[clamp(46px,15vw,60px)] px-2 text-xs" : "flex-1 text-sm",
+              active ? "bg-school-yellow text-school-ink" : "text-white/70 web-hover-text",
             )}
-            style={
-              compact && active
-                ? {
-                    backgroundColor: profile.accentColor,
-                    color: profile.id === 'pro' ? '#141216' : '#ffffff',
-                  }
-                : undefined
-            }
             data-testid={`driver-profile-${profile.id}`}
           >
             {profile.defaultLabel}

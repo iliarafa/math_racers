@@ -8,7 +8,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { PurchaseProvider } from "@/contexts/PurchaseContext";
 import { useGameState } from "@/lib/gameLogic";
 import { isMenuMusicRoute } from "@/lib/menuMusic";
-import { Volume2, VolumeX } from "lucide-react";
+import { MenuSoundButton } from "@/components/MenuSoundButton";
 import { initSuperlicenceCelebration } from "@/lib/drivingSchoolLicence";
 import { applyPageMeta } from "@/lib/webMeta";
 import { Analytics } from "@vercel/analytics/react";
@@ -101,13 +101,14 @@ function PersistentVideo() {
   }, [videoPlaying]);
 
   return (
-    <div className={`fixed inset-0 z-0 bg-black ${visible ? '' : 'hidden'}`}>
+    <div className={`fixed inset-0 z-0 ${location === '/hub' ? 'paddock-backdrop' : 'bg-black'} ${visible ? '' : 'hidden'}`}>
       <video
         ref={videoRef}
         autoPlay
         loop
         muted
         playsInline
+        aria-hidden="true"
         className={`w-full h-full object-cover opacity-40 ${videoPlaying ? '' : 'hidden'}`}
       >
         <source src={backgroundVideo} type="video/mp4" />
@@ -160,27 +161,14 @@ function MenuMusic() {
     }
   }, [location, state.soundEnabled, userInteracted, isRacing]);
 
-  // The Garage has its own full-width Sound switch.
-  if (hideToggle || location === '/garage') return null;
+  // The Paddock positions sound beside the driver switcher. Garage has its own switch.
+  if (hideToggle || location === '/garage' || location === '/hub') return null;
 
   // Multiplayer keeps mute accessible across the dark lobby and either race theme.
   const toggleColor = location === '/driving-school' || location === '/reaction' ? 'text-white opacity-70'
     : location === '/multiplayer' ? 'text-white mix-blend-difference opacity-50'
     : 'text-white opacity-30';
-  return (
-    <button
-      onClick={toggleSound}
-      aria-label={state.soundEnabled ? 'Mute sound' : 'Enable sound'}
-      className={`fixed z-50 p-2 hover:opacity-60 transition-opacity ${toggleColor}`}
-      style={{ top: 'calc(env(safe-area-inset-top) + 14px)', right: '16px' }}
-    >
-      {state.soundEnabled ? (
-        <Volume2 className="w-5 h-5" />
-      ) : (
-        <VolumeX className="w-5 h-5" />
-      )}
-    </button>
-  );
+  return <MenuSoundButton enabled={state.soundEnabled} onToggle={toggleSound} color={toggleColor} />;
 }
 
 /** Browser tab title and toolbar tint per route; a no-op inside the native app. */

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Flag, GraduationCap, Map as MapIcon, Timer, Trophy, Wrench, Zap, type LucideIcon } from "lucide-react";
 import { useGameState, RACE_LENGTH } from "@/lib/gameLogic";
 import { playCarouselClick } from "@/lib/uiSound";
 import { useFeaturedWeekend } from "@/hooks/use-featured-weekend";
@@ -13,47 +13,44 @@ import { getLicenceStatus, REACTION_LICENCE_MS, shouldCelebrateSuperlicence } fr
 import { SuperlicenceSplash } from "@/components/SuperlicenceSplash";
 import { DrivingSchoolWhatsNew } from "@/components/DrivingSchoolWhatsNew";
 import { DriverSwitcher } from "@/components/DriverSwitcher";
+import { MenuSoundButton } from "@/components/MenuSoundButton";
 import logoWhiteImage from "@assets/logo-white.svg";
 import { SchoolLayout, SchoolProgress } from "@/components/SchoolLayout";
 import { DRIVING_SCHOOL_STAGES, loadHighestClearedStage } from "@/lib/drivingSchool";
 
-const primaryCardStyle = { borderLeft: '3px solid #e10600', paddingLeft: 13 };
+import "./Hub.css";
 
-interface HubCardProps {
+interface HubRowProps {
   href?: string;
+  icon: LucideIcon;
   title: string;
-  subtitle: string;
-  badge?: { label: string; color: string; subtle?: boolean };
+  subtitle?: string;
+  badge?: ReactNode;
   testId: string;
   soundEnabled: boolean;
   onClick?: () => void;
-  style?: React.CSSProperties;
+  ariaLabel?: string;
 }
 
-function HubCard({ href, title, subtitle, badge, testId, soundEnabled, onClick, style }: HubCardProps) {
+function HubRow({ href, icon: Icon, title, subtitle, badge, testId, soundEnabled, onClick, ariaLabel }: HubRowProps) {
   const props = {
     onClick: () => {
       if (soundEnabled) playCarouselClick();
       onClick?.();
     },
-    className: "block w-full rounded-xl bg-white/[0.12] backdrop-blur-md px-4 py-3.5 max-[350px]:py-2.5 text-left text-white cursor-pointer transition-transform active:scale-[0.98] web-hover-glass",
+    className: "paddock-row rounded-xl web-hover-glass active:bg-white/10",
     'data-testid': testId,
-    style,
+    'aria-label': ariaLabel,
   };
   const content = (
     <>
-      <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-lg md:text-[1.35rem] font-bold leading-tight">{title}</span>
-        {badge && (
-          <span
-            className={`text-[11px] font-bold tracking-wider uppercase ${badge.subtle ? '' : 'rounded-md border px-2 py-0.5'}`}
-            style={{ color: badge.color, borderColor: badge.color }}
-          >
-            {badge.label}
-          </span>
-        )}
+      <Icon size={21} className="text-school-yellow shrink-0" aria-hidden />
+      <span className="flex-1">
+        {title}
+        {subtitle && <span className="block text-xs font-semibold text-[#c3cede] mt-1">{subtitle}</span>}
       </span>
-      <span className="block mt-1 text-xs tracking-wider uppercase text-white/70">{subtitle}</span>
+      {badge && <span className="paddock-badge">{badge}</span>}
+      <ChevronRight size={18} className="text-[#c3cede] shrink-0" aria-hidden />
     </>
   );
   return href
@@ -71,7 +68,7 @@ function LicenceCelebration() {
 }
 
 export default function Hub() {
-  const { state, activeProfile, settleMilestones } = useGameState();
+  const { state, activeProfile, settleMilestones, toggleSound } = useGameState();
   // The hook re-renders the Hub at local midnight and on wake. During a season
   // the featured track may stay fixed for a week, but the Daily still rotates.
   const featured = useFeaturedWeekend();
@@ -91,8 +88,7 @@ export default function Hub() {
     }
   });
 
-  const title =
-    view === 'season' ? `${CURRENT_SEASON} Season` : 'Paddock';
+  const seasonProgress = `${championship.racedRounds} / ${championship.totalRounds}`;
 
   // Driving School drops the background video (App.tsx PersistentVideo listens).
   useEffect(() => {
@@ -127,6 +123,7 @@ export default function Hub() {
         if (state.soundEnabled) playCarouselClick();
         setView('paddock');
       }}>
+        <MenuSoundButton enabled={state.soundEnabled} onToggle={toggleSound} />
         {licence.complete && <LicenceCelebration key={activeProfile} />}
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-lg mx-auto px-5 pt-5 pb-8 sm:pt-9">
@@ -165,162 +162,92 @@ export default function Hub() {
   }
 
   return (
-    <div className="h-[var(--stage-h)] flex flex-col relative overflow-hidden bg-gradient-to-b from-black/65 via-black/50 to-black/75" style={{ fontFamily: 'Oxanium, sans-serif' }}>
+    <div className="paddock">
       {licence.complete && <LicenceCelebration key={activeProfile} />}
 
-      {/* Logo */}
-      <div className="flex justify-center relative z-10" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 18px)', paddingBottom: '14px' }}>
-        <Link href="/">
-          <img
-            src={logoWhiteImage}
-            alt="F1 Math Racer"
-            className="h-8 md:h-11 object-contain cursor-pointer web-hover-fade transition-opacity"
-          />
-        </Link>
-      </div>
+      <div className="paddock-scroll">
+        <main className="paddock-content menu-frame" aria-label="Paddock">
+          <header className="flex items-center gap-2">
+            <Link href="/" className="mr-auto flex min-h-11 items-center web-hover-fade">
+              <img src={logoWhiteImage} alt="Math Racer" className="w-[clamp(82px,27vw,106px)]" />
+            </Link>
+            <DriverSwitcher compact />
+            <MenuSoundButton enabled={state.soundEnabled} onToggle={toggleSound} inline />
+          </header>
 
-      {/* Title + back on drill-ins */}
-      <div className="relative z-10 mt-1 md:mt-3 mb-5 flex flex-col justify-center items-center gap-2">
-        {view !== 'paddock' && (
-          <button
-            type="button"
-            onClick={() => {
-              if (state.soundEnabled) playCarouselClick();
-              setView('paddock');
-            }}
-            className="absolute left-2 md:left-4 top-0 flex items-center justify-center w-10 h-10 text-white/60 web-hover-text transition-colors"
-            aria-label="Back to paddock"
-            data-testid="button-hub-back"
-          >
-            <ChevronLeft size={24} />
-          </button>
-        )}
-        <h2 className="text-xl sm:text-2xl md:text-3xl font-semibold uppercase tracking-wider text-white">
-          {title}
-        </h2>
-        {view === 'paddock' && <DriverSwitcher compact />}
-      </div>
-
-      {/* Modes */}
-      <div key={view} className="relative z-10 flex flex-col items-center px-4 sm:px-6 overflow-y-auto flex-1" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}>
-        <div className="flex flex-col shrink-0 w-full max-w-sm md:max-w-lg gap-3 menu-frame">
-
-          {view === 'paddock' && (
+          {view === 'paddock' ? (
             <>
-              <Link
-                href="/game/daily"
-                onClick={() => { if (state.soundEnabled) playCarouselClick(); }}
-                data-testid="link-daily-gp"
-                className="web-hover-brighten flex items-center gap-3 rounded-[14px] px-4 py-3.5 text-white shadow-lg"
-                style={{
-                  // Keep the text legible over the white bands of the flag.
-                  background: `linear-gradient(90deg, #080810b3 0%, #08081099 65%, #08081073 100%), ${dailyWeekend?.gradient ?? '#980900'}`,
-                }}
-              >
-                {dailyWeekend && (
-                  <img
-                    src={dailyWeekend.flagImage}
-                    alt={`${daily.country} flag`}
-                    className="w-8 h-6 rounded-sm object-cover shrink-0 ring-1 ring-white/30"
-                  />
-                )}
-                <div className="flex-1 min-w-0 uppercase">
-                  <div className="text-[10px] tracking-[0.14em] font-bold">
+              <section className="paddock-daily" aria-labelledby="daily-title">
+                <Link href="/game/daily" data-testid="link-daily-gp"
+                  onClick={() => { if (state.soundEnabled) playCarouselClick(); }}
+                  className="group block w-full rounded-[14px]">
+                  <div className="paddock-label">
+                    {dailyWeekend && <img src={dailyWeekend.flagImage} alt={`${daily.country} flag`} className="w-[22px] h-[15px] object-cover rounded-[3px]" />}
                     Track of the day
                   </div>
-                  <div className="mt-0.5 text-lg md:text-[1.35rem] font-bold leading-tight">
+                  <h1 id="daily-title" style={{ fontSize: `min(51px, ${Math.min(14.3, 148 / daily.name.length)}cqw)` }}>
                     {daily.name}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 text-xs font-semibold tracking-wide">
-                    <span>{daily.operation} · {daily.laps} laps · {activeProfile === 'pro' ? 'Pro' : 'F2'}</span>
-                    {dailyBest && <span>Best: {dailyBest.score.toLocaleString()} pts</span>}
-                  </div>
-                </div>
-              </Link>
+                  </h1>
+                  <p className="paddock-meta">{daily.operation} · {daily.laps} laps · {activeProfile === 'pro' ? 'Pro' : 'F2'}</p>
+                  {dailyBest && <p className="paddock-best">Best · {dailyBest.score.toLocaleString()} pts</p>}
+                  <span className="paddock-start group-active:scale-[.98] group-hover:brightness-105">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 21V4h16v12H4" />
+                      <path fill="currentColor" stroke="none" d="M4 4h4v4H4zm8 0h4v4h-4zM8 8h4v4H8zm8 0h4v4h-4zM4 12h4v4H4zm8 0h4v4h-4z" />
+                    </svg>
+                    {dailyBest ? 'Race again' : 'Start race'}
+                  </span>
+                </Link>
+              </section>
 
-              <HubCard
-                href="/game/quick-race"
-                title="RACE NOW"
-                subtitle={`${offSeason ? '' : 'THIS WEEK · '}${featured.name} · ADDITION · ${RACE_LENGTH} LAPS`}
-                testId="link-quick-race"
-                soundEnabled={state.soundEnabled}
-                style={primaryCardStyle}
-              />
-
-              <HubCard
-                title={`${CURRENT_SEASON} SEASON`}
-                subtitle="GP MAP · CHAMPIONSHIP · PRACTICE"
-                badge={{
-                  label: `${championship.racedRounds}/${championship.totalRounds}`,
-                  color: 'rgba(255,255,255,0.7)',
-                  subtle: true,
-                }}
-                testId="link-season"
-                soundEnabled={state.soundEnabled}
-                onClick={() => setView('season')}
-              />
-
-              <HubCard
-                title="DRIVING SCHOOL"
-                subtitle="FLASHCARDS · REACTION · LANE RACER"
-                badge={licence.complete ? { label: 'completed', color: '#19c37d' } : undefined}
-                testId="link-driving-school"
-                soundEnabled={state.soundEnabled}
-                onClick={() => setView('school')}
-              />
-
-              <HubCard
-                href="/garage"
-                title="GARAGE"
-                subtitle="TROPHIES · LEADERBOARD · SETTINGS"
-                testId="link-garage"
-                soundEnabled={state.soundEnabled}
-                badge={state.unseenRewards.length > 0 ? { label: `${state.unseenRewards.length} new`, color: '#ffcc00' } : undefined}
-              />
+              <nav aria-label="Paddock destinations">
+                <HubRow href="/game/quick-race" icon={Zap} title="Quick Race" testId="link-quick-race"
+                  ariaLabel={`Quick Race · ${featured.name} · Addition · ${RACE_LENGTH} laps`}
+                  subtitle={offSeason ? undefined : `This week · ${featured.name}`} soundEnabled={state.soundEnabled} />
+                <HubRow icon={MapIcon} title={`${CURRENT_SEASON} Season`} badge={seasonProgress}
+                  testId="link-season" soundEnabled={state.soundEnabled} onClick={() => setView('season')} />
+                <HubRow icon={GraduationCap} title="Driving School"
+                  badge={licence.complete && <><Check size={19} aria-hidden /><span className="sr-only">Completed</span></>}
+                  testId="link-driving-school" soundEnabled={state.soundEnabled} onClick={() => setView('school')} />
+                <HubRow href="/garage" icon={Wrench} title="Garage"
+                  badge={state.unseenRewards.length > 0 && `${state.unseenRewards.length} new`}
+                  testId="link-garage" soundEnabled={state.soundEnabled} />
+              </nav>
             </>
-          )}
-
-          {view === 'season' && (
+          ) : (
             <>
-              {!offSeason && (
-                <HubCard
-                  href="/game/grand-prix"
-                  title="GRAND PRIX"
-                  subtitle={`THIS WEEK · ROUND ${featured.round} · ${featured.name}`}
-                  testId="link-grand-prix"
-                  soundEnabled={state.soundEnabled}
-                />
-              )}
-              <HubCard
-                href="/map"
-                title="SEASON MAP"
-                subtitle="PICK A GRAND PRIX WEEKEND"
-                testId="link-map"
-                soundEnabled={state.soundEnabled}
-                style={primaryCardStyle}
-              />
-
-              <HubCard
-                href="/championship"
-                title="CHAMPIONSHIP"
-                subtitle={championship.racedRounds === 0
-                  ? `DRIVERS’ STANDINGS · ${championship.regionalCups.length} REGIONAL CUPS`
-                  : `P${championship.playerPosition} · ${championship.playerPoints} PTS · ${championship.cupsWon}/${championship.regionalCups.length} CUPS`}
-                testId="link-championship"
-                soundEnabled={state.soundEnabled}
-              />
-
-              <HubCard
-                href="/game/free-practice"
-                title="FREE PRACTICE"
-                subtitle={`${featured.name} · 25, 50 OR 100 LAPS`}
-                testId="link-free-practice"
-                soundEnabled={state.soundEnabled}
-              />
+              <div className="paddock-season">
+                <button type="button" className="grid place-items-center shrink-0 size-11 -ml-3 text-[#c3cede] web-hover-text"
+                  aria-label="Back to paddock" data-testid="button-hub-back"
+                  onClick={() => {
+                    if (state.soundEnabled) playCarouselClick();
+                    setView('paddock');
+                  }}>
+                  <ChevronLeft size={24} />
+                </button>
+                <h1 className="flex-1 font-extrabold uppercase">{CURRENT_SEASON} Season</h1>
+                <span className="paddock-badge">{seasonProgress}</span>
+              </div>
+              <nav aria-label="Season">
+                {!offSeason && (
+                  <HubRow href="/game/grand-prix" icon={Flag} title="Grand Prix"
+                    subtitle={`This week · Round ${featured.round} · ${featured.name}`}
+                    testId="link-grand-prix" soundEnabled={state.soundEnabled} />
+                )}
+                <HubRow href="/map" icon={MapIcon} title="Season Map" subtitle="Pick a Grand Prix weekend"
+                  testId="link-map" soundEnabled={state.soundEnabled} />
+                <HubRow href="/championship" icon={Trophy} title="Championship"
+                  subtitle={championship.racedRounds === 0
+                    ? `Drivers’ standings · ${championship.regionalCups.length} regional cups`
+                    : `P${championship.playerPosition} · ${championship.playerPoints} pts · ${championship.cupsWon}/${championship.regionalCups.length} cups`}
+                  testId="link-championship" soundEnabled={state.soundEnabled} />
+                <HubRow href="/game/free-practice" icon={Timer} title="Free Practice"
+                  subtitle={`${featured.name} · 25, 50 or 100 laps`} testId="link-free-practice" soundEnabled={state.soundEnabled} />
+              </nav>
             </>
           )}
-
-        </div>
+        </main>
       </div>
 
       {view === "paddock" && (
