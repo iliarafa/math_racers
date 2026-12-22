@@ -9,7 +9,7 @@ export function RadioDigits({ typed, ghost }: GhostDigits) {
   return (
     <span className="text-radio" data-testid="radio-answer">
       {typed}
-      <span className="text-radio/40" data-testid="radio-ghost">{ghost}</span>
+      <span className="opacity-[var(--radio-ghost-opacity,0.4)]" data-testid="radio-ghost">{ghost}</span>
     </span>
   );
 }

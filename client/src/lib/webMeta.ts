@@ -10,24 +10,22 @@ import { Capacitor } from '@capacitor/core';
 
 export const APP_NAME = 'Math Racer';
 
-/** Toolbar tint: the white Welcome screen gets a white bar, everything else black. */
-export const LIGHT_THEME_COLOR = '#ffffff';
 export const DARK_THEME_COLOR = '#000000';
 
 interface PageEntry {
   /** Page name shown before the app name in the tab. Empty for the landing page. */
   page: string;
-  /** Light pages tint the browser toolbar white. */
-  light?: boolean;
 }
 
 const PAGES: Record<string, PageEntry> = {
-  '/': { page: '', light: true },
+  '/': { page: '' },
   '/hub': { page: 'Paddock' },
   '/game': { page: 'Free Practice' },
   '/game/quick-race': { page: 'Quick Race' },
   '/game/free-practice': { page: 'Free Practice' },
   '/game/grand-prix': { page: 'Grand Prix' },
+  '/game/daily': { page: 'Daily Grand Prix' },
+  '/championship': { page: 'Championship' },
   '/garage': { page: 'Garage' },
   '/strategy': { page: 'Strategy Guide' },
   '/driving-school': { page: 'Flashcards' },
@@ -56,7 +54,7 @@ export function pageMetaFor(location: string): PageMeta {
   const entry = PAGES[path] ?? (path.startsWith('/game/') ? RACE : NOT_FOUND);
   return {
     title: entry.page ? `${entry.page} · ${APP_NAME}` : APP_NAME,
-    themeColor: entry.light ? LIGHT_THEME_COLOR : DARK_THEME_COLOR,
+    themeColor: DARK_THEME_COLOR,
   };
 }
 

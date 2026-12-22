@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
-import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { GameLayout } from "@/components/layout/GameLayout";
-import { CURRENT_SEASON, SEASON_CALENDAR } from "@/lib/seasonCalendar";
+import { CURRENT_ROUND, CURRENT_SEASON, SEASON_CALENDAR } from "@/lib/seasonCalendar";
+import { CHAMPIONSHIP_POINTS_BY_TIER as points } from "@/lib/championship";
+import { DAILY_RACE_LENGTH } from "@/lib/dailyChallenge";
 import { REACTION_LICENCE_MS } from "@/lib/drivingSchoolLicence";
 
-/** The GP config stores the name uppercase (MADRID) for HUD labels; prose wants Madrid. */
+const featuredTrack = CURRENT_ROUND === null ? "the track of the day" : "this week's circuit";
+
 /** Race Day's shortest and longest race distance across the season's circuits. */
 const raceDistances = SEASON_CALENDAR.flatMap((r) => (r.weekend ? [{ laps: r.weekend.simLapCount, circuit: r.circuitName }] : []));
 const shortestRace = raceDistances.reduce((a, b) => (b.laps < a.laps ? b : a));
@@ -34,33 +36,43 @@ const chapters: Chapter[] = [
     title: "Race Procedures",
     articles: [
       {
+        id: "driver-profiles",
+        title: "Driver Profiles",
+        description: "Pick Junior or Pro in the Paddock or Garage. Switch drivers on the same device without losing your place.",
+        details: [
+          "Junior — start here for kid-sized questions. Your existing progress stays with Junior. Team Radio starts on.",
+          "Pro — try bigger numbers and two-step algebra. Team Radio starts off.",
+          "Each driver keeps their own trophies, school progress, streak, best scores and mastered facts. Sound is shared.",
+        ],
+      },
+      {
         id: "race",
         title: "Race",
         description: "Beat your opponent to the finish line — every correct answer moves you forward one lap. Race Now and Qualifying run 20 laps; Grand Prix Race Day runs the full race distance.",
         details: [
           "#Math",
           "You choose the math operation — Addition, Subtraction, Multiplication, Division, or Variables — wherever a race has a MATH selector (Free Practice, Grand Prix, Lane Racer, Multiplayer)",
-          "Race Now races the track of the day — a different 2026 circuit every day, the same one for everyone. Free Practice, Lane Racer and Multiplayer start there too, and their TRACK row picks any of the season's circuits",
+          `Race Now uses ${featuredTrack}. Free Practice, Lane Racer and Multiplayer start there too. Tap TRACK to pick another circuit in those modes.`,
           "#Difficulty",
           "Karting through F1 use kid-sized number ranges (Adaptive soft-caps at F1):",
           "Karting — addition/subtraction about 1 to 10; times tables up to 5",
           "F3 — about 1 to 20; times tables up to 8",
           "F2 — about 5 to 30; times tables up to 10",
           "F1 — about 10 to 50; times tables up to 12 (kid-reachable summit)",
-          "Pro (Locked only) — same digit size as F1, but snappier timing and harder fact mix",
-          "Free Practice, Lane Racer, and Multiplayer: Adaptive (default, Karting→F1) or Locked (Karting…F1 + Pro).",
-          "Grand Prix Practice is always Adaptive (caps at F1). Qualifying and Race Day use the level achieved in Practice — no Pro.",
+          "Pro — multi-digit mental math and two-step equations. Adaptive stops at F1, so it never moves you into Pro.",
+          "Free Practice, Lane Racer and Multiplayer offer Adaptive or a fixed level from Karting through Pro.",
         ],
       },
       {
         id: "track-limits",
         title: "Track Limits",
-        description: "Each question allows up to 4 attempts.",
+        description: "In a race you have up to 4 tries per question. Practice lets you keep trying.",
         details: [
           "A wrong answer turns your answer red",
-          "A second wrong answer on the same question brings the team radio on: the right answer appears in the answer box, the keys pause for a moment, then type it to carry on (Race Now, Free Practice and the whole Grand Prix weekend)",
-          "A question the radio answered comes back about three questions later, so you can get it right on your own",
-          "You can switch the team radio off in the Garage",
+          "Team Radio — after a second miss, the answer appears. The keys pause for a moment, then you can type it to carry on.",
+          "In Race Now, Free Practice and Grand Prix weekends, a question the radio helps with comes back about three questions later.",
+          "Daily Grand Prix shows the same help but never adds a repeat. Everyone keeps the same question order.",
+          "Switch Team Radio on or off in the Garage. It also helps with flashcards, but not Lane Racer or Multiplayer.",
           "4th wrong attempt on the same question results in a crash (DNF)",
         ],
       },
@@ -86,7 +98,7 @@ const chapters: Chapter[] = [
       {
         id: "overtake",
         title: "Overtake",
-        description: "Build energy by answering correctly. Faster answers charge more energy. Power-ups run in Grand Prix only.",
+        description: "Build energy by answering correctly. Faster answers charge more energy. In single-player, power-ups are only for full Grand Prix weekends.",
         details: [
           "Activates when behind and within two sectors of your opponent (always available in Grand Prix Practice)",
           "2× progress per correct answer while active",
@@ -100,7 +112,7 @@ const chapters: Chapter[] = [
       {
         id: "active-aero",
         title: "Active Aero",
-        description: "Engage AERO in designated zones for a 2× sector boost per correct answer. Power-ups run in Grand Prix only.",
+        description: "Engage AERO in designated zones for a 2× sector boost per correct answer during a Grand Prix weekend.",
         details: [
           "Grand Prix Practice — one zone per 10 questions (three zones in the 30-question session)",
           "Qualifying and Race Day — five zones (at 15%, 30%, 50%, 70%, 85% of race distance)",
@@ -116,23 +128,34 @@ const chapters: Chapter[] = [
     title: "Race Formats",
     articles: [
       {
+        id: "daily-gp",
+        title: "Daily Grand Prix",
+        description: `Race ${DAILY_RACE_LENGTH} laps on the track of the day. The track and math operation change at local midnight.`,
+        details: [
+          "The level is fixed: F2 for Junior, Pro for adults. Everyone on the same date and level gets the same questions in the same order.",
+          "No power-ups or extra questions. Team Radio can still show the answer after two misses if you turn it on.",
+          "Race again to beat today's best. Only your highest score is saved for that date and driver on this device. It never goes to a public leaderboard.",
+          "Finishing counts toward your streak and fact mastery. Finish on five different days to earn Daily 5.",
+        ],
+      },
+      {
         id: "race-now",
         title: "Race Now",
-        description: "One tap from the Paddock straight to the grid — a 20-lap race against the bot at the track of the day.",
+        description: `One tap from the Paddock starts a 20-lap race against the bot on ${featuredTrack}.`,
         details: [
-          "No setup — the race starts immediately at the track of the day, which changes at midnight",
-          "Addition questions with Adaptive difficulty (starts at Karting, adjusts as you go)",
+          "Always Addition, even when today's Daily Grand Prix uses a different operation.",
+          "Junior starts at Karting and adjusts as you race. Pro keeps the harder questions all race.",
           "No power-ups — pure racing",
         ],
       },
       {
         id: "grand-prix",
         title: "Grand Prix",
-        description: `A full race weekend at any circuit of the ${CURRENT_SEASON} season — pick a round on the Map — with three sequential phases.`,
+        description: `Open ${CURRENT_SEASON} Season in the Paddock and choose a round on the Season Map for a full race weekend.`,
         details: [
           "Open to everyone — Driving School sharpens your maths first, but it is not required",
           "Select your math operation, then progress through Practice, Qualifying, and Race Day",
-          "Practice (30 questions) — always Adaptive; difficulty adjusts as you go (no Adaptive/Locked toggle)",
+          "Practice (30 questions) — Junior adjusts as you go. The Pro level is fixed for the whole weekend.",
           "Qualifying (20 questions) — difficulty locks at the level reached in Practice and determines pole position",
           `Race Day (the circuit's full race distance — from ${shortestRace.laps} laps at the ${shortestRace.circuit} to ${longestRace.laps} at the ${longestRace.circuit}) — uses the Practice lock; pole position grants a 2-sector head start on your first correct answer`,
           "Finish Race Day to win the weekend's trophy — bronze for finishing, silver for beating the bot, gold for pole and the win",
@@ -145,8 +168,8 @@ const chapters: Chapter[] = [
         title: "Free Practice",
         description: "Free Practice is available to everyone — no purchase required. Select any math operation and a session of 25, 50, or 100 laps.",
         details: [
-          "Track — starts on the track of the day; tap TRACK to race any circuit of the season.",
-          "Adaptive (default) — difficulty adjusts from your speed and accuracy (starts at Karting, soft-caps at F1).",
+          `Track — starts on ${featuredTrack}; tap TRACK to race any circuit of the season.`,
+          "Adaptive (Junior default) — difficulty adjusts from your speed and accuracy (starts at Karting, stops at F1).",
           "Locked — pick Karting / F3 / F2 / F1 / Pro; level stays fixed for the session (no promotion or demotion).",
           "No penalties — wrong answers don't count against you.",
           "ALL PURPLE — complete a full circuit tour with every sector purple and the level label temporarily shows ALL PURPLE.",
@@ -164,7 +187,7 @@ const chapters: Chapter[] = [
             ["F3", "1.5×"],
             ["F2", "2.0×"],
             ["F1", "3.0×"],
-            ["Pro", "3.0×"],
+            ["Pro", "4.0×"],
           ],
         },
       },
@@ -173,8 +196,8 @@ const chapters: Chapter[] = [
         title: "Lane Racer",
         description: "Arcade lane racing — pick the correct answer lane as numbers scroll toward you. Found under DRIVING SCHOOL in the Paddock.",
         details: [
-          "Choose track, team, operation, and level before you start — the track starts on the track of the day",
-          "Level — Adaptive (default, Karting→F1) or Locked Karting / F3 / F2 / F1 / Pro; Adaptive adjusts during the race, Locked stays fixed",
+          `Choose track, team, operation and level before you start. The first track shown is ${featuredTrack}.`,
+          "Level — Adaptive (Karting→F1) or Locked Karting / F3 / F2 / F1 / Pro; Adaptive adjusts during the race, Locked stays fixed",
           "Car speed scales with level (Karting slowest → F1 fastest); Pro uses F1 speed. Adaptive applies speed changes on the next question after a promote/demote",
           "Chase Cam — optional 3D chase view",
           "Finish the race to see your time and score",
@@ -189,6 +212,19 @@ const chapters: Chapter[] = [
     title: "Competition",
     articles: [
       {
+        id: "championship",
+        title: `${CURRENT_SEASON} Championship`,
+        description: `Open ${CURRENT_SEASON} Season, then Championship to see how you rank against the other drivers. Your best trophy from each round earns points.`,
+        details: [
+          `Bronze — finish Race Day for ${points.bronze} points.`,
+          `Silver — beat the bot for ${points.silver} points.`,
+          `Gold — take pole and win for ${points.gold} points.`,
+          "Replay a weekend to upgrade your trophy. Only your best result counts, so you never lose points.",
+          "Regional Cups — finish every round in the Americas, Europe, the Middle East or Asia-Pacific to win that region's cup.",
+          `Complete all ${SEASON_CALENDAR.length} rounds to earn the season badge. Race Now, Daily Grand Prix and Free Practice don't give Championship points.`,
+        ],
+      },
+      {
         id: "multiplayer",
         title: "Multiplayer",
         description: "Race 1v1 against another player using 4-digit room codes.",
@@ -196,7 +232,7 @@ const chapters: Chapter[] = [
           "Host creates a room and shares the code",
           "Guest joins with the code",
           "Host picks the track and math operation — both players race the same set of questions",
-          "Host sets Adaptive (default, caps at F1) or Locked Karting / F3 / F2 / F1 / Pro for the room — one shared difficulty track",
+          "Host sets Adaptive (caps at F1) or Locked Karting / F3 / F2 / F1 / Pro for the room — one shared difficulty track",
           "Guest must tap Ready before the host can start; host difficulty changes clear Ready",
           "Real-time progress visible during the race",
           "Host can toggle power-ups on or off before starting",
@@ -225,9 +261,9 @@ const chapters: Chapter[] = [
           "Beat the bot for a P1 badge — same score formula, no bonus",
           "#How you are ranked",
           "Score is pace × accuracy × series factor, capped at 100,000",
-          "Karting 1.0× · F3 1.5× · F2 2.0× · F1 3.0× — Pro uses the F1 factor",
+          "Karting 1.0× · F3 1.5× · F2 2.0× · F1 3.0× · Pro 4.0×",
           "Open one operation at a time — Addition and Multiplication do not share a list",
-          "Lane Racer is not on the public board",
+          "Daily Grand Prix and Lane Racer are not on the public boards",
         ],
       },
     ],
@@ -248,7 +284,7 @@ const chapters: Chapter[] = [
           "Leaderboard — Free Practice, Grand Prix and Race Now standings",
           "Regulations — rules and guide (this page)",
           "Strategy — math reference guide with tips for each operation",
-          "Reset — wipes all progress (requires confirmation)",
+          "Reset — clears the selected driver's progress only (requires confirmation)",
         ],
       },
       {
@@ -260,7 +296,7 @@ const chapters: Chapter[] = [
           "Daily streak — finish a race, clear a flashcard stage or complete a Lane Racer race to count the day; a DNF doesn't count",
           "Streak colours — orange to start, bronze at 7 days, silver at 14, gold at 30, purple at 100; the dots show this week of your streak, day 1 on the left",
           "Pit stops — every 7 days earns one (hold 2); after missed days they cover all of them or none, and a streak they can't cover starts again (you keep your pit stops)",
-          "Badges — first win, 100 and 1,000 laps, a purple Race Day, the Superlicence, streaks from 7 to 100 days, 50 facts and All Purple",
+          "Badges — look for Daily 5, Regional Cup, the season badge and Pro Winner alongside your school, race, streak and math milestones.",
           "Fact growth — every fact you answer in a race is tracked; after three quick, correct answers (not ones the team radio gave you) it counts as mastered, and the finish screen tells you when you get faster",
           "New rewards show as a count on the Garage card until you open Trophies",
         ],

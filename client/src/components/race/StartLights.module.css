@@ -1,0 +1,67 @@
+.gantry {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2%;
+  width: min(90%, 720px, calc(var(--stage-h) * 1.08));
+}
+
+/* A single steel rail behind the five housings, fading into the background. */
+.gantry::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 42% -22%;
+  background: linear-gradient(#41444c, #22252c 8%, #0d0f14 22%, #06070a 90%, #262932);
+  mask-image: linear-gradient(90deg, transparent, black 17% 83%, transparent);
+}
+
+.pod {
+  display: grid;
+  gap: 2.6cqw;
+  padding: 2.2cqw 1.65cqw;
+  border-radius: 2.2cqw;
+  background: linear-gradient(#1b1d23, #08090d 35%, #101116 93%, #05060a);
+  box-shadow:
+    inset 0 1px 0 #ffffff45, inset 0 0 0 1px #ffffff14,
+    0 2cqw 3cqw #0009;
+}
+
+.lens {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #ffffff12 28%, transparent 38%) center / 7.69% 7.69%,
+    linear-gradient(#282b32, #13151b);
+  box-shadow:
+    inset 0 0.6cqw 1.6cqw #000b,
+    0 0 0 0.65cqw #030407, 0 0.25cqw 0 0.7cqw #383b42;
+}
+
+/* Crossfade only the LED face. The bezel stays fixed when the lights fire. */
+.lens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle, #ffb08c 12%, #ff5b42 38%, transparent 55%) center / 7.69% 7.69%,
+    radial-gradient(#ff2414 10%, #ed0900 65%, #ae0000);
+  box-shadow:
+    inset 0 0 1.1cqw #ff2a11, 0 0 1.4cqw #ff1a08cc,
+    0 0 5cqw #ff080078, 0 0 13cqw #ff080038;
+  opacity: 0;
+}
+
+.pod[data-lit="true"] .lens::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lens::after {
+    transition: opacity 80ms ease-out;
+  }
+}

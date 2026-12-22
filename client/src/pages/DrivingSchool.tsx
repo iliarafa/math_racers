@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Check, Delete, Lock, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, Delete, Lock } from "lucide-react";
+import { Link } from "wouter";
 import { GameLayout } from "@/components/layout/GameLayout";
-import { DesktopRaceScreen } from "@/components/desktop/DesktopRaceScreen";
 import { KeyStrip } from "@/components/desktop/KeyStrip";
 import { RadioDigits } from "@/components/race/RadioDigits";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
@@ -14,7 +13,6 @@ import { playRadioChirp } from "@/lib/raceSounds";
 import { ghostDigits } from "@/lib/answerReveal";
 import { useGameState } from "@/lib/gameLogic";
 import { announceRewards } from "@/lib/announceRewards";
-import schoolBgImage from "@assets/driving-school-bg.jpg";
 import {
   DRIVING_SCHOOL_STAGES,
   CARDS_PER_STAGE,
@@ -32,12 +30,20 @@ import {
 
 type Screen = 'stages' | 'session' | 'cleared';
 
-/** Lit card face while a graded answer flashes. */
-const CARD_LIT: Record<Exclude<CardColor, 'pending'>, string> = {
-  purple: 'bg-purple-500',
-  green: 'bg-green-500',
-  red: 'bg-red-500',
+const FOCUS_SHELL = {
+  backgroundColor: 'var(--color-flash-page)',
+  color: 'var(--color-flash-ink)',
+  colorScheme: 'light dark',
 };
+const TOUCH_KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'Backspace', '0', 'Enter'] as const;
+
+function BackToPaddock() {
+  return (
+    <Link href="/hub" aria-label="Back to Paddock" className="absolute top-2.5 left-2 size-11 grid place-items-center rounded-lg text-flash-ink/70 web-hover-glass">
+      <ChevronLeft />
+    </Link>
+  );
+}
 
 /** One distinct F1-flavored sound per grade: purple = DRS chirp, green = ding, red = penalty buzzer. */
 function playGradeSound(color: Exclude<CardColor, 'pending'>) {
@@ -106,7 +112,12 @@ export default function DrivingSchool() {
   const { state, touchDailyStreak } = useGameState();
   const [highestCleared, setHighestCleared] = useState(() => loadHighestClearedStage());
   const [screen, setScreen] = useState<Screen>('stages');
-  // Desktop and laptop browsers render the flashcard beside a stats pane, with a key strip.
+  const currentStageRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (screen === 'stages') currentStageRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [screen, highestCleared]);
+
+  // The exercise is shared; desktop uses a single row of keys instead of the touch pad.
   const isDesktop = useLayoutMode() === 'desktop';
   const keyEcho = useKeyEcho(isDesktop && screen === 'session');
   const [stage, setStage] = useState<DrivingSchoolStage | null>(null);
@@ -240,48 +251,61 @@ export default function DrivingSchool() {
   }, [screen, feedback, revealed, currentIndex, answer, deck, queue, queuePos, stage]);
 
   if (screen === 'cleared' && stage) {
+    const nextStage = DRIVING_SCHOOL_STAGES.find(s => s.id === stage.id + 1);
+    const perfect = purpleCount === CARDS_PER_STAGE;
+    const primaryAction = "flex items-center justify-center gap-3 w-full h-14 rounded-xl bg-flash-purple text-flash-page font-bold uppercase tracking-wider active:scale-[0.98] web-hover-brighten";
+
     return (
-      <GameLayout trackName="Driving School" lockViewport hideGarageButton centerHeader backHref="/hub">
-        <div className="flex-1 flex flex-col items-center justify-center px-6 gap-6">
-          <div className="text-sm uppercase tracking-widest text-muted-foreground" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-            Stage {stage.id} cleared
-          </div>
-          <div className="text-4xl font-bold text-purple-500" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-            {purpleCount === CARDS_PER_STAGE ? 'PERFECT' : 'STAGE CLEARED'}
-          </div>
-          <p className="text-muted-foreground text-center text-sm max-w-sm">
-            {stage.title} —{' '}
-            {purpleCount === CARDS_PER_STAGE
-              ? 'every card was purple.'
-              : `${purpleCount}/${CARDS_PER_STAGE} purple.`}{' '}
-            Next stage unlocked.
-          </p>
-          <div className="grid gap-3 w-full max-w-xs">
-            {stage.id < DRIVING_SCHOOL_STAGES.length && (
+      <GameLayout lockViewport hideHeader shellStyle={FOCUS_SHELL}>
+        <div className="relative flex-1 min-h-0 flex flex-col overflow-y-auto px-5 text-center tabular-nums">
+          <BackToPaddock />
+          <div className="m-auto w-full max-w-[min(32rem,var(--stage-h))] [container-type:inline-size] pt-14 pb-6 [@media(max-height:480px)]:py-3 flex flex-col items-center gap-[clamp(16px,calc(var(--stage-h)*0.05),48px)]">
+            <div>
+              <p className="text-[clamp(11px,3.6cqw,15px)] font-bold uppercase tracking-widest text-flash-ink/70">
+                Stage {String(stage.id).padStart(2, '0')} · {stage.title}
+              </p>
+              <h1 className="mt-3 -skew-x-12 text-[20cqw] font-bold leading-none uppercase tracking-tight text-flash-purple" data-testid="flashcard-result">
+                {perfect ? 'Perfect' : 'Cleared'}
+              </h1>
+              {!nextStage && <p className="mt-2 font-semibold">All {DRIVING_SCHOOL_STAGES.length} stages cleared</p>}
+            </div>
+
+            <div className="w-full">
+              <div className="flex gap-[0.8cqw] -skew-x-12" aria-hidden="true" data-testid="flashcard-grades">
+                {deck.map(card => (
+                  <span key={card.id} className={cn("flex-1 h-[5cqw] rounded-sm", card.color === 'purple' ? "bg-flash-purple" : "bg-flash-green")} />
+                ))}
+              </div>
+              <div className="mt-3 flex items-center gap-4 text-xs sm:text-sm font-bold uppercase tracking-wider">
+                <span className="text-flash-purple">{purpleCount} purple</span>
+                {!perfect && <span className="text-flash-green">{CARDS_PER_STAGE - purpleCount} green</span>}
+                <span className="ml-auto text-flash-ink/70">{lap} {lap === 1 ? 'lap' : 'laps'}</span>
+              </div>
+            </div>
+
+            <div className="grid gap-2 w-full max-w-sm">
+              {nextStage && (
+                <button
+                  type="button"
+                  onClick={() => startStage(nextStage)}
+                  className={primaryAction}
+                  data-testid="button-next-stage"
+                >
+                  Next stage <ArrowRight size={20} />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
-                  const next = DRIVING_SCHOOL_STAGES.find((s) => s.id === stage.id + 1);
-                  if (next) startStage(next);
+                  setScreen('stages');
+                  setStage(null);
                 }}
-                className="w-full h-12 rounded-lg bg-purple-600 text-white font-bold uppercase tracking-wider web-hover-brighten"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-                data-testid="button-next-stage"
+                className={nextStage ? "h-12 rounded-xl text-flash-ink/75 font-semibold web-hover-glass" : primaryAction}
+                data-testid="button-back-stages"
               >
-                Next stage
+                Back to stages
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setScreen('stages');
-                setStage(null);
-              }}
-              className="w-full h-12 rounded-lg bg-secondary text-secondary-foreground font-medium web-hover-darken"
-              data-testid="button-back-stages"
-            >
-              Back to stages
-            </button>
+            </div>
           </div>
         </div>
       </GameLayout>
@@ -289,71 +313,16 @@ export default function DrivingSchool() {
   }
 
   if (screen === 'session' && stage && current) {
-    // Shared by the phone stack and the desktop panes.
-    const flashcardCounter = (
-              <div
-                className="w-full grid grid-cols-3 items-center text-xs uppercase tracking-wider text-muted-foreground mb-2"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-              >
-                <span data-testid="flashcard-counter">Card {queuePos + 1}/{queue.length}</span>
-                <span className="text-center" data-testid="flashcard-lap">Lap {lap}</span>
-                <span className="text-right text-purple-500 font-bold" data-testid="flashcard-purple-count">
-                  {purpleCount}/{CARDS_PER_STAGE} purple
-                </span>
-              </div>
-    );
-    const flashcard = (
-              <AnimatePresence mode="wait">
-                {(() => {
-                  const lit = feedback !== 'idle' && !revealed && current.color !== 'pending';
-                  return (
-                    <motion.div
-                      key={current.id}
-                      initial={{ opacity: 0, x: 24 }}
-                      animate={lit ? { opacity: 1, x: 0, scale: [1, 1.04, 1] } : { opacity: 1, x: 0, scale: 1 }}
-                      exit={{ opacity: 0, x: -24 }}
-                      transition={{ x: { duration: 0.12 }, opacity: { duration: 0.12 }, scale: { duration: 0.25 } }}
-                      className={cn(
-                        'relative aspect-[5/3] w-full max-h-full [container-type:size] rounded-none shadow-lg flex flex-col items-center justify-center transition-colors duration-150',
-                        lit ? cn(CARD_LIT[current.color as Exclude<CardColor, 'pending'>], 'text-white') : 'bg-card',
-                      )}
-                      data-testid="flashcard-card"
-                    >
-                      {/* cqh-based sizes scale with the card on short viewports, capped at the full-size type */}
-                      {/* Question + answer are the only in-flow children, so flex centering lands
-                          the pair on the card's true centre; the colour label sits out of flow below. */}
-                      <div className="text-[min(4.5rem,28cqh)] leading-none font-bold tracking-tight" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                        {current.question.display}
-                      </div>
-                      <div
-                        className={cn(
-                          'text-[min(3.75rem,23cqh)] leading-none font-bold min-h-[1em] mt-[min(1.25rem,8cqh)]',
-                          lit ? 'text-white/90'
-                            : revealed && feedback === 'correct' ? 'text-green-600'
-                            : revealed && feedback === 'incorrect' ? 'text-red-600'
-                            : 'text-muted-foreground/40',
-                        )}
-                        data-testid="flashcard-answer"
-                      >
-                        {revealed && feedback === 'idle'
-                          ? <RadioDigits {...ghostDigits(answer, String(current.question.answer))} />
-                          : (answer || '0')}
-                      </div>
-                      {/* Colour label, absolutely positioned so it never shifts the centred pair */}
-                      <div className="absolute inset-x-0 bottom-[min(0.75rem,5cqh)] h-[min(1.25rem,10cqh)] flex items-center justify-center">
-                        {lit && (
-                          <span className="text-[min(0.6875rem,7cqh)] font-bold uppercase tracking-[0.3em]" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                            {current.color}
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })()}
-              </AnimatePresence>
-    );
-    const handleStripKey = (key: KeyStripKey) => {
-      if (feedback !== 'idle') return;
+    const grading = feedback !== 'idle';
+    const showRadio = revealed && !grading;
+    // Typing a revealed answer confirms the copy, but never upgrades the red card.
+    const fast = feedback === 'correct' && !revealed && current.color === 'purple';
+    const message = showRadio ? 'Team Radio'
+      : feedback === 'incorrect' ? (state.teamRadioEnabled ? 'Try again' : 'Next lap')
+      : fast ? 'Fast'
+      : feedback === 'correct' ? 'Correct' : '';
+    const handleKey = (key: KeyStripKey) => {
+      if (grading) return;
       if (key === 'Enter') {
         if (answer) submitAnswer();
         return;
@@ -361,127 +330,101 @@ export default function DrivingSchool() {
       setAnswer((a) => (key === 'Backspace' ? a.slice(0, -1) : a + key));
     };
 
-    if (isDesktop) {
-      return (
-        <GameLayout
-          trackName={stage.title}
-          lockViewport
-          hideGarageButton
-          centerHeader
-          wideContent
-          onBack={() => {
-            setScreen('stages');
-            setStage(null);
-          }}
-        >
-          <DesktopRaceScreen
-            topLeft={
-              <div className="flex flex-col items-start gap-2" data-testid="driving-school-pane">
-                <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">DRIVING SCHOOL</span>
-                <div className="flex items-baseline gap-5 text-xs uppercase tracking-wider text-muted-foreground">
-                  <span><span className="text-3xl font-bold text-foreground" data-testid="flashcard-counter">{queuePos + 1}</span>/{queue.length} card</span>
-                  <span><span className="text-3xl font-bold text-foreground" data-testid="flashcard-lap">{lap}</span> lap</span>
+    return (
+      <GameLayout lockViewport hideHeader shellStyle={FOCUS_SHELL}>
+        <div className="flex flex-1 min-h-0 flex-col px-4 pb-[clamp(12px,calc(var(--stage-h)*0.03),36px)] font-bold tabular-nums select-none" data-testid="driving-school-pane">
+          <header className="grid grid-cols-[1fr_auto_1fr] items-center h-16 shrink-0 text-xs sm:text-sm text-flash-ink/70 tracking-widest uppercase">
+            <button
+              type="button"
+              aria-label="Back to stages"
+              onClick={() => {
+                setScreen('stages');
+                setStage(null);
+              }}
+              className="-ml-2 size-11 grid place-items-center rounded-lg web-hover-glass"
+            >
+              <ChevronLeft />
+            </button>
+            <h1>Stage {String(stage.id).padStart(2, '0')}</h1>
+            <span className="justify-self-end mr-12" data-testid="flashcard-counter">
+              <span className="sr-only">Card </span>{queuePos + 1} / {queue.length}
+            </span>
+          </header>
+
+          <div className={cn("flex flex-1 min-h-0 flex-col", !isDesktop && "landscape:flex-row landscape:gap-6")}>
+            <div className="flex-1 min-h-0 min-w-0 flex flex-col items-center justify-center [container-type:size]" data-testid="flashcard-card">
+              <div className="whitespace-nowrap text-[min(11rem,31cqh,21cqw)] leading-none tracking-tight" data-testid="flashcard-question">
+                {current.question.display}
+              </div>
+              <div className={cn(
+                "mt-[min(3rem,8cqh)] flex flex-col items-center",
+                showRadio ? "flashcard-radio text-radio" : fast ? "text-flash-purple"
+                  : feedback === 'correct' ? "text-flash-green"
+                  : feedback === 'incorrect' ? "text-flash-red" : undefined,
+              )}>
+                <div
+                  className={cn(
+                    "min-w-[2em] h-[1.14em] text-center text-[min(8rem,23cqh,16cqw)] leading-none border-b-[0.055em]",
+                    grading || showRadio ? "border-current" : "border-flash-ink/35",
+                  )}
+                  data-testid="flashcard-answer"
+                >
+                  {showRadio ? <RadioDigits {...ghostDigits(answer, String(current.question.answer))} /> : answer}
+                </div>
+                <div role="status" className="flex items-center gap-1.5 h-6 mt-[min(1rem,3cqh)] text-xs sm:text-sm uppercase tracking-[0.16em]">
+                  {feedback === 'correct' && <Check className="size-4" />}
+                  {message}
                 </div>
               </div>
-            }
-            topRight={
-              <div className="text-xs uppercase tracking-wider text-muted-foreground text-right">
-                <span className="text-3xl font-bold text-purple-500" data-testid="flashcard-purple-count">{purpleCount}</span>/{CARDS_PER_STAGE} purple
-              </div>
-            }
-            center={
-              <div className="w-[min(calc(var(--stage-w)*0.7),1000px)] h-full min-h-0 flex flex-col items-center justify-center py-2">
-                {flashcard}
-              </div>
-            }
-            bottomCenter={
-              <KeyStrip
-                onKey={handleStripKey}
-                pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
-                disabled={feedback !== 'idle'}
-                submitDisabled={!answer}
-              />
-            }
-          />
-        </GameLayout>
-      );
-    }
-
-
-    return (
-      <GameLayout
-        trackName={stage.title}
-        lockViewport
-        hideGarageButton
-        centerHeader
-        onBack={() => {
-          setScreen('stages');
-          setStage(null);
-        }}
-      >
-        <div className="flex-1 flex flex-col min-h-0 w-full max-w-md md:max-w-xl mx-auto px-4">
-          <div className="flex-1 flex flex-col items-center justify-center min-h-0">
-            {/* The flashcard: fixed-size framed card; the whole face lights up with the grade */}
-            <div className="w-full h-full min-h-0 flex flex-col items-center justify-center">
-              {/* Lap-style counter hugging the card; static — only the card animates */}
-              {flashcardCounter}
-              {flashcard}
             </div>
-          </div>
 
-          {/* Numpad */}
-          <div className="grid grid-cols-3 gap-2 pb-6 pt-2">
-            {[7, 8, 9, 4, 5, 6, 1, 2, 3].map((num) => (
-              <button
-                key={num}
-                type="button"
-                disabled={feedback !== 'idle'}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  if (feedback === 'idle') setAnswer((a) => a + String(num));
-                }}
-                className="h-14 sm:h-16 rounded-xl bg-secondary text-2xl font-bold active:scale-95 disabled:opacity-50 web-hover-darken"
-                data-testid={`ds-keypad-${num}`}
-              >
-                {num}
-              </button>
-            ))}
-            <button
-              type="button"
-              disabled={feedback !== 'idle'}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                if (feedback === 'idle') setAnswer((a) => a.slice(0, -1));
-              }}
-              className="h-14 sm:h-16 rounded-xl bg-muted flex items-center justify-center active:scale-95 disabled:opacity-50 web-hover-darken"
-              data-testid="ds-keypad-delete"
-            >
-              <Delete className="w-6 h-6" />
-            </button>
-            <button
-              type="button"
-              disabled={feedback !== 'idle'}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                if (feedback === 'idle') setAnswer((a) => a + '0');
-              }}
-              className="h-14 sm:h-16 rounded-xl bg-secondary text-2xl font-bold active:scale-95 disabled:opacity-50 web-hover-darken"
-              data-testid="ds-keypad-0"
-            >
-              0
-            </button>
-            <button
-              type="button"
-              disabled={feedback !== 'idle' || !answer}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                submitAnswer();
-              }}
-              className="h-14 sm:h-16 rounded-xl bg-primary text-primary-foreground flex items-center justify-center active:scale-95 disabled:opacity-50 web-hover-fade"
-              data-testid="ds-keypad-submit"
-            >
-              <Check className="w-7 h-7" />
-            </button>
+            <div className={cn(
+              "w-full mx-auto shrink-0 flex flex-col justify-center gap-3",
+              isDesktop ? "max-w-[53rem]" : "max-w-md sm:max-w-xl landscape:w-[46%]",
+            )}>
+              <div className="flex items-center justify-between text-xs sm:text-sm uppercase tracking-widest">
+                <span className="text-flash-ink/70" data-testid="flashcard-lap">Lap {lap}</span>
+                <span className="flex items-center gap-1.5 text-flash-purple" data-testid="flashcard-purple-count">
+                  {purpleCount >= PURPLE_MAJORITY && <Check className="size-4" />}
+                  {purpleCount}{purpleCount < PURPLE_MAJORITY && ` / ${PURPLE_MAJORITY}`} purple
+                </span>
+              </div>
+              {isDesktop ? (
+                <KeyStrip
+                  appearance="focus"
+                  onKey={handleKey}
+                  pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
+                  disabled={grading}
+                  submitDisabled={!answer}
+                />
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {TOUCH_KEYS.map(key => {
+                    const submit = key === 'Enter';
+                    const erase = key === 'Backspace';
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-label={submit ? 'Check answer' : erase ? 'Delete digit' : key}
+                        disabled={grading || (submit && !answer)}
+                        onPointerDown={e => {
+                          e.preventDefault();
+                          handleKey(key);
+                        }}
+                        className={cn(
+                          "h-[clamp(44px,8.5dvh,80px)] grid place-items-center rounded-xl text-2xl sm:text-3xl active:scale-95 touch-manipulation",
+                          submit ? "bg-green-600 text-white disabled:bg-flash-ink/10 disabled:text-flash-ink/40 web-hover-brighten" : "bg-flash-ink/10 web-hover-glass",
+                        )}
+                        data-testid={`ds-keypad-${submit ? 'submit' : erase ? 'delete' : key}`}
+                      >
+                        {submit ? <Check className="size-7" /> : erase ? <Delete /> : key}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </GameLayout>
@@ -490,82 +433,55 @@ export default function DrivingSchool() {
 
   // Stage select
   return (
-    <GameLayout
-      lockViewport
-      hideGarageButton
-      centerHeader
-      backHref="/hub"
-      darkBackground
-      backdropSrc={schoolBgImage}
-    >
-      <div className="flex-1 flex flex-col px-4 pb-8 overflow-y-auto">
-        <div className="text-center py-4">
-          <h2
-            className="text-xl font-bold uppercase tracking-wider text-white"
-            style={{ fontFamily: 'Oxanium, sans-serif' }}
-          >
-            Flashcards
-          </h2>
-          <p
-            className="mt-1 text-xs uppercase tracking-widest text-white/45"
-            style={{ fontFamily: 'Oxanium, sans-serif' }}
-          >
-            {PURPLE_MAJORITY} purple. No reds. {CARDS_PER_STAGE} cards.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-3 max-w-md md:max-w-lg mx-auto w-full">
-          {DRIVING_SCHOOL_STAGES.map((s) => {
-            const unlocked = isStageUnlocked(s.id, highestCleared);
-            const cleared = highestCleared >= s.id;
-            const current = unlocked && !cleared && s.id === highestCleared + 1;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                disabled={!unlocked}
-                onClick={() => startStage(s)}
-                className={cn(
-                  'w-full text-left rounded-xl px-4 py-3 transition-all web-hover-glass',
-                  unlocked ? 'active:scale-[0.99]' : 'opacity-45 cursor-not-allowed',
-                )}
-                style={{
-                  backgroundColor: 'rgba(255,255,255,0.12)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  borderLeft: current ? '3px solid #a855f7' : undefined,
-                  paddingLeft: current ? 17 : undefined,
-                }}
-                data-testid={`stage-${s.id}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div
-                      className="text-[10px] uppercase tracking-widest text-white/45"
-                      style={{ fontFamily: 'Oxanium, sans-serif' }}
-                    >
-                      {s.subtitle}
-                      {cleared && <span className="ml-2 text-purple-400">Cleared</span>}
-                    </div>
-                    <div
-                      className="font-bold text-white"
-                      style={{ fontFamily: 'Oxanium, sans-serif' }}
-                    >
-                      {s.title}
-                    </div>
-                  </div>
-                  {!unlocked ? (
-                    <Lock className="w-5 h-5 text-white/45 shrink-0" />
-                  ) : cleared ? (
-                    <div className="w-3 h-3 rounded-full bg-purple-500 shrink-0" />
-                  ) : (
-                    <RotateCcw className="w-5 h-5 text-white/55 shrink-0" />
+    <GameLayout lockViewport hideHeader shellStyle={FOCUS_SHELL}>
+      <div className="relative flex-1 min-h-0 flex flex-col items-center px-4 pt-14 pb-5">
+        <BackToPaddock />
+        <section className="my-auto w-full max-w-[32rem] min-h-0 flex flex-col tabular-nums">
+          <div className="shrink-0 px-3 sm:px-4 pb-5">
+            <div className="flex items-baseline justify-between gap-2 uppercase font-bold">
+              <h1 className="-skew-x-12 text-2xl min-[360px]:text-3xl sm:text-4xl leading-none">Flashcards</h1>
+              <span className="text-xs sm:text-sm tracking-wide text-flash-purple">
+                {highestCleared}/{DRIVING_SCHOOL_STAGES.length} cleared
+              </span>
+            </div>
+            <p className="mt-2 text-sm font-medium text-flash-ink/80">
+              {CARDS_PER_STAGE} cards · {PURPLE_MAJORITY}+ purple · No reds
+            </p>
+          </div>
+          <div className="min-h-0 overflow-y-auto">
+            {DRIVING_SCHOOL_STAGES.map(s => {
+              const unlocked = isStageUnlocked(s.id, highestCleared);
+              const cleared = highestCleared >= s.id;
+              const current = unlocked && !cleared;
+              return (
+                <button
+                  key={s.id}
+                  ref={current ? currentStageRef : undefined}
+                  type="button"
+                  disabled={!unlocked}
+                  aria-current={current ? 'step' : undefined}
+                  aria-label={`${s.subtitle}: ${s.title}. ${current ? 'Start' : cleared ? 'Cleared, replay' : 'Locked'}`}
+                  onClick={() => startStage(s)}
+                  className={cn(
+                    "flex items-center gap-3 sm:gap-5 px-3 sm:px-4 w-full min-h-[clamp(46px,calc(var(--stage-h)*0.069),64px)] text-left font-semibold rounded-xl focus-visible:outline-offset-[-3px]",
+                    current ? "bg-flash-purple text-flash-page web-hover-brighten"
+                      : cleared ? "web-hover-glass" : "text-flash-ink/65 cursor-not-allowed",
+                    unlocked && "active:scale-[0.99]",
                   )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  data-testid={`stage-${s.id}`}
+                >
+                  <span className={cn("text-sm sm:text-base font-bold", !current && "text-flash-ink/50")}>
+                    {String(s.id).padStart(2, '0')}
+                  </span>
+                  <span className={cn("flex-1 text-[15px] sm:text-lg", current && "font-bold")}>{s.title}</span>
+                  {current ? <ArrowRight className="size-5" />
+                    : cleared ? <Check className="size-5 text-flash-purple" />
+                    : <Lock className="size-4 mx-0.5 text-flash-ink/50" />}
+                </button>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </GameLayout>
   );

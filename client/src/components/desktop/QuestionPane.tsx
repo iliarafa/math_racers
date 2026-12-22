@@ -33,10 +33,12 @@ export function QuestionPane({ questionDisplay, answerDisplay, feedback, radio =
       <div className="flex-[20] min-h-12 max-h-[clamp(5rem,calc(var(--stage-h)*0.2),14rem)] w-full flex items-end justify-center [container-type:size]">
         <div
           className={cn(
-            // One line: 18cqw fits the longest question. leading-none stays after the font size,
+            // Longer Pro equations need more width. Keep leading-none after the font size,
             // because cn() drops a line-height that comes before one.
             "font-bold tracking-tight text-center px-2 whitespace-nowrap",
-            "text-[min(clamp(5rem,calc(var(--stage-h)*0.2),14rem),100cqh,18cqw)] leading-none",
+            questionDisplay.length >= 10
+              ? "text-[min(clamp(5rem,calc(var(--stage-h)*0.2),14rem),100cqh,14cqw)] leading-none"
+              : "text-[min(clamp(5rem,calc(var(--stage-h)*0.2),14rem),100cqh,18cqw)] leading-none",
             flashWhite && "text-white",
           )}
           data-testid="desktop-question"

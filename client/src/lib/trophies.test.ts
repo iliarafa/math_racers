@@ -133,11 +133,28 @@ test('milestones fire exactly at their thresholds', () => {
   assert.deepEqual(evaluateMilestones(ctx({ factsMastered: 50 }), []), ['facts-50']);
   assert.deepEqual(evaluateMilestones(ctx({ allPurpleRaceDay: true }), []), ['gp-all-purple']);
   assert.deepEqual(evaluateMilestones(ctx({ superlicence: true }), []), ['superlicence']);
+  assert.deepEqual(evaluateMilestones(ctx({ dailyCompletions: 4 }), []), []);
+  assert.deepEqual(evaluateMilestones(ctx({ dailyCompletions: 5 }), []), ['daily-5']);
+  assert.deepEqual(evaluateMilestones(ctx({ regionalCupsWon: 1 }), []), ['regional-cup']);
+  assert.deepEqual(evaluateMilestones(ctx({ regionalCupsWon: 4, seasonChampion: false }), []), ['regional-cup']);
+  assert.deepEqual(evaluateMilestones(ctx({ seasonChampion: true }), []), ['season-champion']);
+  assert.deepEqual(evaluateMilestones(ctx({ proWin: true }), []), ['pro-win']);
 });
 
 test('milestones come back in badge-registry order, and each one has a badge', () => {
   assert.deepEqual(evaluateMilestones(ctx({ totalLaps: 100, racesWon: 1 }), []), ['first-win', 'laps-100']);
-  const all = evaluateMilestones(ctx({ totalLaps: 1000, racesWon: 1, dailyStreak: 100, factsMastered: 50, allPurpleRaceDay: true, superlicence: true }), []);
+  const all = evaluateMilestones(ctx({
+    totalLaps: 1000,
+    racesWon: 1,
+    dailyStreak: 100,
+    factsMastered: 50,
+    allPurpleRaceDay: true,
+    superlicence: true,
+    dailyCompletions: 5,
+    regionalCupsWon: 1,
+    seasonChampion: true,
+    proWin: true,
+  }), []);
   assert.deepEqual(all, BADGES.map((b) => b.id).filter((id) => all.includes(id)));
   assert.deepEqual(
     BADGES.map((b) => b.id).filter((id) => !all.includes(id)),

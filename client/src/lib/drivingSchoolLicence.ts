@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { DRIVING_SCHOOL_STAGES, loadHighestClearedStage } from '@/lib/drivingSchool';
+import { PROFILE_LIST, profileKey, type ProfileId } from './driverProfiles';
 
 /**
  * Driving School licence path: flashcards → reaction test → lane racer.
@@ -13,9 +14,9 @@ export const REACTION_LICENCE_MS = 400;
 const REACTION_BEST_KEY = 'reactionBestMs';
 const LANE_RACER_WIN_KEY = 'laneRacerP1Win';
 
-export function loadReactionBestMs(): number | null {
+export function loadReactionBestMs(id?: ProfileId): number | null {
   try {
-    const raw = localStorage.getItem(REACTION_BEST_KEY);
+    const raw = localStorage.getItem(profileKey(REACTION_BEST_KEY, id));
     if (!raw) return null;
     const n = parseInt(raw, 10);
     return Number.isFinite(n) && n > 0 ? n : null;
@@ -30,16 +31,16 @@ export function saveReactionTimeMs(ms: number): number {
   const prev = loadReactionBestMs();
   const best = prev === null ? rounded : Math.min(prev, rounded);
   try {
-    localStorage.setItem(REACTION_BEST_KEY, String(best));
+    localStorage.setItem(profileKey(REACTION_BEST_KEY), String(best));
   } catch {
     /* ignore */
   }
   return best;
 }
 
-export function hasLaneRacerWin(): boolean {
+export function hasLaneRacerWin(id?: ProfileId): boolean {
   try {
-    return localStorage.getItem(LANE_RACER_WIN_KEY) === '1';
+    return localStorage.getItem(profileKey(LANE_RACER_WIN_KEY, id)) === '1';
   } catch {
     return false;
   }
@@ -47,7 +48,7 @@ export function hasLaneRacerWin(): boolean {
 
 export function saveLaneRacerWin(): void {
   try {
-    localStorage.setItem(LANE_RACER_WIN_KEY, '1');
+    localStorage.setItem(profileKey(LANE_RACER_WIN_KEY), '1');
   } catch {
     /* ignore */
   }
@@ -60,11 +61,11 @@ export type LicenceStatus = {
   complete: boolean;
 };
 
-export function getLicenceStatus(): LicenceStatus {
-  const flashcards = loadHighestClearedStage() >= DRIVING_SCHOOL_STAGES.length;
-  const best = loadReactionBestMs();
+export function getLicenceStatus(id?: ProfileId): LicenceStatus {
+  const flashcards = loadHighestClearedStage(id) >= DRIVING_SCHOOL_STAGES.length;
+  const best = loadReactionBestMs(id);
   const reaction = best !== null && best < REACTION_LICENCE_MS;
-  const laneRacer = hasLaneRacerWin();
+  const laneRacer = hasLaneRacerWin(id);
   return { flashcards, reaction, laneRacer, complete: flashcards && reaction && laneRacer };
 }
 
@@ -85,17 +86,21 @@ const CELEBRATED_KEY = 'superlicenceCelebrated';
  * completed in a previous session still celebrates on the next Hub visit.
  */
 export function initSuperlicenceCelebration(): void {
-  try {
-    if (localStorage.getItem(CELEBRATED_KEY) !== null) return;
-    localStorage.setItem(CELEBRATED_KEY, hasSuperlicence() ? '1' : '0');
-  } catch {
-    /* ignore */
+  // A driver can switch, graduate, and close the app before ever booting as
+  // that driver. Arm both now so that graduation still celebrates next launch.
+  for (const { id } of PROFILE_LIST) {
+    try {
+      const key = profileKey(CELEBRATED_KEY, id);
+      if (localStorage.getItem(key) === null) {
+        localStorage.setItem(key, getLicenceStatus(id).complete ? '1' : '0');
+      }
+    } catch { /* ignore */ }
   }
 }
 
 export function shouldCelebrateSuperlicence(): boolean {
   try {
-    return hasSuperlicence() && localStorage.getItem(CELEBRATED_KEY) !== '1';
+    return hasSuperlicence() && localStorage.getItem(profileKey(CELEBRATED_KEY)) !== '1';
   } catch {
     return false;
   }
@@ -103,7 +108,7 @@ export function shouldCelebrateSuperlicence(): boolean {
 
 export function markSuperlicenceCelebrated(): void {
   try {
-    localStorage.setItem(CELEBRATED_KEY, '1');
+    localStorage.setItem(profileKey(CELEBRATED_KEY), '1');
   } catch {
     /* ignore */
   }

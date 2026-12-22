@@ -1,4 +1,5 @@
 import { BADGES, type TrophyTier, type TrophyUpgrade } from './trophies';
+import type { ChampionshipSummary } from './championship';
 import { STREAK_LEVELS, streakLevel, weekdayName, type StreakChange, type StreakLevel } from './dailyStreak';
 import type { LayoutMode } from './layoutMode';
 
@@ -54,7 +55,7 @@ export function streakLine(streak: NonNullable<RewardOutcome['streak']>): string
   }
 }
 
-export type FinishMode = 'quick-race' | 'race-day' | 'qualifying' | 'gp-practice' | 'free-practice';
+export type FinishMode = 'quick-race' | 'daily' | 'race-day' | 'qualifying' | 'gp-practice' | 'free-practice';
 export type SectorColor = 'purple' | 'green' | 'yellow' | 'red';
 
 export const SECTOR_HEX: Record<SectorColor, string> = { purple: '#7c3aed', green: '#16a34a', yellow: '#ca8a04', red: '#dc2626' };
@@ -87,6 +88,7 @@ export type FinishHeadline = { headline: string | null; verdict: string; win: bo
 export function finishHeadline(i: { mode: FinishMode; position: number; pole: boolean }): FinishHeadline {
   switch (i.mode) {
     case 'quick-race':
+    case 'daily':
     case 'race-day':
       return i.position === 1
         ? { headline: 'P1', verdict: 'RACE WINNER', win: true }
@@ -102,6 +104,7 @@ export function finishHeadline(i: { mode: FinishMode; position: number; pole: bo
 
 const MODE_LABELS: Record<FinishMode, string> = {
   'quick-race': 'QUICK RACE',
+  daily: 'DAILY GRAND PRIX',
   'race-day': 'RACE DAY',
   qualifying: 'QUALIFYING',
   'gp-practice': 'PRACTICE',
@@ -118,7 +121,7 @@ export function finishAccuracy(raceLength: number, mistakes: number): number {
 
 export function finishStatsLine(i: { mode: FinishMode; mistakes: number; raceLength: number }): string {
   const mistakes = `${i.mistakes} ${i.mistakes === 1 ? 'MISTAKE' : 'MISTAKES'}`;
-  return i.mode === 'quick-race' || i.mode === 'race-day'
+  return i.mode === 'quick-race' || i.mode === 'daily' || i.mode === 'race-day'
     ? `${mistakes} · ${finishAccuracy(i.raceLength, i.mistakes)}% ACCURACY`
     : mistakes;
 }
@@ -169,6 +172,7 @@ const num = (n: number) => n.toLocaleString('en-US');
 
 export function raceControlMessages(i: {
   mode: FinishMode;
+  championship?: Pick<ChampionshipSummary, 'playerPosition' | 'playerPoints' | 'seasonChampion'>;
   rewards: RewardOutcome | null;
   localBest: { isNew: boolean; score: number; previousScore: number | null } | null;
   levelLabel: string | null;
@@ -178,11 +182,15 @@ export function raceControlMessages(i: {
   const { rewards, localBest } = i;
   const trophy = rewards?.trophy;
   if (trophy && trophy.status !== 'unchanged') {
+    const standing = i.championship;
     out.push({
       id: 'trophy',
       label: trophy.status === 'upgraded' ? 'TROPHY UPGRADED' : 'TROPHY EARNED',
       value: `${trophy.tier.toUpperCase()} · ${trophy.name}`,
       color: TIER_COLORS[trophy.tier],
+      ...(standing?.playerPosition && {
+        detail: `${standing.seasonChampion ? 'Season champion' : `Championship P${standing.playerPosition}`} · ${standing.playerPoints} pts`,
+      }),
     });
   }
   if (localBest) {

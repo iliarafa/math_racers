@@ -1,5 +1,6 @@
 import { expectedBotTimeMs } from '@shared/mathEngine';
 import { generateQuestion, type Difficulty, type Question } from '@/lib/gameLogic';
+import { profileKey, type ProfileId } from './driverProfiles';
 
 export type CardColor = 'purple' | 'green' | 'red' | 'pending';
 
@@ -44,9 +45,9 @@ export function gradeFlashcard(correct: boolean, responseTimeMs: number, botTime
   return 'green';
 }
 
-export function loadHighestClearedStage(): number {
+export function loadHighestClearedStage(id?: ProfileId): number {
   try {
-    const raw = localStorage.getItem(PROGRESS_KEY);
+    const raw = localStorage.getItem(profileKey(PROGRESS_KEY, id));
     const n = raw ? parseInt(raw, 10) : 0;
     if (!Number.isFinite(n)) return 0;
     return Math.max(0, Math.min(DRIVING_SCHOOL_STAGES.length, n));
@@ -59,7 +60,9 @@ export function saveHighestClearedStage(stageId: number): void {
   const next = Math.max(0, Math.min(DRIVING_SCHOOL_STAGES.length, stageId));
   const prev = loadHighestClearedStage();
   if (next > prev) {
-    localStorage.setItem(PROGRESS_KEY, String(next));
+    try {
+      localStorage.setItem(profileKey(PROGRESS_KEY), String(next));
+    } catch { /* storage unavailable */ }
   }
 }
 

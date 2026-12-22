@@ -14,6 +14,12 @@ test('race headline: P1 is a win, any other place finishes', () => {
   assert.deepEqual(finishHeadline({ mode: 'race-day', position: 4, pole: false }), { headline: 'P4', verdict: 'FINISHED', win: false });
 });
 
+test('the daily report shows race position, accuracy and its own mode label', () => {
+  assert.equal(finishModeLabel('daily'), 'DAILY GRAND PRIX');
+  assert.equal(finishHeadline({ mode: 'daily', position: 1, pole: false }).win, true);
+  assert.equal(finishStatsLine({ mode: 'daily', mistakes: 2, raceLength: 20 }), '2 MISTAKES · 90% ACCURACY');
+});
+
 test('qualifying headline: pole or front row', () => {
   assert.deepEqual(finishHeadline({ mode: 'qualifying', position: 0, pole: true }), { headline: 'P1', verdict: 'POLE POSITION', win: true });
   assert.deepEqual(finishHeadline({ mode: 'qualifying', position: 0, pole: false }), { headline: 'P2', verdict: 'FRONT ROW', win: false });
@@ -109,6 +115,18 @@ test('race control: a new trophy is earned; a mastered fact; a score that is not
   assert.equal(msgs[0].label, 'TROPHY EARNED');
   assert.deepEqual(msgs[1], { id: 'score', label: 'SCORE', value: '980 PTS', detail: 'Best 1,121 pts', color: '#d4d4d8', countTo: 980 });
   assert.deepEqual(msgs[2], { id: 'callout', label: 'FACT MASTERED', value: '7 × 8', color: '#19c37d' });
+});
+
+test('race control distinguishes a championship lead from a completed title', () => {
+  for (const seasonChampion of [false, true]) {
+    const [trophy] = raceControlMessages({
+      mode: 'race-day',
+      championship: { playerPosition: 1, playerPoints: 500, seasonChampion },
+      rewards: { trophy: { status: 'upgraded', tier: 'gold', name: 'MONZA' }, badges: [], streak: null, callout: null },
+      localBest: null, levelLabel: null, cycles: 0,
+    });
+    assert.equal(trophy.detail, seasonChampion ? 'Season champion · 500 pts' : 'Championship P1 · 500 pts');
+  }
 });
 
 test('race control: an unchanged trophy and a same-day streak say nothing', () => {

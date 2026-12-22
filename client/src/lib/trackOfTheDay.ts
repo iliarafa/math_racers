@@ -7,8 +7,7 @@ import { daysBetween, localDayString } from './dailyStreak';
  *
  * Day N after the epoch races `SEASON_CALENDAR[(N * 7) mod 23]`. Seven and 23 share no factor,
  * so a circuit never comes up two days running and every circuit comes up once in any 23 days.
- * The formula matches `dailyChallengeForDate` on `feature/v1.4` (the Daily Grand Prix), so the
- * two always name the same circuit; a test keeps them equal. Pure, so the tests can load it.
+ * Daily Grand Prix uses this same rotation even while a weekly round is featured.
  */
 
 export const TRACK_OF_THE_DAY_EPOCH = '2026-01-01';

@@ -7,11 +7,23 @@ import {
   applyMilestones,
   applyRewardsSeen,
   applyWeekendTrophy,
+  createDifficultyPrefs,
+  getSessionLapTimes,
+  loadDifficultyMode,
+  loadFreePracticeCircuitId,
   loadGameState,
+  loadLockedDifficulty,
+  loadSetupOperation,
   mutateGameState,
+  recordSessionLapTime,
   resetGameState,
+  saveDifficultyPrefs,
+  saveFreePracticeCircuitId,
+  saveSetupOperation,
   subscribeGameState,
+  switchDriverProfile,
 } from './gameLogic.ts';
+import { getActiveProfileId, profileKey } from './driverProfiles.ts';
 import { EMPTY_STREAK } from './dailyStreak.ts';
 import { trophyId, type Trophy } from './trophies.ts';
 
@@ -32,16 +44,19 @@ function memoryStorage(): Store {
   };
 }
 
-function withStorage(store: Store, run: () => void) {
-  const globalObj = globalThis as { localStorage?: Store };
+function withStorage(store: Store, run: (session: Store) => void) {
+  const globalObj = globalThis as { localStorage?: Store; sessionStorage?: Store };
   const previous = globalObj.localStorage;
+  const previousSession = globalObj.sessionStorage;
   globalObj.localStorage = store;
+  globalObj.sessionStorage = memoryStorage();
   try {
-    resetGameState();
-    run();
+    run(globalObj.sessionStorage);
   } finally {
     if (previous === undefined) delete globalObj.localStorage;
     else globalObj.localStorage = previous;
+    if (previousSession === undefined) delete globalObj.sessionStorage;
+    else globalObj.sessionStorage = previousSession;
   }
 }
 
@@ -68,6 +83,31 @@ test('a mutation is applied to the saved state, not to a stale copy', () => {
   });
 });
 
+test('switching drivers keeps the current sound setting without sharing progress or Team Radio', () => {
+  const store = memoryStorage();
+  withStorage(store, () => {
+    const junior = mutateGameState((s) => ({ ...s, racesWon: 2 }));
+    store.setItem('f1-math-racer-state:pro', JSON.stringify({ playerId: 'pro1', soundEnabled: false, racesWon: 7 }));
+
+    const heard: boolean[] = [];
+    const unsubscribe = subscribeGameState((s) => heard.push(s.soundEnabled));
+    try {
+      const pro = switchDriverProfile('pro');
+      assert.equal(pro.playerId, 'pro1');
+      assert.equal(pro.racesWon, 7);
+      assert.equal(pro.teamRadioEnabled, false);
+      assert.equal(loadGameState().soundEnabled, true);
+
+      mutateGameState((s) => ({ ...s, soundEnabled: false }));
+      switchDriverProfile('junior');
+      assert.deepEqual(loadGameState(), { ...junior, soundEnabled: false });
+      assert.deepEqual(heard, [true, false, false], 'no temporary change in playback during either switch');
+    } finally {
+      unsubscribe();
+    }
+  });
+});
+
 test('the next mutation starts from the saved blob, not from a memory copy', () => {
   const store = memoryStorage();
   withStorage(store, () => {
@@ -83,15 +123,95 @@ test('the next mutation starts from the saved blob, not from a memory copy', () 
   });
 });
 
-test('a reset is broadcast, so every mounted hook instance drops the old progress', () => {
+test('a reset broadcasts a fresh identity without unmuting the device', () => {
   withStorage(memoryStorage(), () => {
-    mutateGameState((s) => ({ ...s, racesWon: 3, soundEnabled: false }));
-    const seen: { racesWon: number; soundEnabled: boolean }[] = [];
-    const unsubscribe = subscribeGameState((s) => { seen.push({ racesWon: s.racesWon, soundEnabled: s.soundEnabled }); });
+    const before = mutateGameState((s) => ({ ...s, racesWon: 3, soundEnabled: false }));
+    const seen: typeof before[] = [];
+    const unsubscribe = subscribeGameState((s) => seen.push(s));
     resetGameState();
     unsubscribe();
-    assert.deepEqual(seen, [{ racesWon: 0, soundEnabled: true }]);
-    assert.equal(loadGameState().racesWon, 0);
+    const fresh = loadGameState();
+    assert.deepEqual(seen, [fresh]);
+    assert.equal(fresh.racesWon, 0);
+    assert.equal(fresh.soundEnabled, false);
+    assert.ok(fresh.playerId);
+    assert.notEqual(fresh.playerId, before.playerId);
+  });
+});
+
+test('switches and resets isolate career stats, setup choices and session laps', () => {
+  const store = memoryStorage();
+  withStorage(store, (session) => {
+    const lane = createDifficultyPrefs('laneRacerDifficultyMode', 'laneRacerLockedDifficulty');
+    const junior = mutateGameState((s) => ({
+      ...s, playerName: 'Junior', trophies: [bakuTrophy()], totalLaps: 5, soundEnabled: false,
+    }));
+    store.setItem('difficultyMode', 'locked');
+    store.setItem('lockedDifficulty', 'medium');
+    lane.save('locked', 'easy');
+    saveSetupOperation('Division');
+    saveFreePracticeCircuitId('monaco');
+    store.setItem('lastSelectedTeam', 'junior-team');
+    store.setItem('unrelated', 'keep');
+    session.setItem('f1-session-lap-times', '[22]');
+
+    const pro = switchDriverProfile('pro');
+    assert.ok(pro.playerId);
+    assert.notEqual(pro.playerId, junior.playerId);
+    assert.deepEqual(pro.trophies, []);
+    assert.equal(pro.totalLaps, 0);
+    assert.equal(pro.soundEnabled, false);
+    assert.deepEqual(getSessionLapTimes(), []);
+    assert.deepEqual([loadDifficultyMode(), loadLockedDifficulty()], ['locked', 'pro']);
+    assert.deepEqual([lane.loadMode(), lane.loadLocked()], ['locked', 'pro']);
+    assert.equal(loadSetupOperation(), 'Addition');
+    assert.equal(loadFreePracticeCircuitId('spa'), 'spa');
+    assert.equal(store.getItem(profileKey('lastSelectedTeam')), null);
+
+    mutateGameState((s) => ({ ...s, totalLaps: 12, teamRadioEnabled: true }));
+    recordSessionLapTime(20);
+    recordSessionLapTime(10);
+    saveDifficultyPrefs('adaptive', 'hard');
+    lane.save('locked', 'beginner');
+    saveSetupOperation('Multiplication');
+    store.setItem(profileKey('lastSelectedTeam'), 'pro-team');
+
+    assert.deepEqual(switchDriverProfile('junior'), junior);
+    assert.deepEqual(getSessionLapTimes(), [22]);
+    assert.deepEqual([loadDifficultyMode(), loadLockedDifficulty()], ['locked', 'medium']);
+    assert.deepEqual([lane.loadMode(), lane.loadLocked()], ['locked', 'easy']);
+    assert.equal(loadSetupOperation(), 'Division');
+    assert.equal(loadFreePracticeCircuitId('spa'), 'monaco');
+
+    assert.equal(switchDriverProfile('pro').totalLaps, 12);
+    assert.deepEqual(getSessionLapTimes(), [10, 20]);
+    assert.deepEqual([loadDifficultyMode(), loadLockedDifficulty()], ['adaptive', 'hard']);
+    assert.deepEqual([lane.loadMode(), lane.loadLocked()], ['locked', 'beginner']);
+    resetGameState();
+    assert.equal(getActiveProfileId(), 'pro');
+    assert.equal(loadGameState().teamRadioEnabled, false);
+    assert.equal(loadGameState().totalLaps, 0);
+    assert.deepEqual([loadDifficultyMode(), loadLockedDifficulty()], ['locked', 'pro']);
+    assert.deepEqual([lane.loadMode(), lane.loadLocked()], ['locked', 'pro']);
+    assert.equal(loadSetupOperation(), 'Addition');
+    assert.deepEqual(getSessionLapTimes(), []);
+    assert.equal(store.getItem(profileKey('lastSelectedTeam')), null);
+    assert.equal(store.getItem('lastSelectedTeam'), 'junior-team');
+    assert.equal(store.getItem('unrelated'), 'keep');
+    assert.deepEqual(switchDriverProfile('junior'), junior);
+    assert.deepEqual(getSessionLapTimes(), [22]);
+    assert.equal(loadLockedDifficulty(), 'medium');
+  });
+});
+
+test('another tab changing the launch preference cannot redirect an in-flight save', () => {
+  const store = memoryStorage();
+  withStorage(store, () => {
+    assert.equal(getActiveProfileId(), 'junior');
+    store.setItem('f1-math-racer-active-profile', 'pro');
+    mutateGameState((s) => ({ ...s, racesWon: 1 }));
+    assert.equal(loadGameState().racesWon, 1);
+    assert.equal(store.getItem('f1-math-racer-state:pro'), null);
   });
 });
 

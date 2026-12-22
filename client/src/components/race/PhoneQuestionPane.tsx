@@ -37,15 +37,18 @@ export function PhoneQuestionPane({
   raceDay = false,
   flashWhite = false,
 }: PhoneQuestionPaneProps) {
+  // Pro equations such as "5(x + 7) = 95" need a width cap, even on tall phones.
+  const longEquation = (questionDisplay?.length ?? 0) >= 10;
   return (
     <>
-      <div className={cn("relative", raceDay ? "mt-0" : "mt-6 sm:mt-8")}>
+      <div className={cn("relative", longEquation && "w-full [container-type:inline-size]", raceDay ? "mt-0" : "mt-6 sm:mt-8")}>
         <div
           className={cn(
             "font-bold tracking-tight leading-none text-center px-2 max-w-full",
             raceDay ? "text-[clamp(3.375rem,10.5dvh,6rem)] translate-y-10" : "text-[clamp(2.75rem,min(7.6dvh,22cqh),4.75rem)]",
             flashWhite && "text-white"
           )}
+          style={longEquation ? { fontSize: raceDay ? 'min(10.5dvh, 14cqw, 6rem)' : 'min(7.6dvh, 22cqh, 14cqw, 4.75rem)' } : undefined}
           data-testid="display-question"
         >
           {questionDisplay}

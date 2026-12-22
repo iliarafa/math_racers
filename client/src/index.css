@@ -4,6 +4,37 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Keep these as variables so the flashcard screens can follow the device
+   without changing the race palette or starting lights. */
+@theme {
+  --color-radio: #2563eb;
+  --color-flash-page: #f8f8fa;
+  --color-flash-ink: #18181b;
+  --color-flash-purple: var(--color-purple-700);
+  --color-flash-green: var(--color-green-700);
+  --color-flash-red: var(--color-red-700);
+}
+
+.flashcard-radio {
+  --color-radio: #1d4ed8;
+  --radio-ghost-opacity: 0.7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-flash-page: #101115;
+    --color-flash-ink: #fff;
+    --color-flash-purple: var(--color-purple-400);
+    --color-flash-green: var(--color-green-400);
+    --color-flash-red: var(--color-red-400);
+  }
+
+  .flashcard-radio {
+    --color-radio: #a4e4ff;
+    --radio-ghost-opacity: 0.55;
+  }
+}
+
 @theme inline {
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
@@ -37,9 +68,6 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
-
-  /* Team radio: the revealed answer's ghost digits (lib/answerReveal.ts) */
-  --color-radio: #2563eb;
 
   --font-mono: 'JetBrains Mono', monospace;
   --font-sans: 'Inter', sans-serif;

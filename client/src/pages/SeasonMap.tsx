@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Trophy as TrophyIcon } from "lucide-react";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { TIER_COLORS } from "@/components/RewardStrip";
+import { computeRegionalCups, trophyChampionshipPoints } from "@/lib/championship";
 import { useGameState } from "@/lib/gameLogic";
+import { FINE_POINTER_MEDIA_QUERY } from "@/lib/layoutMode";
 import { playCarouselClick } from "@/lib/uiSound";
 import { TROPHY_CODES, seasonSlots, type Trophy } from "@/lib/trophies";
 import {
@@ -42,6 +44,17 @@ const LEADER_DOT = 3;
  */
 const BUBBLE = { max: 72, min: 52, perWidth: 0.13, gap: 28, labelBox: 120, edge: 8 };
 const GLIDE = { duration: 0.7, ease: [0.4, 0, 0.2, 1] as const };
+
+/** Both overlays stay in map coordinates so they follow the viewBox during a glide. */
+function mapPoint(lng: number, lat: number) {
+  const { x, y } = project(lng, lat);
+  return `${x},${y}`;
+}
+const GRID = [
+  ...[-30, 0, 30, 60].map((lat) => `M${mapPoint(-170, lat)} L${mapPoint(170, lat)}`),
+  ...[-120, -60, 0, 60, 120].map((lng) => `M${mapPoint(lng, -55)} L${mapPoint(lng, 68)}`),
+].join(' ');
+const TOUR = SEASON_CALENDAR.map(({ lng, lat }) => mapPoint(lng, lat)).join(' ');
 
 type LandPaths = { land: string; borders: string };
 
@@ -106,7 +119,9 @@ function pinState(row: CalendarRound, trophy: Trophy | undefined): PinState {
 function describe(row: CalendarRound, trophy: Trophy | undefined): string {
   const head = `Round ${row.round} · ${titleCase(row.name)}`;
   if (!isRoundOpen(row.round)) return `${head} · opens race week${row.raceDate ? ` · ${formatRaceDate(row.raceDate)}` : ''}`;
-  const medal = trophy ? `${trophy.tier} trophy` : row.round === CURRENT_ROUND ? 'this week' : 'not raced yet';
+  const medal = trophy
+    ? `${trophy.tier} trophy · ${trophyChampionshipPoints(trophy.tier)} pts`
+    : row.round === CURRENT_ROUND ? 'this week' : 'not raced yet';
   return `${head} · ${row.circuitName} · ${medal}`;
 }
 
@@ -137,6 +152,11 @@ export default function SeasonMap() {
   const zooming = region !== settledRegion;
 
   const [hovered, setHovered] = useState<string | null>(null);
+  const showHover = (label: string) => {
+    if (document.documentElement.hasAttribute('data-web') && window.matchMedia(FINE_POINTER_MEDIA_QUERY).matches) {
+      setHovered(label);
+    }
+  };
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!notice) return;
@@ -161,6 +181,7 @@ export default function SeasonMap() {
   }, [region]);
 
   const slots = seasonSlots(state.trophies, CURRENT_SEASON);
+  const cups = useMemo(() => computeRegionalCups(state.trophies), [state.trophies]);
   const trophyFor = (round: number) => slots[round - 1]?.trophy;
   const openCount = SEASON_CALENDAR.filter((r) => isRoundOpen(r.round)).length;
   const racedCount = SEASON_CALENDAR.filter((r) => isRoundOpen(r.round) && trophyFor(r.round)).length;
@@ -232,29 +253,36 @@ export default function SeasonMap() {
           onAnimationComplete={() => setSettledRegion(region)}
           aria-hidden="true"
         >
+          <path d={GRID} stroke="rgba(255,255,255,0.06)" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
           {paths && (
             <>
               <path d={paths.land} fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.30)" strokeWidth={0.8} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               <path d={paths.borders} fill="none" stroke="rgba(255,255,255,0.13)" strokeWidth={0.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             </>
           )}
+          {!region && (
+            <polyline points={TOUR} fill="none" stroke="rgba(225,6,0,0.28)" strokeWidth={1.1} strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+          )}
         </motion.svg>
 
-        {/* World view: a faint dot per venue under the region bubbles. */}
+        {/* World view: trophy-coloured dots along the season tour. */}
         {!region && !zooming && (
           <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
             {venueDots.map(({ row, at }) => {
-              const s = pinState(row, trophyFor(row.round));
+              const trophy = trophyFor(row.round);
+              const s = pinState(row, trophy);
+              const tier = trophy ? TIER_COLORS[trophy.tier] : undefined;
               return (
                 <span
                   key={row.round}
                   className="absolute rounded-full"
                   style={{
-                    left: at.x - 3,
-                    top: at.y - 3,
-                    width: 6,
-                    height: 6,
-                    backgroundColor: s === 'current' ? F1_RED : s === 'upcoming' ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.75)',
+                    left: at.x - 3.5,
+                    top: at.y - 3.5,
+                    width: 7,
+                    height: 7,
+                    backgroundColor: s === 'current' ? F1_RED : s === 'upcoming' ? 'rgba(255,255,255,0.25)' : tier ?? 'rgba(255,255,255,0.75)',
+                    boxShadow: tier ? `0 0 8px ${tier}` : undefined,
                   }}
                 />
               );
@@ -265,8 +293,9 @@ export default function SeasonMap() {
         {!region && !zooming && bubbles.map(({ spec, left, top }, i) => {
           const rows = roundsInRegion(spec.id);
           const hasCurrent = rows.some((r) => r.round === CURRENT_ROUND);
-          const raced = rows.filter((r) => isRoundOpen(r.round) && trophyFor(r.round)).length;
-          const label = `${spec.label} · ${rows.length} rounds · ${raced} raced`;
+          const { racedRounds, totalRounds, cupTier } = cups.find((cup) => cup.region === spec.id)!;
+          const cupColor = cupTier ? TIER_COLORS[cupTier] : undefined;
+          const label = `${spec.label} · ${racedRounds}/${totalRounds} raced${cupTier ? ` · ${cupTier} cup` : ''}`;
           return (
             <motion.button
               key={spec.id}
@@ -280,7 +309,7 @@ export default function SeasonMap() {
               )}
               style={{ left, top, width: BUBBLE.labelBox, ...OXANIUM }}
               onClick={() => { click(); goRegion(spec.id); }}
-              onMouseEnter={() => setHovered(label)}
+              onMouseEnter={() => showHover(label)}
               onMouseLeave={() => setHovered(null)}
               onFocus={() => setHovered(label)}
               onBlur={() => setHovered(null)}
@@ -288,19 +317,22 @@ export default function SeasonMap() {
               data-testid={`map-region-${spec.id}`}
             >
               <span
-                className={cn("relative flex items-center justify-center rounded-full font-bold text-white", compactBubbles ? 'text-lg' : 'text-2xl')}
+                className={cn("relative flex flex-col items-center justify-center rounded-full font-bold text-white", compactBubbles ? 'text-base' : 'text-xl')}
                 style={{
                   width: bubbleSize,
                   height: bubbleSize,
-                  backgroundColor: 'rgba(23,23,23,0.85)',
-                  border: `2px solid ${hasCurrent ? F1_RED : 'rgba(255,255,255,0.8)'}`,
-                  boxShadow: '0 4px 18px rgba(0,0,0,0.45)',
+                  backgroundColor: 'rgba(18,18,22,0.88)',
+                  border: `2px solid ${hasCurrent ? F1_RED : cupColor ?? 'rgba(255,255,255,0.8)'}`,
+                  boxShadow: cupColor ? `0 4px 20px ${cupColor}44` : '0 4px 18px rgba(0,0,0,0.45)',
                 }}
               >
                 {hasCurrent && !reduceMotion && (
                   <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${F1_RED}`, opacity: 0.6 }} />
                 )}
-                {rows.length}
+                <span className="leading-none">{racedRounds}/{totalRounds}</span>
+                <span className="text-[9px] uppercase tracking-wider mt-0.5 text-white/60" style={{ color: cupColor }}>
+                  {cupTier ?? 'raced'}
+                </span>
               </span>
               <span
                 className={cn("font-bold uppercase text-white", compactBubbles ? 'text-[10px] tracking-wider' : 'text-xs tracking-widest')}
@@ -362,7 +394,7 @@ export default function SeasonMap() {
                 }
                 setLocation(`/game/grand-prix?round=${row.round}`);
               }}
-              onMouseEnter={() => setHovered(label)}
+              onMouseEnter={() => showHover(label)}
               onMouseLeave={() => setHovered(null)}
               onFocus={() => setHovered(label)}
               onBlur={() => setHovered(null)}
@@ -406,14 +438,24 @@ export default function SeasonMap() {
               </h1>
             </>
           ) : (
-            <h1 className="text-2xl md:text-3xl font-bold tracking-wider text-white leading-none">
+            <h1 className="text-xl min-[360px]:text-2xl md:text-3xl font-bold tracking-wider text-white leading-none">
               {CURRENT_SEASON} SEASON
             </h1>
           )}
         </div>
 
+        <Link
+          href="/championship"
+          onClick={click}
+          className="absolute right-4 top-3 md:right-8 md:top-5 z-10 flex items-center gap-1.5 rounded-full border border-[#e5b949]/40 bg-[#e5b949]/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-[#e5b949] web-hover-brighten"
+          style={OXANIUM}
+          data-testid="map-championship-link"
+        >
+          <TrophyIcon className="w-3.5 h-3.5" /> Standings
+        </Link>
+
         {/* Key to the pins (desktop has the room). */}
-        <div className="hidden md:flex absolute right-8 top-5 z-10 items-center gap-4 text-[10px] font-bold uppercase tracking-widest text-white/50" style={OXANIUM} aria-hidden="true">
+        <div className="hidden md:flex absolute right-40 top-7 z-10 items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-white/50" style={OXANIUM} aria-hidden="true">
           {(['gold', 'silver', 'bronze'] as const).map((tier) => (
             <span key={tier} className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full" style={{ border: `2px solid ${TIER_COLORS[tier]}` }} />

@@ -15,6 +15,7 @@ import {
 
 const FIXTURES: ReadonlyArray<{ mode: FinishMode; label: string; timeMs: number }> = [
   { mode: "quick-race", label: "Quick Race", timeMs: 53_713 },
+  { mode: "daily", label: "Daily GP", timeMs: 58_432 },
   { mode: "race-day", label: "Race Day", timeMs: 192_408 },
   { mode: "qualifying", label: "Qualifying", timeMs: 48_905 },
   { mode: "gp-practice", label: "GP Practice", timeMs: 81_317 },
@@ -67,8 +68,9 @@ function fixtureActions(mode: FinishMode, openDebrief: () => void): FinishAction
     id: "start-over", label: "Start Over", tone: "dark", icon: RotateCcw, onSelect: log("start-over"), testId: "button-start-over",
   };
   switch (mode) {
+    case "daily":
     case "quick-race":
-      return [raceAgain, leaderboard, debrief, {
+      return [raceAgain, ...(mode === "daily" ? [] : [leaderboard]), debrief, {
         id: "paddock", label: "Back to Paddock", tone: "dark", icon: Home, onSelect: log("back-to-paddock"), testId: "button-main-menu",
       }];
     case "race-day":
@@ -118,6 +120,7 @@ function fixtureRewards(o: {
 
 /** The one note a real session can show: the leaderboard notice where it posts globally, else the local-tier note. */
 function fixtureNote(mode: FinishMode, laps: number): string {
+  if (mode === "daily") return "Daily best saved on this device";
   if (mode === "quick-race" || mode === "race-day" || (mode === "free-practice" && laps === 100)) return "Personal best posted";
   return mode === "free-practice"
     ? "Local best · Record 100 laps to post to the global board"

@@ -131,7 +131,8 @@ function calculateBotTime(
   num1?: number,
   num2?: number,
   isWet: boolean = false,
-  deterministic: boolean = false
+  deterministic: boolean = false,
+  rng: () => number = Math.random
 ): number {
   // Base times in milliseconds by difficulty (exponential scaling)
   // Gap between levels increases as difficulty rises to match exponential difficulty increase
@@ -145,7 +146,7 @@ function calculateBotTime(
   } else if (difficulty === 'hard') {
     baseTime = 6000; // F1
   } else {
-    baseTime = 6500; // Pro — slightly above F1 (pace/facts, not bigger digits)
+    baseTime = 6400; // Pro — crisp adult/parent mental math
   }
 
   // Wet mode adds half the gap to next difficulty level (250ms)
@@ -182,7 +183,7 @@ function calculateBotTime(
   // Apply modifiers and add randomness (±25%)
   const modifiedTime = baseTime * operationModifier * complexityModifier;
   if (deterministic) return Math.round(modifiedTime);
-  const randomFactor = 0.75 + Math.random() * 0.5; // 0.75 to 1.25
+  const randomFactor = 0.75 + rng() * 0.5; // 0.75 to 1.25
 
   return Math.round(modifiedTime * randomFactor);
 }
@@ -214,8 +215,9 @@ interface OperationRanges {
   variables: { min: number; max: number };
 }
 
-// Kid-facing bands: Karting→F1 stay grade-school sized. Pro reuses F1 digit budget.
-const BASE_RANGES: Record<Difficulty, OperationRanges> = {
+// Pro uses a separate generator for extended tables and two-step equations.
+type JuniorLevel = Exclude<Difficulty, 'pro'>;
+const BASE_RANGES: Record<JuniorLevel, OperationRanges> = {
   beginner: {
     // Karting
     addition: { min: 1, max: 10 },
@@ -248,25 +250,16 @@ const BASE_RANGES: Record<Difficulty, OperationRanges> = {
     division: { min: 3, max: 12 },
     variables: { min: 3, max: 15 },
   },
-  pro: {
-    // Same digit budget as F1; hardness comes from pace/facts elsewhere
-    addition: { min: 10, max: 50 },
-    subtraction: { min: 10, max: 50 },
-    multiplication: { min: 3, max: 12 },
-    division: { min: 3, max: 12 },
-    variables: { min: 3, max: 15 },
-  },
 };
 
 // Get the next difficulty level for wet/OVERTAKE interpolation (numbers only).
-// F1→Pro and Pro→Pro keep the same ranges (no adult digit inflation).
-function getNextDifficulty(difficulty: Difficulty): Difficulty {
+// Kid ladder caps at F1 ('hard') so wet/OVERTAKE never leaks adult digit sizes to kids.
+function getNextDifficulty(difficulty: JuniorLevel): JuniorLevel {
   switch (difficulty) {
     case 'beginner': return 'easy';
     case 'easy': return 'medium';
     case 'medium': return 'hard';
-    case 'hard': return 'pro';
-    case 'pro': return 'pro';
+    case 'hard': return 'hard';
   }
 }
 
@@ -282,7 +275,7 @@ function interpolateRange(
   };
 }
 
-function getOperationRanges(difficulty: Difficulty, isWet: boolean, boostFactor: number = 0): OperationRanges {
+function getOperationRanges(difficulty: JuniorLevel, isWet: boolean, boostFactor: number = 0): OperationRanges {
   const baseRanges = BASE_RANGES[difficulty];
   const nextRanges = BASE_RANGES[getNextDifficulty(difficulty)];
 
@@ -290,8 +283,7 @@ function getOperationRanges(difficulty: Difficulty, isWet: boolean, boostFactor:
   const wetFactor = isWet ? 0.5 : 0;
   const totalFactor = Math.min(wetFactor + boostFactor, 1.0); // Cap at 1.0 (next difficulty level)
 
-  // Same-range steps (F1↔Pro) are a no-op for numbers — Pro hardness is pace/facts.
-  if (totalFactor === 0) {
+  if (totalFactor === 0 || baseRanges === nextRanges) {
     return baseRanges;
   }
 
@@ -335,13 +327,13 @@ const EXPECTED_TIMES: Record<Difficulty, Record<string, number>> = {
     Division: 8500,
     Variables: 9000,
   },
-  // Pro ≈ 77% of F1 — snappier “fast” bar, same digit size
+  // Pro — Adult / Parent mental math expected solve times
   pro: {
-    Addition: 5400,
+    Addition: 5200,
     Subtraction: 5800,
-    Multiplication: 6150,
-    Division: 6550,
-    Variables: 6900,
+    Multiplication: 6400,
+    Division: 6400,
+    Variables: 6800,
   },
 };
 
@@ -439,24 +431,102 @@ export function updateDynamicDifficulty(
   return { ...state, rollingScore: newScore, consecutiveSlowSectors: slowSectors };
 }
 
-function randInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+function randInt(min: number, max: number, rng: () => number = Math.random): number {
+  return Math.floor(rng() * (max - min + 1)) + min;
 }
 
-/** Uniform sample in [min, max], or upper-half bias when Pro. */
-function sampleInRange(min: number, max: number, proBias: boolean): number {
-  if (!proBias || max <= min) return randInt(min, max);
-  const mid = Math.ceil((min + max) / 2);
-  return randInt(Math.max(min, mid), max);
-}
+/**
+ * Adult / Parent Pro mental math generator.
+ * Flow-state adult arithmetic: crisp 2-digit carries/borrows, extended times tables,
+ * clean division, and friendly two-step equations solvable in 3–5 seconds without paper.
+ */
+function generateProParts(
+  effectiveType: string,
+  boosted: boolean,
+  rng: () => number,
+): { num1: number; num2: number; display: string; answer: number } {
+  switch (effectiveType) {
+    case "Addition": {
+      // Snappy 2-digit + 2-digit with real carries (e.g. 67 + 48, 84 + 59)
+      const num1 = randInt(boosted ? 35 : 25, boosted ? 115 : 95, rng);
+      const num2 = randInt(boosted ? 24 : 15, boosted ? 95 : 85, rng);
+      return { num1, num2, display: `${num1} + ${num2}`, answer: num1 + num2 };
+    }
 
-/** Mult/div factors: Pro prefers 6–12 within the allowed range. */
-function sampleFactor(min: number, max: number, proBias: boolean): number {
-  if (!proBias) return randInt(min, max);
-  const hardMin = Math.max(min, 6);
-  const hardMax = Math.min(max, 12);
-  if (hardMin <= hardMax) return randInt(hardMin, hardMax);
-  return sampleInRange(min, max, true);
+    case "Subtraction": {
+      // Crisp 2-digit / low-3-digit subtraction with real borrows (e.g. 93 − 47, 114 − 58)
+      const num1 = randInt(boosted ? 65 : 55, boosted ? 145 : 125, rng);
+      const num2 = randInt(boosted ? 24 : 18, Math.min(num1 - 12, boosted ? 79 : 69), rng);
+      return { num1, num2, display: `${num1} − ${num2}`, answer: num1 - num2 };
+    }
+
+    case "Multiplication": {
+      const roll = rng();
+      if (roll < 0.6) {
+        // 2-digit × 1-digit (e.g. 17 × 6, 24 × 7)
+        const num1 = randInt(13, boosted ? 29 : 25, rng);
+        const num2 = randInt(3, boosted ? 9 : 8, rng);
+        return { num1, num2, display: `${num1} × ${num2}`, answer: num1 * num2 };
+      }
+      if (roll < 0.85) {
+        // Extended tables 11–14 × 11–14 (e.g. 12 × 14)
+        const num1 = randInt(11, boosted ? 15 : 14, rng);
+        const num2 = randInt(11, boosted ? 15 : 14, rng);
+        return { num1, num2, display: `${num1} × ${num2}`, answer: num1 * num2 };
+      }
+      // Clean squares (11×11 up to 16×16)
+      const n = randInt(11, boosted ? 16 : 15, rng);
+      return { num1: n, num2: n, display: `${n} × ${n}`, answer: n * n };
+    }
+
+    case "Division": {
+      if (rng() < 0.75) {
+        // Clean 2–3 digit ÷ 1-digit (e.g. 126 ÷ 7 = 18, 144 ÷ 6 = 24)
+        const num2 = randInt(3, 9, rng);
+        const answer = randInt(boosted ? 13 : 11, boosted ? 28 : 24, rng);
+        const num1 = answer * num2;
+        return { num1, num2, display: `${num1} ÷ ${num2}`, answer };
+      }
+      // Clean ÷ 11 or ÷ 12 (e.g. 156 ÷ 12 = 13)
+      const num2 = randInt(11, 12, rng);
+      const answer = randInt(6, boosted ? 15 : 13, rng);
+      const num1 = answer * num2;
+      return { num1, num2, display: `${num1} ÷ ${num2}`, answer };
+    }
+
+    case "Variables": {
+      // Friendly two-step linear equations with small coefficients (e.g. 3x + 7 = 28)
+      const form = Math.floor(rng() * 3);
+      if (form === 0) {
+        // ax + b = c
+        const a = randInt(2, boosted ? 7 : 6, rng);
+        const x = randInt(3, boosted ? 13 : 11, rng);
+        const b = randInt(3, 15, rng);
+        const c = a * x + b;
+        return { num1: x, num2: a, display: `${a}x + ${b} = ${c}`, answer: x };
+      }
+      if (form === 1) {
+        // ax − b = c
+        const a = randInt(2, boosted ? 7 : 6, rng);
+        const x = randInt(4, boosted ? 13 : 11, rng);
+        const b = randInt(3, Math.min(14, a * x - 4), rng);
+        const c = a * x - b;
+        return { num1: x, num2: a, display: `${a}x − ${b} = ${c}`, answer: x };
+      }
+      // a(x + b) = c
+      const a = randInt(2, boosted ? 6 : 5, rng);
+      const x = randInt(3, boosted ? 12 : 10, rng);
+      const b = randInt(2, 7, rng);
+      const c = a * (x + b);
+      return { num1: x, num2: a, display: `${a}(x + ${b}) = ${c}`, answer: x };
+    }
+
+    default: {
+      const num1 = randInt(25, 95, rng);
+      const num2 = randInt(15, 85, rng);
+      return { num1, num2, display: `${num1} + ${num2}`, answer: num1 + num2 };
+    }
+  }
 }
 
 // Generate a math question based on circuit, difficulty, and optional modifiers
@@ -464,14 +534,21 @@ function sampleFactor(min: number, max: number, proBias: boolean): number {
 // - boostFactor: additional difficulty boost (0-1), e.g., 0.5 for OVERTAKE (1.5x harder)
 // - Factors stack: wet (0.5) + OVERTAKE (0.5) = 1.0 (next difficulty level), capped at 1.0
 // - previousDisplay: if provided, ensures the new question is different (avoids back-to-back duplicates)
-// - Pro: same digit ranges as F1, with upper-half / harder-fact bias
-export function generateQuestion(circuitId: string, difficulty: Difficulty = 'easy', isWet: boolean = false, boostFactor: number = 0, previousDisplay?: string, operationOverride?: string): Question {
+// - Pro: Adult / Parent mental math (multi-digit arithmetic & two-step algebra)
+export function generateQuestion(
+  circuitId: string,
+  difficulty: Difficulty = 'easy',
+  isWet: boolean = false,
+  boostFactor: number = 0,
+  previousDisplay?: string,
+  operationOverride?: string,
+  rng: () => number = Math.random,
+): Question {
   const effectiveType =
     operationOverride ||
     CIRCUIT_OPERATION_TYPES[circuitId] ||
     CIRCUIT_OPERATION_TYPES.spa;
-  const ranges = getOperationRanges(difficulty, isWet, boostFactor);
-  const proBias = difficulty === 'pro';
+  const ranges = difficulty === 'pro' ? null : getOperationRanges(difficulty, isWet, boostFactor);
 
   let num1: number = 0, num2: number = 0, display: string, answer: number;
   let attempts = 0;
@@ -480,86 +557,90 @@ export function generateQuestion(circuitId: string, difficulty: Difficulty = 'ea
   do {
     attempts++;
 
-  switch (effectiveType) {
-    case "Multiplication": {
-      const range = ranges.multiplication;
-      num1 = sampleFactor(range.min, range.max, proBias);
-      num2 = sampleFactor(range.min, range.max, proBias);
-      display = `${num1} × ${num2}`;
-      answer = num1 * num2;
-      break;
-    }
+    if (!ranges) {
+      ({ num1, num2, display, answer } = generateProParts(effectiveType, isWet || boostFactor > 0, rng));
+    } else {
+      switch (effectiveType) {
+        case "Multiplication": {
+          const range = ranges.multiplication;
+          num1 = randInt(range.min, range.max, rng);
+          num2 = randInt(range.min, range.max, rng);
+          display = `${num1} × ${num2}`;
+          answer = num1 * num2;
+          break;
+        }
 
-    case "Addition": {
-      const range = ranges.addition;
-      num1 = sampleInRange(range.min, range.max, proBias);
-      num2 = sampleInRange(range.min, range.max, proBias);
-      display = `${num1} + ${num2}`;
-      answer = num1 + num2;
-      break;
-    }
+        case "Addition": {
+          const range = ranges.addition;
+          num1 = randInt(range.min, range.max, rng);
+          num2 = randInt(range.min, range.max, rng);
+          display = `${num1} + ${num2}`;
+          answer = num1 + num2;
+          break;
+        }
 
-    case "Subtraction": {
-      const range = ranges.subtraction;
-      // Ensure num1 > num2 for positive results
-      num1 = sampleInRange(range.min, range.max, proBias);
-      num2 = Math.floor(Math.random() * (num1 - 1)) + 1;
-      display = `${num1} − ${num2}`;
-      answer = num1 - num2;
-      break;
-    }
+        case "Subtraction": {
+          const range = ranges.subtraction;
+          // Ensure num1 > num2 for positive results
+          num1 = randInt(range.min, range.max, rng);
+          num2 = Math.floor(rng() * (num1 - 1)) + 1;
+          display = `${num1} − ${num2}`;
+          answer = num1 - num2;
+          break;
+        }
 
-    case "Division": {
-      const range = ranges.division;
-      // Generate clean division (no remainders)
-      answer = sampleFactor(2, range.max, proBias);
-      num2 = sampleFactor(2, range.max, proBias);
-      num1 = answer * num2;
-      display = `${num1} ÷ ${num2}`;
-      break;
-    }
+        case "Division": {
+          const range = ranges.division;
+          // Generate clean division (no remainders)
+          answer = randInt(2, range.max, rng);
+          num2 = randInt(2, range.max, rng);
+          num1 = answer * num2;
+          display = `${num1} ÷ ${num2}`;
+          break;
+        }
 
-    case "Variables": {
-      const range = ranges.variables;
-      // For Karting, only use simple x + a = b format
-      const varType = difficulty === 'beginner' ? 0 : Math.floor(Math.random() * 3);
+        case "Variables": {
+          const range = ranges.variables;
+          // For Karting, only use simple x + a = b format
+          const varType = difficulty === 'beginner' ? 0 : Math.floor(rng() * 3);
 
-      if (varType === 0) {
-        // x + a = b
-        answer = sampleInRange(1, range.max, proBias);
-        num2 = sampleInRange(1, range.max, proBias);
-        num1 = answer + num2;
-        display = `x + ${num2} = ${num1}`;
-      } else if (varType === 1) {
-        // a − x = b
-        answer = sampleInRange(1, range.max, proBias);
-        num2 = sampleInRange(1, range.max, proBias);
-        num1 = num2 + answer;
-        display = `${num1} − x = ${num2}`;
-      } else {
-        // ax = b
-        answer = sampleInRange(2, range.max, proBias);
-        num2 = proBias ? sampleFactor(2, Math.min(12, range.max), true) : randInt(2, 6);
-        num1 = num2 * answer;
-        display = `${num2}x = ${num1}`;
+          if (varType === 0) {
+            // x + a = b
+            answer = randInt(1, range.max, rng);
+            num2 = randInt(1, range.max, rng);
+            num1 = answer + num2;
+            display = `x + ${num2} = ${num1}`;
+          } else if (varType === 1) {
+            // a − x = b
+            answer = randInt(1, range.max, rng);
+            num2 = randInt(1, range.max, rng);
+            num1 = num2 + answer;
+            display = `${num1} − x = ${num2}`;
+          } else {
+            // ax = b
+            answer = randInt(2, range.max, rng);
+            num2 = randInt(2, 6, rng);
+            num1 = num2 * answer;
+            display = `${num2}x = ${num1}`;
+          }
+          break;
+        }
+
+        default: {
+          const range = ranges.addition;
+          num1 = randInt(range.min, range.max, rng);
+          num2 = randInt(range.min, range.max, rng);
+          display = `${num1} + ${num2}`;
+          answer = num1 + num2;
+        }
       }
-      break;
     }
-
-    default: {
-      const range = ranges.addition;
-      num1 = sampleInRange(range.min, range.max, proBias);
-      num2 = sampleInRange(range.min, range.max, proBias);
-      display = `${num1} + ${num2}`;
-      answer = num1 + num2;
-    }
-  }
 
   // Retry if we got the same question as before (avoid back-to-back duplicates)
   } while (previousDisplay && display === previousDisplay && attempts < maxAttempts);
 
   // Calculate bot's time for this question with complexity consideration
-  const botTime = calculateBotTime(difficulty, effectiveType, num1, num2, isWet);
+  const botTime = calculateBotTime(difficulty, effectiveType, num1, num2, isWet, false, rng);
 
   return { display, answer, botTime, num1, num2, operation: effectiveType };
 }

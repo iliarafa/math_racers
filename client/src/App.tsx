@@ -34,6 +34,7 @@ import DevCircuitMaps from "@/pages/DevCircuitMaps";
 import DrivingSchool from "@/pages/DrivingSchool";
 import TrophyCabinet from "@/pages/TrophyCabinet";
 import SeasonMap from "@/pages/SeasonMap";
+import Championship from "@/pages/Championship";
 
 // DEV-only preview of the race finish; the production build drops the page entirely.
 const DevFinish = import.meta.env.DEV ? lazy(() => import("@/pages/DevFinish")) : null;
@@ -46,6 +47,7 @@ function Router() {
       <Route path="/dev/circuit-maps" component={DevCircuitMaps} />
       <Route path="/game/:mode" component={Game} />
       <Route path="/game" component={Game} />
+      <Route path="/championship" component={Championship} />
       <Route path="/garage" component={Garage} />
       <Route path="/strategy" component={StrategyGuide} />
       {/* The Weekend Briefing was retired in 1.4.0; old links land on the Season Map. */}
@@ -163,13 +165,13 @@ function MenuMusic() {
   return (
     <button
       onClick={toggleSound}
-      className="fixed z-50 p-2 opacity-30 hover:opacity-60 transition-opacity"
+      className={`fixed z-50 p-2 hover:opacity-60 transition-opacity ${location === '/driving-school' ? 'text-flash-ink opacity-50' : 'text-white opacity-30'}`}
       style={{ top: 'calc(env(safe-area-inset-top) + 14px)', right: '16px' }}
     >
       {state.soundEnabled ? (
-        <Volume2 className="w-5 h-5 text-white" />
+        <Volume2 className="w-5 h-5" />
       ) : (
-        <VolumeX className="w-5 h-5 text-white" />
+        <VolumeX className="w-5 h-5" />
       )}
     </button>
   );

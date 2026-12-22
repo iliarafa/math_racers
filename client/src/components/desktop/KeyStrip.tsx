@@ -11,6 +11,7 @@ export interface KeyStripProps {
   disabled?: boolean;
   /** Nothing typed yet: Enter inert. */
   submitDisabled?: boolean;
+  appearance?: "race" | "focus";
   className?: string;
 }
 
@@ -21,7 +22,7 @@ export interface KeyStripProps {
  * with preventDefault) so a click can never leave a button focused for the window Enter handler
  * to double-fire on.
  */
-export function KeyStrip({ onKey, pressedKey, pressSeq = 0, disabled = false, submitDisabled = false, className }: KeyStripProps) {
+export function KeyStrip({ onKey, pressedKey, pressSeq = 0, disabled = false, submitDisabled = false, appearance = "race", className }: KeyStripProps) {
   return (
     <div
       className={cn("flex items-center justify-center gap-2 w-full", className)}
@@ -33,6 +34,12 @@ export function KeyStrip({ onKey, pressedKey, pressSeq = 0, disabled = false, su
         const isBackspace = key === 'Backspace';
         const inert = disabled || (isEnter && submitDisabled);
         const lit = pressedKey === key;
+        const focusStyle = isEnter
+          ? "bg-green-600 text-white disabled:bg-flash-ink/10 disabled:text-flash-ink/40 web-hover-brighten"
+          : "bg-flash-ink/10 text-flash-ink web-hover-glass";
+        const raceStyle = isEnter
+          ? inert ? "bg-muted text-muted-foreground" : "bg-green-600 text-white web-hover-brighten"
+          : isBackspace ? "bg-muted text-muted-foreground web-hover-darken" : "bg-secondary text-secondary-foreground web-hover-darken";
         return (
           <button
             key={lit ? `${key}-${pressSeq}` : key}
@@ -47,14 +54,8 @@ export function KeyStrip({ onKey, pressedKey, pressSeq = 0, disabled = false, su
             className={cn(
               "h-14 min-w-0 rounded-lg font-bold select-none flex items-center justify-center text-2xl",
               isBackspace || isEnter ? "flex-[1.4] max-w-[5rem]" : "flex-1 max-w-[3.75rem]",
-              isEnter
-                ? inert
-                  ? "bg-muted text-muted-foreground"
-                  : "bg-green-600 text-white web-hover-brighten"
-                : isBackspace
-                  ? "bg-muted text-muted-foreground web-hover-darken"
-                  : "bg-secondary text-secondary-foreground web-hover-darken",
-              disabled && !isEnter && "opacity-50",
+              appearance === "focus" ? focusStyle : raceStyle,
+              appearance === "race" && disabled && !isEnter && "opacity-50",
               // Physical key echo: `key-flash` (index.css) brightens the key to white with a glow, then fades it back.
               lit && "key-flash",
             )}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { GameLayout } from "@/components/layout/GameLayout";
@@ -15,6 +15,10 @@ import { KeyStrip } from "@/components/desktop/KeyStrip";
 import { PowerUpControls } from "@/components/desktop/PowerUpControls";
 import { QuestionPane } from "@/components/desktop/QuestionPane";
 import { StartLights } from "@/components/race/StartLights";
+import { dailyRace } from "@/lib/dailyChallenge";
+import { computeChampionship } from "@/lib/championship";
+import { localDayString } from "@/lib/dailyStreak";
+import { profileKey } from "@/lib/driverProfiles";
 import { RacingScreen, RacingScreenColumn, RacingScreenLeft, RacingScreenRight } from "@/components/race/RacingScreen";
 import { PhoneQuestionPane } from "@/components/race/PhoneQuestionPane";
 import { RaceKeypad } from "@/components/race/RaceKeypad";
@@ -111,14 +115,17 @@ const QUICK_RACE_INTRO_KEY = 'quickRaceIntroSeen';
 /** Free Practice session lengths; only the full 100 posts to the leaderboard. */
 const FP_LAP_OPTIONS = [25, 50, 100];
 
-const createQuickRaceCircuit = (op: string, weekend: GrandPrixWeekend): Circuit => ({
-  id: weekend.circuitId,
-  name: weekend.name,
-  type: op,
-  description: 'Quick Race',
-  mapUrl: '',
-  paths: getCircuitPathsForId(weekend.circuitId),
-});
+function instantCircuit(weekend: GrandPrixWeekend, daily: ReturnType<typeof dailyRace> | null): Circuit {
+  const { circuitId, name } = daily ?? weekend;
+  return {
+    id: circuitId,
+    name,
+    type: daily?.operation ?? 'Addition',
+    description: daily ? 'Daily Grand Prix' : 'Quick Race',
+    mapUrl: '',
+    paths: getCircuitPathsForId(circuitId),
+  };
+}
 
 const OPERATION_OPTIONS = [
   { label: '+', type: 'Addition' },
@@ -220,12 +227,18 @@ const playAeroActivatedSound = () => {
 };
 
 export default function Game() {
-  const { state, addCoins, incrementStreak, resetStreak, incrementLaps, addCareerPoints, incrementRacesWon, earnBadge, awardWeekendTrophy, touchDailyStreak, settleMilestones, ingestFactResults, updatePersonalBest, recordLocalBest, recordLapTime, setPlayerName } = useGameState();
+  const { state, activeProfile, recordDailyCompletion, addCoins, incrementStreak, resetStreak, incrementLaps, addCareerPoints, incrementRacesWon, earnBadge, awardWeekendTrophy, touchDailyStreak, settleMilestones, ingestFactResults, updatePersonalBest, recordLocalBest, recordLapTime, setPlayerName } = useGameState();
   const { isPremium, isLoading: isPurchaseLoading } = usePurchase();
   const [, setLocation] = useLocation();
-  /** `/game/free-practice` | `/game/grand-prix` | `/game/quick-race` — replaces the old mode_select screen. */
   const routeMode = useParams<{ mode?: string }>().mode;
   const isQuickRace = routeMode === 'quick-race';
+  const isDaily = routeMode === 'daily';
+  const isInstantRace = isQuickRace || isDaily;
+  const isPro = activeProfile === 'pro';
+  // Freeze the challenge across midnight; Race Again starts on the new local day.
+  const [raceDate, setRaceDate] = useState(() => localDayString());
+  const daily = useMemo(() => isDaily ? dailyRace(raceDate, activeProfile) : null, [isDaily, raceDate, activeProfile]);
+  const initialDriver = driverForDifficulty(daily?.difficulty ?? (isPro ? 'pro' : 'beginner'));
   /**
    * A Grand Prix started from the Season Map carries `?round=N` and races that round's weekend.
    * A missing, unknown or not-yet-open round falls back to this week's round while a season runs;
@@ -256,29 +269,25 @@ export default function Game() {
     sectorColor: 'purple' | 'green' | 'yellow';
     botTime: number;
   }>>([]);
-  // Free Practice and Grand Prix always race the karting driver; the old operation_select
-  // screen used to set this on the way through, so it is seeded here instead.
-  const [selectedDriver, setSelectedDriver] = useState<Driver | null>(
-    () => DRIVERS.find(d => d.id === 'karting') ?? null,
-  );
-  const currentDifficultyRef = useRef<Difficulty>('easy');
+  const [selectedDriver, setSelectedDriver] = useState<Driver | null>(initialDriver);
+  const currentDifficultyRef = useRef<Difficulty>(initialDriver.difficulty);
   const [selectedCircuit, setSelectedCircuit] = useState<Circuit | null>(() =>
-    routeMode === 'quick-race' ? createQuickRaceCircuit('Addition', gp) : null,
+    isInstantRace ? instantCircuit(gp, daily) : null,
   );
-  const [isPracticeMode, setIsPracticeMode] = useState(() => routeMode !== 'quick-race');
+  const [isPracticeMode, setIsPracticeMode] = useState(!isInstantRace);
   const [isGrandPrix, setIsGrandPrix] = useState(() => routeMode === 'grand-prix');
   // iPad landscape splits the racing HUD: question/answer/grid left, keypad right.
   const ipadLandscape = useIpadLandscape();
   // Desktop and laptop browsers render the two-pane race instead of the phone stack.
   const isDesktop = useLayoutMode() === 'desktop';
   const [isPreSeasonTesting, setIsPreSeasonTesting] = useState(
-    () => routeMode !== 'grand-prix' && routeMode !== 'quick-race',
+    () => routeMode !== 'grand-prix' && !isInstantRace,
   );
   const [pstSessionLog, setPstSessionLog] = useState(false);
   /** Free Practice session length. Only full 100-lap sessions post to the leaderboard. */
   const [fpLaps, setFpLapsState] = useState<number>(() => {
     try {
-      const n = parseInt(localStorage.getItem('freePracticeLaps') ?? '', 10);
+      const n = parseInt(localStorage.getItem(profileKey('freePracticeLaps')) ?? '', 10);
       return FP_LAP_OPTIONS.includes(n) ? n : 100;
     } catch {
       return 100;
@@ -287,14 +296,14 @@ export default function Game() {
   const setFpLaps = (n: number) => {
     setFpLapsState(n);
     try {
-      localStorage.setItem('freePracticeLaps', String(n));
+      localStorage.setItem(profileKey('freePracticeLaps'), String(n));
     } catch {
       /* ignore */
     }
   };
   const pstStintsRef = useRef<Array<{ startIndex: number; endIndex: number; time: number }>>([]); // tracks each stint's lap range and elapsed time
   const [selectedOperation, setSelectedOperation] = useState<string>(() =>
-    routeMode === 'quick-race' ? 'Addition' : loadSetupOperation(),
+    isInstantRace ? daily?.operation ?? 'Addition' : loadSetupOperation(),
   );
   const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [pendingScoreSubmission, setPendingScoreSubmission] = useState<{
@@ -341,6 +350,7 @@ export default function Game() {
   };
 
   /** Local leaderboard tier result for the session just finished (drives the finish-screen rows). */
+  const [dailyBest, setDailyBest] = useState<{ score: number; previousScore: number | null; isNew: boolean } | null>(null);
   const [localBestOutcome, setLocalBestOutcome] = useState<{
     board: LocalBoard;
     session: LocalSession;
@@ -370,14 +380,12 @@ export default function Game() {
   const [showRetireDnf, setShowRetireDnf] = useState(false);
   const retireLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dynamicDifficultyDisplay, setDynamicDifficultyDisplay] = useState<Difficulty>('beginner');
-  // Free Practice only — GP Practice is always adaptive; Quick Race is always adaptive
-  const [difficultyMode, setDifficultyMode] = useState<DifficultyMode>(() =>
-    routeMode === 'quick-race' ? 'adaptive' : loadDifficultyMode(),
-  );
+  // Free Practice only. Daily GP and Pro races set their levels independently.
+  const [difficultyMode, setDifficultyMode] = useState<DifficultyMode>(loadDifficultyMode);
   const [lockedDifficulty, setLockedDifficulty] = useState<Difficulty>(() => loadLockedDifficulty());
 
-  // Force sim mode on for Grand Prix and Pre-Season Testing; Quick Race is always short (20)
-  const effectiveSimMode = isQuickRace
+  // Only the weekend and Free Practice use the long-race layout.
+  const effectiveSimMode = isInstantRace
     ? false
     : (isGrandPrix || isPreSeasonTesting) ? true : state.simMode;
 
@@ -395,6 +403,7 @@ export default function Game() {
       : `/leaderboard?mode=free-practice&circuit=${gp.circuitId}&operation=${encodeURIComponent(selectedOperation)}`;
 
   const raceLength = (() => {
+    if (daily) return daily.laps;
     if (isQuickRace) return RACE_LENGTH;
     if (isPracticeMode && !isGrandPrix) return fpLaps;
     if (!selectedCircuit) return RACE_LENGTH;
@@ -432,7 +441,7 @@ export default function Game() {
   // Track the best time for each sector and who holds it (F1-style competitive timing)
   const [revealedAttempts, setRevealedAttempts] = useState<Set<string>>(new Set());
   const [gameStatus, setGameStatus] = useState<'selecting' | 'countdown' | 'go' | 'racing' | 'finished' | 'crashed' | 'paywall'>(() =>
-    routeMode === 'quick-race' ? 'countdown' : 'selecting',
+    isInstantRace ? 'countdown' : 'selecting',
   );
   // Race Weekend modes (Free Practice + Grand Prix) race in landscape on iPad. The lock is
   // taken when the lights are about to start (see handleStartRace) so the setup card still
@@ -447,7 +456,7 @@ export default function Game() {
   const [showQuickRaceIntro, setShowQuickRaceIntro] = useState(() => {
     if (routeMode !== 'quick-race') return false;
     try {
-      return !localStorage.getItem(QUICK_RACE_INTRO_KEY);
+      return !localStorage.getItem(profileKey(QUICK_RACE_INTRO_KEY));
     } catch {
       return false;
     }
@@ -595,7 +604,10 @@ export default function Game() {
     // totalLaps and racesWon); mastery and Race Day badges settle here, after the facts are in.
     const newBadges = [
       ...streak.badges,
-      ...settleMilestones({ allPurpleRaceDay: isRaceDay && lapResults.length > 0 && lapResults.every((r) => r.sectorColor === 'purple') }),
+      ...settleMilestones({
+        allPurpleRaceDay: isRaceDay && lapResults.length > 0 && lapResults.every((r) => r.sectorColor === 'purple'),
+        proWin: isPro && (isInstantRace || isRaceDay) && raceMode === 'bot' && !botFinished,
+      }),
     ];
     setRewardOutcome({
       trophy,
@@ -701,28 +713,17 @@ export default function Game() {
       setAeroAvailable(false);
       setAeroActive(false);
 
-      // GP Practice is always adaptive. Free Practice may be Adaptive or Locked. Quick Race is always adaptive.
-      const isGpPractice = isGrandPrix && grandPrixPhase === 'rw_practice';
-      const isPstAdaptive = isPreSeasonTesting && difficultyMode === 'adaptive';
-      const isPstLocked = isPreSeasonTesting && difficultyMode === 'locked';
-      const isDynamicPractice = isGpPractice || isPstAdaptive || isQuickRace;
-
-      const raceDifficulty = (isGrandPrix && grandPrixLockedDifficulty && grandPrixPhase !== 'rw_practice')
-        ? grandPrixLockedDifficulty
-        : isPstLocked
-          ? lockedDifficulty
-          : isDynamicPractice
-            ? 'beginner'
-            : selectedDriver.difficulty;
+      // Free Practice honours the level drum for either profile. Only Junior adapts
+      // in GP Practice / Quick Race, and Daily never changes the seeded level.
+      const adaptive = isPreSeasonTesting
+        ? difficultyMode === 'adaptive'
+        : !isPro && (isQuickRace || (isGrandPrix && grandPrixPhase === 'rw_practice'));
+      const raceDifficulty: Difficulty = adaptive ? 'beginner'
+        : isPreSeasonTesting ? lockedDifficulty
+        : daily?.difficulty ?? grandPrixLockedDifficulty ?? selectedDriver.difficulty;
       currentDifficultyRef.current = raceDifficulty;
-
-      if (isDynamicPractice) {
-        dynamicDifficultyRef.current = initDynamicDifficulty('beginner');
-        setDynamicDifficultyDisplay('beginner');
-      } else if (isPstLocked) {
-        dynamicDifficultyRef.current = null;
-        setDynamicDifficultyDisplay(lockedDifficulty);
-      }
+      dynamicDifficultyRef.current = adaptive ? initDynamicDifficulty('beginner') : null;
+      setDynamicDifficultyDisplay(raceDifficulty);
 
       // Reset pole position used flag for Grand Prix race
       polePositionUsedRef.current = false;
@@ -735,7 +736,7 @@ export default function Game() {
             playBeep(1200, 200);
           }
           resetTeamRadio();
-          setQuestion(generateQuestion(selectedCircuit.id, raceDifficulty, false, 0, undefined, (isGrandPrix || isPreSeasonTesting || isQuickRace) ? selectedOperation : undefined));
+          setQuestion(daily ? daily.questions[0] : generateQuestion(selectedCircuit.id, raceDifficulty, false, 0, undefined, selectedOperation));
           questionStartTimeRef.current = Date.now();
           setGameStatus('racing');
           return;
@@ -749,7 +750,7 @@ export default function Game() {
 
       return () => clearInterval(interval);
     }
-  }, [gameStatus, selectedCircuit, selectedDriver, effectiveSimMode, difficultyMode, lockedDifficulty, isGrandPrix, isPreSeasonTesting, isQuickRace, grandPrixPhase, grandPrixLockedDifficulty, isPracticeMode, raceLength, selectedOperation, showQuickRaceIntro, powerUpsEnabled]);
+  }, [gameStatus, selectedCircuit, selectedDriver, effectiveSimMode, difficultyMode, lockedDifficulty, isGrandPrix, isPreSeasonTesting, isQuickRace, isPro, daily, grandPrixPhase, grandPrixLockedDifficulty, isPracticeMode, raceLength, selectedOperation, showQuickRaceIntro, powerUpsEnabled]);
 
 
   // Timer Logic - only runs during racing and not paused
@@ -788,45 +789,33 @@ export default function Game() {
 
   // Guard: a race can't run without a circuit, so fall back to setup.
   // The driver no longer needs guarding — it is seeded at mount for both modes.
-  // Quick Race has no setup screen — keep countdown if the circuit is briefly unset.
+  // Instant races have no setup screen — keep countdown if the circuit is briefly unset.
   useEffect(() => {
     if (!selectedCircuit && (gameStatus === 'countdown' || gameStatus === 'go' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed')) {
-      if (!isQuickRace) setGameStatus('selecting');
+      if (!isInstantRace) setGameStatus('selecting');
     }
-  }, [selectedCircuit, gameStatus, isQuickRace]);
+  }, [selectedCircuit, gameStatus, isInstantRace]);
 
-  // Quick Race: never linger on selecting — push into countdown once circuit+driver are ready.
+  // Go straight to countdown once circuit and driver are ready.
   useEffect(() => {
-    if (isQuickRace && gameStatus === 'selecting' && selectedCircuit && selectedDriver) {
+    if (isInstantRace && gameStatus === 'selecting' && selectedCircuit && selectedDriver) {
       setGameStatus('countdown');
     }
-  }, [isQuickRace, gameStatus, selectedCircuit, selectedDriver]);
+  }, [isInstantRace, gameStatus, selectedCircuit, selectedDriver]);
 
-  /**
-   * Entering `/game/:mode` does the work the old operation_select screen did on tap.
-   *
-   * That screen forced the karting driver, built the circuit around the chosen operation
-   * and reset the Grand Prix phase flags before handing off to setup. With the screen gone
-   * the once-per-entry half of that runs here; the per-change half is `chooseOperation`.
-   * Quick Race skips setup and goes straight to countdown with fixed defaults.
-   */
+  // Seed the driver and circuit on entry; `chooseOperation` handles later setup changes.
   useEffect(() => {
     const grandPrix = routeMode === 'grand-prix';
-    const quickRace = routeMode === 'quick-race';
-    const kartingDriver = DRIVERS.find(d => d.id === 'karting');
-    if (kartingDriver) {
-      setSelectedDriver(kartingDriver);
-      localStorage.setItem('lastSelectedDriverId', kartingDriver.id);
-    }
+    setSelectedDriver(initialDriver);
+    if (!daily) localStorage.setItem(profileKey('lastSelectedDriverId'), initialDriver.id);
     setIsGrandPrix(grandPrix);
-    setIsPreSeasonTesting(!grandPrix && !quickRace);
+    setIsPreSeasonTesting(!grandPrix && !isInstantRace);
     dynamicDifficultyRef.current = null;
-    if (quickRace) {
+    if (isInstantRace) {
       setIsPracticeMode(false);
       setRaceMode('bot');
-      setSelectedOperation('Addition');
-      setDifficultyMode('adaptive');
-      setSelectedCircuit(createQuickRaceCircuit('Addition', gp));
+      setSelectedOperation(daily?.operation ?? 'Addition');
+      setSelectedCircuit(instantCircuit(gp, daily));
       setSelectedTab('race');
       setBotProgress(0);
       setBotLapResults([]);
@@ -837,7 +826,7 @@ export default function Game() {
       setRaceMode('solo');
       setSelectedCircuit(createGrandPrixCircuit(selectedOperation, gp));
       setGrandPrixPhase('rw_practice');
-      setGrandPrixLockedDifficulty(null);
+      setGrandPrixLockedDifficulty(isPro ? 'pro' : null);
       setGrandPrixPolePosition(false);
       setGrandPrixPracticeCompleted(false);
       setGrandPrixQualifyingCompleted(false);
@@ -851,10 +840,10 @@ export default function Game() {
       setGameStatus('selecting');
     }
     initAudio();
-    // Deliberately keyed on the route and round only — re-running on operation change would
+    // Deliberately omit the operation — re-running on operation change would
     // wipe Grand Prix progress mid-weekend. `chooseOperation` handles that case.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeMode, gp.round]);
+  }, [routeMode, gp.round, activeProfile, daily]);
 
   // Keyboard input for desktop
   useEffect(() => {
@@ -886,7 +875,7 @@ export default function Game() {
   const handleDriverSelect = (driver: Driver) => {
     initAudio();
     setSelectedDriver(driver);
-    localStorage.setItem('lastSelectedDriverId', driver.id);
+    localStorage.setItem(profileKey('lastSelectedDriverId'), driver.id);
     if (isGrandPrix) {
       setSelectedCircuit(createGrandPrixCircuit(selectedOperation, gp));
     } else if (isPreSeasonTesting) {
@@ -1057,7 +1046,8 @@ export default function Game() {
     const token = radioTokenRef.current;
     setRevealedAnswer(String(q.answer));
     setRadioHold(true);
-    reaskQueueRef.current = queueReask(reaskQueueRef.current, q, questionSerialRef.current);
+    // Daily retains the hint and hold, but never replaces a scheduled question.
+    if (!daily) reaskQueueRef.current = queueReask(reaskQueueRef.current, q, questionSerialRef.current);
     if (soundEnabledRef.current) playRadioChirp();
     setTimeout(() => {
       if (radioTokenRef.current === token) setRadioHold(false);
@@ -1178,12 +1168,7 @@ export default function Game() {
         setOvertakeEnergy(prev => Math.min(prev + energyGain, 100));
       }
 
-      // Update dynamic difficulty for GP Practice, Free Practice Adaptive, and Quick Race
-      const shouldAdaptDifficulty =
-        (isGrandPrix && grandPrixPhase === 'rw_practice') ||
-        (isPreSeasonTesting && difficultyMode === 'adaptive') ||
-        isQuickRace;
-      if (shouldAdaptDifficulty && dynamicDifficultyRef.current) {
+      if (dynamicDifficultyRef.current) {
         const slowerThanBot = responseTime > question.botTime;
         const updated = updateDynamicDifficulty(dynamicDifficultyRef.current, true, responseTime, question.operation || 'Addition', slowerThanBot, 'hard');
         dynamicDifficultyRef.current = updated;
@@ -1425,6 +1410,15 @@ export default function Game() {
           }
 
           setTimeout(() => finishRace(mistakes), FINISH_TIMING.raceDayFlashMs);
+        } else if (daily) {
+          const score = calculatePSTScore(elapsedTime, mistakes, daily.difficulty, daily.laps);
+          const { isBestToday } = recordDailyCompletion({
+            date: daily.date, circuitId: daily.circuitId, operation: daily.operation,
+            difficulty: daily.difficulty, timeMs: elapsedTime, score, mistakes,
+            beatBot: !botFinished, at: Date.now(),
+          });
+          setDailyBest({ score, previousScore: state.dailyCompletions[daily.date]?.score ?? null, isNew: isBestToday });
+          finishRace(mistakes);
         } else if (isQuickRace) {
           // Quick Race: every finish posts to the Quick Race board (always Addition,
           // one row per player per circuit). Beating the bot is a badge, not a bonus.
@@ -1483,7 +1477,7 @@ export default function Game() {
           questionSerialRef.current += 1;
           const reask = takeReask(reaskQueueRef.current, questionSerialRef.current, { harder: wasOvertakeActive, previousDisplay: question?.display });
           reaskQueueRef.current = reask.queue;
-          setQuestion(reask.question ?? generateQuestion(selectedCircuit.id, currentDifficultyRef.current, false, boostFactor, question?.display, (isGrandPrix || isPreSeasonTesting || isQuickRace) ? selectedOperation : undefined));
+          setQuestion(daily ? daily.questions[newProgress] : reask.question ?? generateQuestion(selectedCircuit.id, currentDifficultyRef.current, false, boostFactor, question?.display, selectedOperation));
           questionStartTimeRef.current = Date.now();
         }, 600);
       }
@@ -1500,11 +1494,7 @@ export default function Game() {
       resetStreak();
 
       // Update dynamic difficulty for GP Practice, Free Practice Adaptive, and Quick Race
-      const shouldAdaptDifficultyWrong =
-        (isGrandPrix && grandPrixPhase === 'rw_practice') ||
-        (isPreSeasonTesting && difficultyMode === 'adaptive') ||
-        isQuickRace;
-      if (shouldAdaptDifficultyWrong && dynamicDifficultyRef.current) {
+      if (dynamicDifficultyRef.current) {
         const updated = updateDynamicDifficulty(dynamicDifficultyRef.current, false, responseTime, question.operation || 'Addition', false, 'hard');
         dynamicDifficultyRef.current = updated;
         currentDifficultyRef.current = updated.currentDifficulty;
@@ -1727,7 +1717,7 @@ export default function Game() {
     setShowAeroMessage(null);
     // Reset Grand Prix state
     setGrandPrixPhase('rw_practice');
-    setGrandPrixLockedDifficulty(null);
+    setGrandPrixLockedDifficulty(isPro ? 'pro' : null);
     setGrandPrixPolePosition(false);
     polePositionUsedRef.current = false;
     setGrandPrixPracticeCompleted(false);
@@ -1743,11 +1733,9 @@ export default function Game() {
     setLeaderboardNotice(null);
     setLocalBestOutcome(null);
 
-    if (isQuickRace) {
-      // Same fixed defaults, skip setup — straight back to lights.
-      setSelectedOperation('Addition');
-      setDifficultyMode('adaptive');
-      setSelectedCircuit(createQuickRaceCircuit('Addition', gp));
+    if (isInstantRace) {
+      setDailyBest(null);
+      if (daily) setRaceDate(localDayString());
       setIsPracticeMode(false);
       setRaceMode('bot');
       setSelectedTab('race');
@@ -1983,7 +1971,8 @@ export default function Game() {
 
     // Add randomness (±30%) - this represents problem complexity variation
     const randomFactor = 0.7 + Math.random() * 0.6; // 0.7 to 1.3
-    const lapTime = baseSpeed * randomFactor;
+    // Daily's rival uses the seeded pace for this exact question, including on replays.
+    const lapTime = daily ? daily.questions[botProgress].botTime : baseSpeed * randomFactor;
 
     const timeout = setTimeout(() => {
       if (playerCrossedLineRef.current) return; // the player finished first; the result stands
@@ -2015,7 +2004,7 @@ export default function Game() {
         sectorBestTimesRef.current[sectorIndex] = newBestTime;
       } else {
         // Bot didn't beat the best - assign green/yellow based on factor
-        sectorColor = randomFactor <= 1.15 ? 'green' : 'yellow';
+        sectorColor = lapTime <= baseSpeed * 1.15 ? 'green' : 'yellow';
       }
 
       setBotProgress(prev => prev + 1);
@@ -2023,7 +2012,7 @@ export default function Game() {
     }, lapTime);
 
     return () => clearTimeout(timeout);
-  }, [gameStatus, raceMode, isPaused, botFrozen, selectedDriver, raceLength, botProgress]);
+  }, [gameStatus, raceMode, isPaused, botFrozen, selectedDriver, raceLength, botProgress, daily, isGrandPrix, grandPrixLockedDifficulty]);
 
   // Deactivate OVERTAKE when bot finishes the race
   useEffect(() => {
@@ -2059,7 +2048,7 @@ export default function Game() {
   }
 
   // Quick Race never shows setup — hold a brief shell while the route effect starts countdown.
-  if (gameStatus === 'selecting' && isQuickRace) {
+  if (gameStatus === 'selecting' && isInstantRace) {
     return (
       <GameLayout trackName={selectedCircuit?.name || gp.name} lockViewport hideHeader>
         <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm uppercase tracking-widest">
@@ -2090,8 +2079,7 @@ export default function Game() {
             onSelect: (id: string) => setFpRound(parseInt(id, 10)),
           }]),
       operationRow(selectedOperation, chooseOperation),
-      // Grand Prix contributes no LEVEL row — it is always adaptive through Practice and
-      // then locks for the rest of the weekend.
+      // Junior locks after GP Practice; Pro stays locked for the whole weekend.
       ...(isGrandPrix ? [] : [levelRow(difficultyMode, lockedDifficulty, chooseLevel)]),
       // Free Practice chooses its session length; Grand Prix laps stay a readout.
       ...(isGrandPrix
@@ -2114,7 +2102,7 @@ export default function Game() {
           : { label: 'Go to track', tone: 'green' as const };
 
     const helpText = isGrandPrix
-      ? `Practice (30 questions) always adjusts difficulty as you go. Your difficulty locks at the end of Practice for the rest of the weekend. Beat the bot in Qualifying for Pole Position — a 2-sector head start on Race Day. ${gp.welcomeBlurb}`
+      ? `${isPro ? 'Pro difficulty is locked for all three sessions.' : 'Practice (30 questions) adjusts difficulty as you go. Your difficulty locks at the end of Practice for the rest of the weekend.'} Beat the bot in Qualifying for Pole Position — a 2-sector head start on Race Day. ${gp.welcomeBlurb}`
       : `${CURRENT_ROUND === null ? 'Free Practice starts on the track of the day' : "Free Practice starts on this week's circuit"}: tap TRACK to race any circuit of the ${gp.season} season. Choose 25, 50 or 100 laps with Adaptive difficulty (or locked to a series) and no penalties. Box at any time to end your current stint — go back on track to start a new one. Every finished session saves a personal best on this device; only full 100-lap sessions post to the global Leaderboard.`;
 
     // Prefer the rotation's own stripped setup art; fall back to the briefing detail map.
@@ -2269,7 +2257,7 @@ export default function Game() {
               <button
                 onClick={() => {
                   try {
-                    localStorage.setItem(QUICK_RACE_INTRO_KEY, '1');
+                    localStorage.setItem(profileKey(QUICK_RACE_INTRO_KEY), '1');
                   } catch {
                     /* non-persistent storage: intro just shows again next time */
                   }
@@ -2289,12 +2277,11 @@ export default function Game() {
     }
 
     return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport hideHeader>
-        <div className="flex-1 flex flex-col items-center justify-center gap-12 overflow-hidden pb-16">
-
-          {/* F1 Starting Lights */}
+      <GameLayout lockViewport hideHeader shellStyle={{
+        background: 'radial-gradient(ellipse at center, #20232c 0%, #101116 48%, #06070a 90%)',
+      }}>
+        <div className="flex-1 flex items-center justify-center overflow-hidden">
           <StartLights lit={countdownLight} />
-
         </div>
       </GameLayout>
     );
@@ -2400,7 +2387,7 @@ export default function Game() {
         <div className="flex-1 flex flex-col items-center justify-center px-6">
           <div className="text-[7rem] leading-none font-bold text-red-600" style={{ fontFamily: 'Oxanium, sans-serif' }}>DNF</div>
           <div className="mt-8 flex flex-col gap-3 w-full max-w-xs md:max-w-md">
-            {isQuickRace ? (
+            {isInstantRace ? (
               <button onClick={quitToPaddock} className="w-full bg-green-600 text-white h-12 rounded-lg font-medium hover:bg-green-700 transition-all" data-testid="button-crash-paddock">
                 Back to Paddock
               </button>
@@ -2415,7 +2402,7 @@ export default function Game() {
                 </button>
               </Link>
             )}
-            {isQuickRace && (
+            {isInstantRace && (
               <button onClick={restartRace} className="w-full bg-secondary text-secondary-foreground h-12 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center justify-center gap-2 web-hover-darken" data-testid="button-crash-race-again">
                 <RotateCcw className="w-4 h-4" /> Race Again
               </button>
@@ -2433,6 +2420,7 @@ export default function Game() {
   // the Debrief over it. It takes over from the race screen once the flag covers it.
   if (gameStatus === 'finished' && finishScreenUp) {
     const finishMode: FinishMode = isPreSeasonTesting ? 'free-practice'
+      : daily ? 'daily'
       : !isGrandPrix ? 'quick-race'
       : grandPrixPhase === 'rw_practice' ? 'gp-practice'
       : grandPrixPhase === 'rw_qualifying' ? 'qualifying'
@@ -2444,8 +2432,9 @@ export default function Game() {
         : null;
     const messages = raceControlMessages({
       mode: finishMode,
+      championship: finishMode === 'race-day' ? computeChampionship(state.trophies, state.playerName, gp.season) : undefined,
       rewards: rewardOutcome,
-      localBest: localBestOutcome && {
+      localBest: daily ? dailyBest : localBestOutcome && {
         isNew: localBestOutcome.isNew,
         score: localBestOutcome.entry.score,
         previousScore: localBestOutcome.previous?.score ?? null,
@@ -2453,7 +2442,7 @@ export default function Game() {
       levelLabel,
       cycles: pstCycleCount,
     });
-    const notes = [leaderboardNotice, localBestOutcome && localTierNote(localBestOutcome.board, localBestOutcome.session)]
+    const notes = [daily && 'Daily best saved on this device', leaderboardNotice, localBestOutcome && localTierNote(localBestOutcome.board, localBestOutcome.session)]
       .filter((note): note is string => Boolean(note));
     const trophyPending = showTrophySplash && !!rewardOutcome?.trophy && rewardOutcome.trophy.status !== 'unchanged';
 
@@ -2478,7 +2467,7 @@ export default function Game() {
       setRaceMode('bot');
     };
     const actions: FinishAction[] =
-      finishMode === 'quick-race' ? [raceAgain, leaderboard, debrief, {
+      isInstantRace ? [raceAgain, ...(daily ? [] : [leaderboard]), debrief, {
         id: 'paddock', label: 'Back to Paddock', tone: 'dark', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
       }]
       : finishMode === 'race-day' ? [raceAgain, leaderboard, debrief, mapWeekend ? {
@@ -2501,11 +2490,11 @@ export default function Game() {
       }];
 
     return (
-      <GameLayout trackName={gp.name} lockViewport hideHeader hideGarageButton wideContent={isDesktop}>
+      <GameLayout trackName={daily?.name ?? gp.name} lockViewport hideHeader hideGarageButton wideContent={isDesktop}>
         {/* Not keyed: opening and closing the Debrief or the trophy splash never replays it. */}
         <RaceReport
           mode={finishMode}
-          circuitName={gp.name}
+          circuitName={daily?.name ?? gp.name}
           timeMs={elapsedTime}
           headline={finishHeadline({ mode: finishMode, position: getRaceResult().position, pole: grandPrixPolePosition })}
           statsLine={finishStatsLine({ mode: finishMode, mistakes: finalMistakes, raceLength })}
@@ -2513,7 +2502,7 @@ export default function Game() {
           messages={messages}
           actions={actions}
           notes={notes}
-          onLapsClick={finishMode === 'quick-race' || finishMode === 'race-day' ? () => setShowAnalytics(true) : undefined}
+          onLapsClick={isInstantRace || finishMode === 'race-day' ? () => setShowAnalytics(true) : undefined}
           hold={showNamePrompt || trophyPending || showAnalytics}
           onMomentEnd={() => setFinishMomentDone(true)}
           soundEnabled={state.soundEnabled}
@@ -2951,9 +2940,10 @@ export default function Game() {
       rivalLabel="BOT"
     />
   ) : null;
-  const desktopBadge = (isPreSeasonTesting || isGpRace) ? null
+  const modeBadge = (isPreSeasonTesting || isGpRace) ? null
     : isGrandPrix && grandPrixPhase === 'rw_practice' ? <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">PRACTICE</span>
     : isGrandPrix && grandPrixPhase === 'rw_qualifying' ? <span className="text-xs text-white px-2 py-0.5 rounded" style={{ backgroundColor: '#f59e0b' }}>QUALIFYING</span>
+    : daily ? <span className="text-xs bg-amber-400 text-black px-2 py-0.5 rounded">DAILY GP</span>
     : isQuickRace ? <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">QUICK RACE</span>
     : isPracticeMode ? <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">PRACTICE</span>
     : <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">RACE</span>;
@@ -3002,7 +2992,7 @@ export default function Game() {
         <DesktopRaceScreen
           flashWhite={isGpRace && !!gpRaceFlash}
           topInset={isGpRace}
-          topLeft={desktopBadge ? <div className="flex items-center gap-2 text-sm font-medium">{desktopBadge}</div> : null}
+          topLeft={modeBadge ? <div className="text-sm font-medium">{modeBadge}</div> : null}
           topRight={
             <div className="flex items-center gap-4">
               <HudClock
@@ -3069,22 +3059,8 @@ export default function Game() {
         <RacingScreenLeft>
         {/* Mode badge and controls — Free Practice skips the green pill to keep HUD lighter */}
         {!isPreSeasonTesting && !isGpRace && (
-          <div className="flex justify-between items-center text-sm text-muted-foreground font-medium px-4 py-1 shrink-0">
-            <div className="flex items-center gap-2">
-              {isGrandPrix && grandPrixPhase === 'rw_practice' ? (
-                <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">PRACTICE</span>
-              ) : isGrandPrix && grandPrixPhase === 'rw_qualifying' ? (
-                <span className="text-xs text-white px-2 py-0.5 rounded" style={{ backgroundColor: '#f59e0b' }}>QUALIFYING</span>
-              ) : isGrandPrix && grandPrixPhase === 'rw_race' ? (
-                <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">RACE DAY</span>
-              ) : isQuickRace ? (
-                <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">QUICK RACE</span>
-              ) : isPracticeMode ? (
-                <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">PRACTICE</span>
-              ) : (
-                <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">RACE</span>
-              )}
-            </div>
+          <div className="flex justify-between items-center gap-2 text-sm text-muted-foreground font-medium px-4 py-1 shrink-0">
+            {modeBadge}
             <div className="flex items-center gap-3">
               {!isPracticeMode && (
                 <button

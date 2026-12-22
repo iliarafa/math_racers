@@ -8,19 +8,12 @@ import {
 } from './trackOfTheDay.ts';
 import { SEASON_CALENDAR } from './seasonCalendar.ts';
 import { localDayString } from './dailyStreak.ts';
+import { dailyChallengeForDate } from './dailyChallenge.ts';
 
 /** `day` moved by `n` days, as a local YYYY-MM-DD string. */
 function shift(day: string, n: number): string {
   const [y, m, d] = day.split('-').map(Number);
   return localDayString(new Date(y, m - 1, d + n, 12));
-}
-
-/** The Daily Grand Prix formula on `feature/v1.4` (`dailyChallengeForDate`), restated so the two stay equal. */
-function dailyGrandPrixCircuit(day: string): string {
-  const [y, m, d] = day.split('-').map(Number);
-  const idx = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(2026, 0, 1)) / 86_400_000);
-  const n = SEASON_CALENDAR.length;
-  return SEASON_CALENDAR[(((idx * 7) % n) + n) % n].circuitId;
 }
 
 const circuitOf = (round: number) => SEASON_CALENDAR.find((r) => r.round === round)!.circuitId;
@@ -64,7 +57,7 @@ test('a malformed day falls back to Round 1 instead of throwing', () => {
 test('the track of the day matches the Daily Grand Prix circuit for two years', () => {
   let day = '2026-01-01';
   for (let i = 0; i < 730; i++) {
-    assert.equal(circuitOf(trackOfTheDayRound(day)), dailyGrandPrixCircuit(day), day);
+    assert.equal(circuitOf(trackOfTheDayRound(day)), dailyChallengeForDate(day).circuitId, day);
     day = shift(day, 1);
   }
 });

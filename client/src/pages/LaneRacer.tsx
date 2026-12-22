@@ -19,6 +19,7 @@ import {
   createDifficultyPrefs,
 } from "@/lib/gameLogic";
 import type { Difficulty, DynamicDifficultyState, DifficultyMode, DifficultyDrumOption } from "@/lib/gameLogic";
+import { profileKey } from "@/lib/driverProfiles";
 import { RaceSetupCard, type SetupRowSpec } from "@/components/setup/RaceSetupCard";
 import { operationRow, levelRow } from "@/components/setup/setupRows";
 import { hasLaneRacerWin, saveLaneRacerWin, shouldCelebrateSuperlicence } from "@/lib/drivingSchoolLicence";
@@ -140,12 +141,12 @@ export default function LaneRacer() {
     }
   };
   const [currentTeamIndex, setCurrentTeamIndex] = useState(() => {
-    const saved = localStorage.getItem('lastSelectedTeam');
+    const saved = localStorage.getItem(profileKey('lastSelectedTeam'));
     const idx = TEAMS.findIndex(t => t.id === saved);
     return idx >= 0 ? idx : 0;
   });
   const [selectedTeam, setSelectedTeam] = useState<TeamId>(() => {
-    const saved = localStorage.getItem('lastSelectedTeam');
+    const saved = localStorage.getItem(profileKey('lastSelectedTeam'));
     return (saved && TEAMS.some(t => t.id === saved) ? saved : 'mercedes') as TeamId;
   });
   const [questionDisplay, setQuestionDisplay] = useState('');
@@ -156,7 +157,7 @@ export default function LaneRacer() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [raceLength, setRaceLength] = useState(RACE_LENGTH);
   const [renderMode, setRenderMode] = useState<RendererMode>(() => {
-    const saved = localStorage.getItem(RENDERER_STORAGE_KEY);
+    const saved = localStorage.getItem(profileKey(RENDERER_STORAGE_KEY));
     return saved === '3d' ? '3d' : '2d';
   });
 
@@ -293,7 +294,7 @@ export default function LaneRacer() {
 
   const selectRenderMode = (mode: RendererMode) => {
     setRenderMode(mode);
-    localStorage.setItem(RENDERER_STORAGE_KEY, mode);
+    localStorage.setItem(profileKey(RENDERER_STORAGE_KEY), mode);
     if (mode === '3d') preloadLaneRacer3D();
   };
 
@@ -566,7 +567,7 @@ export default function LaneRacer() {
           if (i < 0) return;
           setCurrentTeamIndex(i);
           setSelectedTeam(TEAMS[i].id);
-          localStorage.setItem('lastSelectedTeam', TEAMS[i].id);
+          localStorage.setItem(profileKey('lastSelectedTeam'), TEAMS[i].id);
         },
       },
       operationRow(selectedOperation, (op) => {
