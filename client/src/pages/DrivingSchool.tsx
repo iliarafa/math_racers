@@ -386,7 +386,6 @@ export default function DrivingSchool() {
               </div>
               {isDesktop ? (
                 <KeyStrip
-                  appearance="focus"
                   onKey={handleKey}
                   pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
                   disabled={grading}

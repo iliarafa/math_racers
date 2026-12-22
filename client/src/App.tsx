@@ -122,7 +122,7 @@ function MenuMusic() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [userInteracted, setUserInteracted] = useState(false);
   const [isRacing, setIsRacing] = useState(false);
-  // Race Day hides the mute button: it would sit on top of the RETIRE label.
+  // Single-player race controls occupy the same corner as the mute button.
   const [hideToggle, setHideToggle] = useState(false);
 
   useEffect(() => {
@@ -162,10 +162,15 @@ function MenuMusic() {
 
   if (hideToggle) return null;
 
+  // Multiplayer keeps mute accessible across the dark lobby and either race theme.
+  const toggleColor = location === '/driving-school' ? 'text-flash-ink opacity-50'
+    : location === '/multiplayer' ? 'text-white mix-blend-difference opacity-50'
+    : 'text-white opacity-30';
   return (
     <button
       onClick={toggleSound}
-      className={`fixed z-50 p-2 hover:opacity-60 transition-opacity ${location === '/driving-school' ? 'text-flash-ink opacity-50' : 'text-white opacity-30'}`}
+      aria-label={state.soundEnabled ? 'Mute sound' : 'Enable sound'}
+      className={`fixed z-50 p-2 hover:opacity-60 transition-opacity ${toggleColor}`}
       style={{ top: 'calc(env(safe-area-inset-top) + 14px)', right: '16px' }}
     >
       {state.soundEnabled ? (

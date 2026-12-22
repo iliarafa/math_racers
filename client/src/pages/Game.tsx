@@ -1,32 +1,20 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Link, useLocation, useParams, useSearch } from "wouter";
-import { FOCUS_SHELL, GameLayout } from "@/components/layout/GameLayout";
+import { GameLayout } from "@/components/layout/GameLayout";
 import { getMapLapLength } from "@/components/LiveCircuitMap";
-import { SectorProgressGrid } from "@/components/SectorProgressGrid";
+import { RaceScreen } from "@/components/race/RaceScreen";
 import { getCircuitPathsForId } from "@/lib/circuitPaths";
-import { useIpadLandscape } from "@/hooks/use-ipad-landscape";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
-import { useKeyEcho } from "@/hooks/use-key-echo";
-import type { KeyStripKey } from "@/lib/keyStrip";
-import { DesktopRaceScreen } from "@/components/desktop/DesktopRaceScreen";
-import { HudClock, HudMessages, HudPauseButton } from "@/components/desktop/RaceHud";
-import { KeyStrip } from "@/components/desktop/KeyStrip";
-import { PowerUpControls } from "@/components/desktop/PowerUpControls";
-import { QuestionPane } from "@/components/desktop/QuestionPane";
-import { QuickRaceScreen } from "@/components/race/QuickRaceScreen";
 import { StartLights } from "@/components/race/StartLights";
 import { dailyRace } from "@/lib/dailyChallenge";
 import { computeChampionship } from "@/lib/championship";
 import { localDayString } from "@/lib/dailyStreak";
 import { profileKey } from "@/lib/driverProfiles";
-import { RacingScreen, RacingScreenColumn, RacingScreenLeft, RacingScreenRight } from "@/components/race/RacingScreen";
-import { PhoneQuestionPane } from "@/components/race/PhoneQuestionPane";
-import { RaceKeypad, type RaceKeypadProps } from "@/components/race/RaceKeypad";
 import { isIpad, isPortrait, lockLandscapeOnIpad, unlockOrientation } from "@/lib/orientationLock";
-import { useGameState, generateQuestion, Question, RACE_LENGTH, GRAND_PRIX_PRACTICE_LENGTH, getRaceLength, POSITION_POINTS, Circuit, DRIVERS, Driver, getSessionAeroZones, getCurrentAeroZone, calculateEnergyHarvest, Difficulty, DynamicDifficultyState, initDynamicDifficulty, updateDynamicDifficulty, getEasierDifficulty, calculatePSTScore, calculateGPScore, DifficultyMode, loadDifficultyMode, loadLockedDifficulty, saveDifficultyPrefs, driverForDifficulty, LOCKED_LEVEL_COLORS, BADGE_EVERYTHING_IS_PURPLE } from "@/lib/gameLogic";
+import { useGameState, generateQuestion, Question, RACE_LENGTH, GRAND_PRIX_PRACTICE_LENGTH, getRaceLength, POSITION_POINTS, Circuit, DRIVERS, Driver, getSessionAeroZones, getCurrentAeroZone, calculateEnergyHarvest, Difficulty, DynamicDifficultyState, initDynamicDifficulty, updateDynamicDifficulty, getEasierDifficulty, calculatePSTScore, calculateGPScore, DifficultyMode, loadDifficultyMode, loadLockedDifficulty, saveDifficultyPrefs, driverForDifficulty, BADGE_EVERYTHING_IS_PURPLE } from "@/lib/gameLogic";
 import { getAudioContext, playCarouselClick } from "@/lib/uiSound";
-import { initAudio, playBeep, playCorrectSound, playIncorrectSound, playKeypadClick, playRadioChirp } from "@/lib/raceSounds";
+import { initAudio, playBeep, playCorrectSound, playIncorrectSound, playRadioChirp } from "@/lib/raceSounds";
 import { RADIO_HOLD_MS, ghostDigits, queueReask, revealsOnMiss, takeReask, type Reask } from "@/lib/answerReveal";
 import type { DifficultyDrumOption } from "@/lib/gameLogic";
 import { loadSetupOperation, saveSetupOperation } from "@/lib/gameLogic";
@@ -36,7 +24,7 @@ import { submitFpLeaderboardEntry, submitGpWeekendEntry, submitQuickRaceEntry, G
 import { localBestKey, fpSessionForLaps, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { X, RotateCcw, Home, Timer, Pause, Play, BarChart3, ChevronLeft, Download, Share2, Trophy, RotateCw, Map as MapIcon } from "lucide-react";
+import { X, RotateCcw, Home, Timer, Play, BarChart3, ChevronLeft, Download, Share2, Trophy, RotateCw, Map as MapIcon } from "lucide-react";
 import { usePurchase } from "@/hooks/use-purchase";
 import { Paywall } from "@/components/Paywall";
 import { grandPrixDevBypass } from "@/lib/drivingSchoolLicence";
@@ -58,13 +46,6 @@ import { useStrayTapGuard } from "@/hooks/use-stray-tap-guard";
 
 /** Temporary QA: force purple-lap lit (level → ALL PURPLE) as soon as Free Practice starts. */
 const FORCE_PURPLE_LAP_PREVIEW = false;
-
-const GP_RACE_FLASH: Record<'purple' | 'green' | 'yellow' | 'red', string> = {
-  purple: '#a855f7',
-  green: '#22c55e',
-  yellow: '#eab308',
-  red: '#ef4444',
-};
 
 // Import assets
 import tireHard from "@assets/IMG_0385_1768772937370.png";
@@ -277,9 +258,6 @@ export default function Game() {
   );
   const [isPracticeMode, setIsPracticeMode] = useState(!isInstantRace);
   const [isGrandPrix, setIsGrandPrix] = useState(() => routeMode === 'grand-prix');
-  // iPad landscape splits the racing HUD: question/answer/grid left, keypad right.
-  const ipadLandscape = useIpadLandscape();
-  // Desktop and laptop browsers render the two-pane race instead of the phone stack.
   const isDesktop = useLayoutMode() === 'desktop';
   const [isPreSeasonTesting, setIsPreSeasonTesting] = useState(
     () => routeMode !== 'grand-prix' && !isInstantRace,
@@ -376,8 +354,6 @@ export default function Game() {
   const [grandPrixPracticeCompleted, setGrandPrixPracticeCompleted] = useState(false);
   const [grandPrixQualifyingCompleted, setGrandPrixQualifyingCompleted] = useState(false);
   const [gpRaceFlash, setGpRaceFlash] = useState<'purple' | 'green' | 'yellow' | 'red' | null>(null);
-  const [showFinalLap, setShowFinalLap] = useState(false);
-  const [showRetireConfirm, setShowRetireConfirm] = useState(false);
   const [showRetireDnf, setShowRetireDnf] = useState(false);
   const retireLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dynamicDifficultyDisplay, setDynamicDifficultyDisplay] = useState<Difficulty>('beginner');
@@ -467,7 +443,6 @@ export default function Game() {
   const [finalMistakes, setFinalMistakes] = useState(0);
   const [showCrashDebrief, setShowCrashDebrief] = useState(false);
   const [showPenalty, setShowPenalty] = useState(false);
-  const [showFiveSecPenalty, setShowFiveSecPenalty] = useState(false);
   const [penaltyMessage, setPenaltyMessage] = useState<{ text: string; color: string }>({ text: '', color: 'red' });
   const [mistakeLog, setMistakeLog] = useState<Array<{ question: string; yourAnswer: number; correctAnswer: number }>>([]);
   const [questionAttempts, setQuestionAttempts] = useState(0);
@@ -479,7 +454,6 @@ export default function Game() {
   const [overtakeStartTime, setOvertakeStartTime] = useState<number | null>(null);
   const [overtakeStartEnergy, setOvertakeStartEnergy] = useState(0);
   const [botFrozen, setBotFrozen] = useState(false);        // Bot freeze state
-  const [showBoostMessage, setShowBoostMessage] = useState<string | null>(null);
   const [overtakeAvailable, setOvertakeAvailable] = useState(false);       // Latched availability
   const overtakeTimerRef = useRef<NodeJS.Timeout | null>(null);
   const overtakeRemainingRef = useRef<number>(0);  // Remaining ms when paused
@@ -489,7 +463,6 @@ export default function Game() {
   const [revealedAnswer, setRevealedAnswer] = useState<string | null>(null);
   const [radioHold, setRadioHold] = useState(false);
   const radioTokenRef = useRef(0);
-  const inputLocked = feedback !== 'idle' || radioHold;
   // Questions answered by the radio wait here to be asked again (REASK_AFTER questions on).
   const questionSerialRef = useRef(0);
   const reaskQueueRef = useRef<Reask<Question>[]>([]);
@@ -498,9 +471,6 @@ export default function Game() {
   const [aeroAvailable, setAeroAvailable] = useState(false);          // Currently in an unused zone?
   const [aeroActive, setAeroActive] = useState(false);                // Activated in this zone?
   const [aeroUsedZones, setAeroUsedZones] = useState<Set<number>>(new Set()); // Track used zones
-  const [showAeroMessage, setShowAeroMessage] = useState<string | null>(null);
-  // Desktop key strip echo: which physical key was just pressed. Display only.
-  const keyEcho = useKeyEcho(isDesktop && (gameStatus === 'racing' || gameStatus === 'go'));
   const penaltyTimeRef = useRef(0);
   const raceStartTimeRef = useRef<number | null>(null);
   const pauseStartTimeRef = useRef<number | null>(null);
@@ -687,17 +657,16 @@ export default function Game() {
   }, []);
 
   // Notify App.tsx when entering/leaving race states (hides video & pauses music).
-  // Keep the global mute button clear of RETIRE and Quick Race's pause button.
-  // Quick Race brings mute back on the pause overlay.
-  const quickRaceRunning = isQuickRace && gameStatus === 'racing' && !isPaused;
+  // Keep mute clear of the race controls. Bring it back on the pause overlay.
+  const hudActive = gameStatus === 'racing' && !isPaused;
   useEffect(() => {
     const isRacing = gameStatus === 'countdown' || gameStatus === 'go' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed';
-    const hideSoundToggle = quickRaceRunning || (isRacing && isGrandPrix && grandPrixPhase === 'rw_race');
+    const hideSoundToggle = hudActive || (isRacing && isGrandPrix && grandPrixPhase === 'rw_race');
     window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: isRacing, hideSoundToggle } }));
     return () => {
       window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: false, hideSoundToggle: false } }));
     };
-  }, [gameStatus, isGrandPrix, grandPrixPhase, quickRaceRunning]);
+  }, [gameStatus, isGrandPrix, grandPrixPhase, hudActive]);
 
   // Countdown sequence: 5 lights, then immediately start racing
   useEffect(() => {
@@ -846,33 +815,6 @@ export default function Game() {
     // wipe Grand Prix progress mid-weekend. `chooseOperation` handles that case.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeMode, gp.round, activeProfile, daily]);
-
-  // Keyboard input for desktop
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (gameStatus !== 'racing' && gameStatus !== 'go') return;
-      if (feedback !== 'idle' || radioHold) return;
-      if (isPaused) return;
-
-      if (e.key >= '0' && e.key <= '9') {
-        setAnswer(prev => prev + e.key);
-      } else if (e.key === 'Backspace') {
-        setAnswer(prev => prev.slice(0, -1));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        handleSubmit();
-      } else if (e.key === 'Clear' || e.key === '-') {
-        e.preventDefault();
-        handleAero();
-      } else if (e.key === '\\' || e.key === '+' || e.key === '=') {
-        e.preventDefault();
-        handleOvertake();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [gameStatus, feedback, radioHold, question, answer, selectedCircuit, progress, mistakes, isPaused, aeroAvailable, aeroActive, overtakeEnergy, overtakeActive, overtakeAvailable, botFinished]);
 
   const handleDriverSelect = (driver: Driver) => {
     initAudio();
@@ -1464,9 +1406,6 @@ export default function Game() {
       } else {
         // Capture overtakeActive state before setTimeout to use correct difficulty
         const wasOvertakeActive = overtakeActive;
-        if (!isQuickRace && !isPracticeMode && newProgress === raceLength - 1) {
-          setShowFinalLap(true);
-        }
         setTimeout(() => {
           setFeedback('idle');
           setGpRaceFlash(null);
@@ -1681,8 +1620,7 @@ export default function Game() {
     setFeedback('idle');
     setAnswer("");
     setQuestion(null);
-    setShowFinalLap(false);
-    setShowRetireConfirm(false);
+    setGpRaceFlash(null);
     setShowRetireDnf(false);
     if (retireLeaveTimerRef.current) {
       clearTimeout(retireLeaveTimerRef.current);
@@ -1706,7 +1644,6 @@ export default function Game() {
     setOvertakeStartTime(null);
     setOvertakeStartEnergy(0);
     setBotFrozen(false);
-    setShowBoostMessage(null);
     if (overtakeTimerRef.current) {
       clearTimeout(overtakeTimerRef.current);
       overtakeTimerRef.current = null;
@@ -1716,7 +1653,6 @@ export default function Game() {
     setAeroAvailable(false);
     setAeroActive(false);
     setAeroUsedZones(new Set());
-    setShowAeroMessage(null);
     // Reset Grand Prix state
     setGrandPrixPhase('rw_practice');
     setGrandPrixLockedDifficulty(isPro ? 'pro' : null);
@@ -1779,8 +1715,7 @@ export default function Game() {
     setFeedback('idle');
     setAnswer("");
     setQuestion(null);
-    setShowFinalLap(false);
-    setShowRetireConfirm(false);
+    setGpRaceFlash(null);
     setShowRetireDnf(false);
     if (retireLeaveTimerRef.current) {
       clearTimeout(retireLeaveTimerRef.current);
@@ -1802,7 +1737,6 @@ export default function Game() {
     setOvertakeStartTime(null);
     setOvertakeStartEnergy(0);
     setBotFrozen(false);
-    setShowBoostMessage(null);
     if (overtakeTimerRef.current) {
       clearTimeout(overtakeTimerRef.current);
       overtakeTimerRef.current = null;
@@ -1811,7 +1745,6 @@ export default function Game() {
     setAeroAvailable(false);
     setAeroActive(false);
     setAeroUsedZones(new Set());
-    setShowAeroMessage(null);
     setShowAnalytics(false);
     setLocalBestOutcome(null);
     setGameStatus('selecting');
@@ -2418,15 +2351,16 @@ export default function Game() {
     );
   }
 
+  const finishMode: FinishMode = isPreSeasonTesting ? 'free-practice'
+    : daily ? 'daily'
+    : !isGrandPrix ? 'quick-race'
+    : grandPrixPhase === 'rw_practice' ? 'gp-practice'
+    : grandPrixPhase === 'rw_qualifying' ? 'qualifying'
+    : 'race-day';
+
   // One finish screen for every mode: the race report, with the name prompt, the trophy splash and
   // the Debrief over it. It takes over from the race screen once the flag covers it.
   if (gameStatus === 'finished' && finishScreenUp) {
-    const finishMode: FinishMode = isPreSeasonTesting ? 'free-practice'
-      : daily ? 'daily'
-      : !isGrandPrix ? 'quick-race'
-      : grandPrixPhase === 'rw_practice' ? 'gp-practice'
-      : grandPrixPhase === 'rw_qualifying' ? 'qualifying'
-      : 'race-day';
     const levelLabel = finishMode === 'gp-practice'
       ? DRIVERS.find(d => d.difficulty === (grandPrixLockedDifficulty || 'beginner'))?.label || 'Karting'
       : finishMode === 'free-practice'
@@ -2696,95 +2630,76 @@ export default function Game() {
     );
   }
 
-  const isGpRace = isGrandPrix && grandPrixPhase === 'rw_race';
+  const raceDay = finishMode === 'race-day';
+  const level = isPreSeasonTesting && purpleLapLit && !showPenalty ? 'ALL PURPLE'
+    : DRIVERS.find(driver => driver.difficulty === dynamicDifficultyDisplay)?.label ?? 'Karting';
+  const openMenu = () => {
+    if (isPreSeasonTesting) {
+      const stints = pstStintsRef.current;
+      const startIndex = stints[stints.length - 1]?.endIndex ?? 0;
+      stints.push({ startIndex, endIndex: lapResults.length, time: elapsedTime });
+      setPstSessionLog(true);
+    } else {
+      setIsPaused(true);
+    }
+  };
 
-  // Racing phase
-  const gridLargeTenCol =
-    isGrandPrix && (grandPrixPhase === 'rw_practice' || grandPrixPhase === 'rw_qualifying');
-  const gridLayout: 'single' | 'dual' =
-    effectiveSimMode || (isPracticeMode && !isGrandPrix) ? 'single' : 'dual';
-  const sectorGrid = !isGpRace && !isQuickRace ? (
-    <SectorProgressGrid
-      /* Daily GP (dual BOT + player grid, not the GP 10-col grid) gets extra
-         room below so the squares sit clear of the keypad. Other HUDs keep mb-1. */
-      className={cn(
-        "my-0",
-        !gridLargeTenCol && gridLayout === 'dual' ? "mb-5" : "mb-1",
-        ipadLandscape && "mt-6",
-      )}
-      largeTenCol={gridLargeTenCol}
-      progress={progress}
+  return (
+    <RaceScreen
+      mode={finishMode}
+      desktop={isDesktop}
+      circuit={daily?.name ?? gp.name}
+      elapsedTime={elapsedTime}
+      onMenu={openMenu}
+      question={question?.display ?? ''}
+      answer={answer}
+      setAnswer={setAnswer}
+      onSubmit={handleSubmit}
+      feedback={feedback}
+      disabled={isPaused || pstSessionLog || gameStatus !== 'racing' || progress >= raceLength}
+      locked={radioHold}
+      radio={revealedAnswer !== null && feedback === 'idle' ? ghostDigits(answer, revealedAnswer) : null}
+      flash={raceDay ? gpRaceFlash : null}
       raceLength={raceLength}
-      sectorResults={lapResults}
-      rivalProgress={botProgress}
-      rivalSectorResults={botLapResults}
-      showRival={raceMode === 'bot' && !isPracticeMode}
+      player={lapResults}
+      bot={botLapResults}
       currentSectorRed={currentSectorRed}
-      layout={gridLayout}
-      labelRight={`${(effectiveSimMode || (isPracticeMode && !isGrandPrix)) ? 'Limits' : 'Warnings'}: ${mistakes}`}
-      labelRightClassName={cn(mistakes > 0 && 'text-red-500')}
-      rivalLabel="BOT"
-    />
-  ) : null;
-
-  // Overlays shared by the phone stack and the desktop panes (positioned against their root).
-  const raceOverlays = (
-    <>
-        {isGpRace && (
-          <>
-            <span
-              className={cn(
-                "absolute top-3 left-3 z-20 h-9 flex items-center p-2 text-xs font-bold uppercase tracking-widest pointer-events-none",
-                gpRaceFlash ? "text-white" : "text-muted-foreground"
-              )}
-              style={{ fontFamily: 'Oxanium, sans-serif' }}
-            >
-              LAP {Math.min(progress + 1, raceLength)}/{raceLength}
-            </span>
-            <button
-              onClick={() => {
-                setIsPaused(true);
-                setShowRetireConfirm(true);
-              }}
-              className="absolute top-3 right-3 z-20 h-9 flex items-center p-2 text-xs font-bold uppercase tracking-widest text-red-600 web-hover-fade"
-              style={{ fontFamily: 'Oxanium, sans-serif' }}
-              data-testid="button-retire"
-            >
-              RETIRE
-            </button>
-          </>
-        )}
-
-        {showRetireConfirm && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 px-6">
-            <div className="w-full max-w-xs rounded-xl bg-white p-6 text-center space-y-6">
-              <div className="text-xl font-bold" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                Retire from Race?
-              </div>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => {
-                    setShowRetireConfirm(false);
-                    setIsPaused(false);
-                  }}
-                  className="flex-1 h-12 rounded-lg font-bold uppercase tracking-widest text-muted-foreground bg-secondary web-hover-darken"
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  data-testid="button-retire-no"
-                >
-                  No
-                </button>
-                <button
-                  onClick={() => {
-                    setShowRetireConfirm(false);
-                    setShowRetireDnf(true);
-                  }}
-                  className="flex-1 h-12 rounded-lg font-bold uppercase tracking-widest text-red-600 web-hover-wash"
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  data-testid="button-retire-yes"
-                >
-                  Yes
-                </button>
-              </div>
+      mistakes={mistakes}
+      level={isInstantRace ? undefined : level}
+      lockedLevel={finishMode === 'qualifying' || (isPreSeasonTesting && difficultyMode === 'locked')}
+      powerUps={powerUpsEnabled ? {
+        aero: {
+          active: aeroActive,
+          disabled: !aeroAvailable || aeroActive || isPaused,
+          onActivate: handleAero,
+        },
+        overtake: {
+          active: overtakeActive,
+          energy: overtakeEnergy,
+          disabled: (!overtakeAvailable && !overtakeActive) || isPaused || (!isPracticeMode && botFinished),
+          onActivate: handleOvertake,
+        },
+      } : undefined}
+    >
+        {isPaused && !showRetireDnf && (
+          <div className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center px-6" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+            <div className="w-full max-w-xs bg-flash-page text-flash-ink rounded-2xl p-6 text-center">
+              <h2 id="pause-heading" className="text-2xl uppercase -skew-x-12 mb-6">{raceDay ? 'Retire from race?' : 'Paused'}</h2>
+              <button
+                onClick={() => setIsPaused(false)}
+                className="w-full h-14 bg-green-600 text-white rounded-xl uppercase flex items-center justify-center gap-2 web-hover-brighten"
+                data-testid={raceDay ? 'button-retire-no' : 'button-resume'}
+              >
+                <Play className="size-5" /> Resume
+              </button>
+              <button
+                onClick={raceDay ? () => setShowRetireDnf(true) : quitToPaddock}
+                className="mt-3 w-full h-12 bg-flash-ink/10 text-flash-red rounded-xl uppercase text-sm flex items-center justify-center gap-2 web-hover-glass"
+                data-testid={raceDay ? 'button-retire-yes' : 'button-quit-race'}
+              >
+                {!raceDay && <Home className="size-4" />}
+                {raceDay ? 'Retire' : 'Quit race'}
+              </button>
             </div>
           </div>
         )}
@@ -2806,31 +2721,6 @@ export default function Game() {
             >
               DNF
             </motion.div>
-          </div>
-        )}
-
-        {/* Pause Overlay */}
-        {isPaused && !isGpRace && (
-          <div className={cn("inset-0 bg-black/80 flex items-center justify-center", isQuickRace ? "fixed z-40 text-white" : "absolute z-50")}>
-            <div className="text-center space-y-6">
-              <div className="text-4xl font-bold">PAUSED</div>
-              <button
-                onClick={() => setIsPaused(false)}
-                className="bg-green-600 text-white px-8 py-4 rounded-lg font-bold text-xl hover:bg-green-500 transition-all flex items-center gap-2 mx-auto"
-                data-testid="button-resume"
-              >
-                <Play className="w-6 h-6" />
-                Resume
-              </button>
-              <button
-                onClick={quitToPaddock}
-                className="bg-secondary text-secondary-foreground px-6 py-2 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center gap-2 mx-auto"
-                data-testid="button-quit-race"
-              >
-                <Home className="w-4 h-4" />
-                Quit Race
-              </button>
-            </div>
           </div>
         )}
 
@@ -2920,387 +2810,8 @@ export default function Game() {
             </div>
           </div>
         )}
-    </>
-  );
-
-  // Desktop and laptop browsers: two-pane HUD fed the same state as the phone stack below.
-  const desktopSectorGrid = !isGpRace && !isQuickRace ? (
-    <SectorProgressGrid
-      className="my-0 max-w-none"
-      cellMax={22}
-      largeTenCol={gridLargeTenCol}
-      progress={progress}
-      raceLength={raceLength}
-      sectorResults={lapResults}
-      rivalProgress={botProgress}
-      rivalSectorResults={botLapResults}
-      showRival={raceMode === 'bot' && !isPracticeMode}
-      currentSectorRed={currentSectorRed}
-      layout={gridLayout}
-      labelRight={`${(effectiveSimMode || (isPracticeMode && !isGrandPrix)) ? 'Limits' : 'Warnings'}: ${mistakes}`}
-      labelRightClassName={cn(mistakes > 0 && 'text-red-500')}
-      rivalLabel="BOT"
-    />
-  ) : null;
-  const modeBadge = (isPreSeasonTesting || isGpRace || isQuickRace) ? null
-    : isGrandPrix && grandPrixPhase === 'rw_practice' ? <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">PRACTICE</span>
-    : isGrandPrix && grandPrixPhase === 'rw_qualifying' ? <span className="text-xs text-white px-2 py-0.5 rounded" style={{ backgroundColor: '#f59e0b' }}>QUALIFYING</span>
-    : daily ? <span className="text-xs bg-amber-400 text-black px-2 py-0.5 rounded">DAILY GP</span>
-    : isPracticeMode ? <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">PRACTICE</span>
-    : <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">RACE</span>;
-  const desktopLevelLabel = DRIVERS.find(d => d.difficulty === dynamicDifficultyDisplay)?.label || 'Karting';
-  const desktopSubline = isPreSeasonTesting ? (
-    <span style={{ color: purpleLapLit && !showPenalty ? '#9333ea' : (LOCKED_LEVEL_COLORS[dynamicDifficultyDisplay] ?? '#22c55e') }}>
-      {purpleLapLit && !showPenalty ? 'ALL PURPLE' : desktopLevelLabel}
-    </span>
-  ) : (isGrandPrix && grandPrixPhase === 'rw_practice') ? (
-    <span style={{ color: LOCKED_LEVEL_COLORS[dynamicDifficultyDisplay] ?? '#22c55e' }}>{desktopLevelLabel}</span>
-  ) : undefined;
-  const handleStripKey = (key: KeyStripKey) => {
-    if (isPaused || inputLocked) return;
-    if (key === 'Enter') {
-      if (answer) handleSubmit();
-      return;
-    }
-    playKeypadClick();
-    setAnswer(prev => (key === 'Backspace' ? prev.slice(0, -1) : prev + key));
-  };
-  // Team radio: typed digits over the revealed answer's ghost digits, between flashes only.
-  const radioDigits = revealedAnswer !== null && feedback === 'idle' ? ghostDigits(answer, revealedAnswer) : null;
-  const keyStrip = (
-    <KeyStrip
-      appearance={isQuickRace ? 'focus' : 'race'}
-      onKey={handleStripKey}
-      pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
-      disabled={isPaused || inputLocked}
-      submitDisabled={!answer}
-    />
-  );
-  const keypadProps: RaceKeypadProps = {
-    onDigit: digit => setAnswer(prev => prev + digit),
-    onDelete: () => setAnswer(prev => prev.slice(0, -1)),
-    onSubmit: () => handleSubmit(),
-    disabled: isPaused,
-    locked: inputLocked,
-    canSubmit: !!answer,
-  };
-
-  return (
-    <GameLayout
-      trackName={selectedCircuit?.name || ""}
-      lockViewport
-      hideGarageButton
-      wideContent={isDesktop}
-      hideHeader={isGpRace || isQuickRace}
-      shellStyle={isQuickRace ? FOCUS_SHELL : isGpRace ? {
-        backgroundColor: gpRaceFlash ? GP_RACE_FLASH[gpRaceFlash] : '#ffffff',
-        transition: 'background-color 80ms linear',
-      } : undefined}
-      headerRight={(isPracticeMode && !isGrandPrix) ? (
-        <button
-          onClick={() => {
-            const lastEnd = pstStintsRef.current.length > 0
-              ? pstStintsRef.current[pstStintsRef.current.length - 1].endIndex
-              : 0;
-            pstStintsRef.current.push({ startIndex: lastEnd, endIndex: lapResults.length, time: elapsedTime });
-            setPstSessionLog(true);
-          }}
-          className="px-5 py-1.5 bg-black text-white text-sm font-bold rounded-lg border-2 border-white hover:bg-gray-800 transition-colors uppercase tracking-wider"
-          style={{ fontFamily: 'Oxanium, sans-serif' }}
-          data-testid="button-box-header"
-        >
-          BOX
-        </button>
-      ) : undefined}>
-      {isQuickRace ? (
-        <QuickRaceScreen
-          desktop={isDesktop}
-          circuit={gp.name}
-          clock={formatTime(elapsedTime)}
-          onPause={() => setIsPaused(true)}
-          question={question?.display ?? ''}
-          answer={answer}
-          feedback={feedback}
-          radio={radioDigits}
-          raceLength={raceLength}
-          player={lapResults}
-          bot={botLapResults}
-          currentSectorRed={currentSectorRed}
-          mistakes={mistakes}
-          keypad={isDesktop ? keyStrip : <RaceKeypad {...keypadProps} appearance="focus" />}
-        >
-          {raceOverlays}
-        </QuickRaceScreen>
-      ) : isDesktop ? (
-        <DesktopRaceScreen
-          flashWhite={isGpRace && !!gpRaceFlash}
-          topInset={isGpRace}
-          topLeft={modeBadge ? <div className="text-sm font-medium">{modeBadge}</div> : null}
-          topRight={
-            <div className="flex items-center gap-4">
-              <HudClock
-                clock={formatTime(elapsedTime)}
-                clockClassName={cn(isGpRace && gpRaceFlash && "text-white")}
-                subline={desktopSubline}
-                align="end"
-              />
-              {!isPracticeMode && !isGpRace && <HudPauseButton onPause={() => setIsPaused(true)} />}
-            </div>
-          }
-          center={
-            <QuestionPane
-              questionDisplay={question?.display ?? ''}
-              answerDisplay={answer || (selectedCircuit?.type === 'Variables' ? "X=" : "0")}
-              feedback={feedback}
-              radio={radioDigits}
-              penaltyFlash={showFiveSecPenalty ? '+5s' : null}
-              flashWhite={isGpRace && !!gpRaceFlash}
-              between={desktopSectorGrid}
-              status={{
-                showFinalLap,
-                onFinalLapDone: () => setShowFinalLap(false),
-              }}
-            />
-          }
-          bottomCenter={keyStrip}
-          bottomRight={powerUpsEnabled ? (
-            <div className="flex flex-col items-end gap-2 w-[clamp(240px,calc(var(--stage-w)*0.22),360px)]">
-              <HudMessages boost={showBoostMessage} aero={showAeroMessage} botFrozen={botFrozen} />
-              <PowerUpControls
-                enabled
-                pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
-                aero={{
-                  available: aeroAvailable,
-                  active: aeroActive,
-                  disabled: !aeroAvailable || aeroActive || isPaused,
-                  onActivate: handleAero,
-                }}
-                overtake={{
-                  available: overtakeAvailable,
-                  active: overtakeActive,
-                  energy: overtakeEnergy,
-                  disabled: (overtakeEnergy <= 0 && !overtakeActive) || isPaused || (!isPracticeMode && botFinished),
-                  onActivate: handleOvertake,
-                }}
-              />
-            </div>
-          ) : null}
-        >
-          {raceOverlays}
-        </DesktopRaceScreen>
-      ) : (
-      <RacingScreen>
-        {raceOverlays}
-
-        <RacingScreenLeft>
-        {/* Mode badge and controls — Free Practice skips the green pill to keep HUD lighter */}
-        {!isPreSeasonTesting && !isGpRace && (
-          <div className="flex justify-between items-center gap-2 text-sm text-muted-foreground font-medium px-4 py-1 shrink-0">
-            {modeBadge}
-            <div className="flex items-center gap-3">
-              {!isPracticeMode && (
-                <button
-                  onClick={() => setIsPaused(true)}
-                  className="p-1 hover:bg-secondary rounded transition-colors"
-                  data-testid="button-pause"
-                >
-                  <Pause className="w-5 h-5" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Non-race phases size the numbers from this column's own height (cqh) so they never spill onto the grid. */}
-        <RacingScreenColumn className={isGpRace ? "justify-center pt-12" : "[container-type:size]"}>
-          {!isGpRace && <div className="h-[15%] shrink min-h-0" aria-hidden />}
-          {!isGpRace && (
-          <div className="flex items-center gap-2 font-mono font-medium text-primary text-[clamp(1.25rem,2.6dvh,1.75rem)]">
-            <Timer className="w-5 h-5 sm:w-6 sm:h-6" />
-            {formatTime(elapsedTime)}
-          </div>
-          )}
-          
-          {/* Dynamic difficulty indicator for Grand Prix practice (PST shows it above keypad instead) */}
-          {(isGrandPrix && grandPrixPhase === 'rw_practice') && (
-            <div className="text-xs uppercase tracking-wider font-bold mt-1" style={{ fontFamily: 'Oxanium, sans-serif', color: LOCKED_LEVEL_COLORS[dynamicDifficultyDisplay] ?? '#22c55e' }}>
-              {DRIVERS.find(d => d.difficulty === dynamicDifficultyDisplay)?.label || 'Karting'}
-            </div>
-          )}
-
-          {/* Expression and Answer with Penalty Overlay */}
-          <PhoneQuestionPane
-            questionDisplay={question?.display}
-            answerDisplay={answer || (selectedCircuit?.type === 'Variables' ? "X=" : "0")}
-            feedback={feedback}
-            radio={radioDigits}
-            penaltyFlash={showFiveSecPenalty ? '+5s' : null}
-            showFinalLap={showFinalLap}
-            onFinalLapDone={() => setShowFinalLap(false)}
-            raceDay={isGpRace}
-            flashWhite={isGpRace && !!gpRaceFlash}
-          />
-          {ipadLandscape && sectorGrid}
-        </RacingScreenColumn>
-
-        </RacingScreenLeft>
-        {/* Large Keypad with integrated Power-ups row */}
-        <RacingScreenRight>
-          {isGpRace && (
-            <div
-              className={cn(
-                "flex items-center gap-2 font-mono font-medium mb-6",
-                "text-[clamp(1.4rem,3.64dvh,2.275rem)]",
-                gpRaceFlash ? "text-white" : "text-primary"
-              )}
-            >
-              <Timer className="w-5 h-5 sm:w-6 sm:h-6" />
-              {formatTime(elapsedTime)}
-            </div>
-          )}
-          {/* Portrait / phone: grid sits directly above the keypad. iPad landscape moves it to the left pane. */}
-          {!ipadLandscape && sectorGrid}
-
-          {/* Status Messages - floating above keypad */}
-          {powerUpsEnabled && (showBoostMessage || showAeroMessage) && (
-            <div className="flex justify-center mb-2 h-6 w-full max-w-md md:max-w-xl">
-              <div className="flex gap-2 items-center">
-                <AnimatePresence>
-                  {showBoostMessage && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      className={cn(
-                        "text-sm font-bold px-3 py-1 rounded-full",
-                        botFrozen ? "bg-green-500 text-white" : "bg-yellow-500 text-black"
-                      )}
-                    >
-                      {showBoostMessage}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-                <AnimatePresence>
-                  {showAeroMessage && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      className={cn(
-                        "text-sm font-bold px-3 py-1 rounded-full",
-                        showAeroMessage.includes('BOOST') ? "bg-blue-500 text-white" :
-                        showAeroMessage.includes('FAIL') ? "bg-red-500 text-white" :
-                        showAeroMessage.includes('ACTIVE') ? "bg-blue-400 text-white" :
-                        "bg-cyan-500 text-black"
-                      )}
-                    >
-                      {showAeroMessage}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
-          )}
-
-          {isPreSeasonTesting && (
-            <div
-              className="text-xs uppercase tracking-wider text-center mb-1 font-bold"
-              style={{
-                fontFamily: 'Oxanium, sans-serif',
-                color:
-                  purpleLapLit && !showPenalty
-                    ? '#9333ea'
-                    : (LOCKED_LEVEL_COLORS[dynamicDifficultyDisplay] ?? '#22c55e'),
-              }}
-            >
-              {purpleLapLit && !showPenalty
-                ? 'ALL PURPLE'
-                : (DRIVERS.find(d => d.difficulty === dynamicDifficultyDisplay)?.label || 'Karting')}
-            </div>
-          )}
-
-          <RaceKeypad
-            {...keypadProps}
-            // Power-ups row - integrated as extended keypad row
-            topRow={powerUpsEnabled && (
-              <>
-                {/* AERO Button - above 7 */}
-                <button
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    if (!(!aeroAvailable || aeroActive || isPaused)) {
-                      handleAero();
-                    }
-                  }}
-                  disabled={!aeroAvailable || aeroActive || isPaused}
-                  className={cn(
-                    "h-[56px] sm:h-[72px] md:h-[84px] lg:h-[100px] rounded-xl font-bold text-lg sm:text-xl lg:text-2xl transition-all active:scale-95 touch-manipulation select-none",
-                    aeroActive
-                      ? "bg-green-600 text-white shadow-[0_0_20px_rgba(34,197,94,0.7)] animate-pulse"
-                      : aeroAvailable && !isPaused
-                        ? "bg-blue-500 text-white shadow-[0_0_15px_rgba(59,130,246,0.5)] ring-2 ring-yellow-400 animate-pulse"
-                        : "bg-secondary text-secondary-foreground cursor-not-allowed"
-                  )}
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  data-testid="button-aero"
-                >
-                  {aeroActive ? 'ON' : 'AERO'}
-                </button>
-
-                {/* Energy Bar - above 8 */}
-                <div className="h-[56px] sm:h-[72px] md:h-[84px] lg:h-[100px] rounded-xl bg-secondary overflow-hidden relative">
-                  <motion.div
-                    className={cn(
-                      "absolute inset-y-0 left-0 rounded-xl transition-all",
-                      overtakeActive ? "bg-green-400" : "bg-green-500"
-                    )}
-                    animate={{
-                      width: `${overtakeEnergy}%`,
-                      opacity: overtakeActive ? [1, 0.7, 1] : 1
-                    }}
-                    transition={{
-                      width: { duration: 0.1 },
-                      opacity: overtakeActive ? { repeat: Infinity, duration: 0.5 } : { duration: 0 }
-                    }}
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center text-[10px] sm:text-xs lg:text-sm font-bold text-black z-10">
-                    {overtakeEnergy}%
-                  </span>
-                </div>
-
-                {/* OT Button - above 9 */}
-                <button
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    if (!((overtakeEnergy <= 0 && !overtakeActive) || isPaused || (!isPracticeMode && botFinished))) {
-                      handleOvertake();
-                    }
-                  }}
-                  disabled={(overtakeEnergy <= 0 && !overtakeActive) || isPaused || (!isPracticeMode && botFinished)}
-                  className={cn(
-                    "h-[56px] sm:h-[72px] md:h-[84px] lg:h-[100px] rounded-xl font-bold text-lg sm:text-xl lg:text-2xl transition-all active:scale-95 touch-manipulation select-none",
-                    overtakeActive
-                      ? "bg-green-600 text-white shadow-[0_0_20px_rgba(34,197,94,0.7)] animate-pulse"
-                      : overtakeAvailable && !isPaused
-                        ? "bg-green-500 text-white shadow-[0_0_15px_rgba(34,197,94,0.5)]"
-                        : "bg-secondary text-secondary-foreground cursor-not-allowed"
-                  )}
-                  style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  data-testid="button-overtake"
-                >
-                  {overtakeActive ? 'ON' : 'OT'}
-                </button>
-              </>
-            )}
-          />
-        </RacingScreenRight>
-
-      </RacingScreen>
-      )}
-
       {/* The chequered flag sweeps in over the race as it stood; the race report takes over once it covers the screen. */}
       {gameStatus === 'finished' && !finishScreenUp && <FlagSweep soundEnabled={state.soundEnabled} />}
-
-    </GameLayout>
+    </RaceScreen>
   );
 }

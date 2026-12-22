@@ -1,23 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import { GameLayout } from "@/components/layout/GameLayout";
-import { SectorProgressGrid } from "@/components/SectorProgressGrid";
+import { RaceScreen } from "@/components/race/RaceScreen";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
-import { useKeyEcho } from "@/hooks/use-key-echo";
-import type { KeyStripKey } from "@/lib/keyStrip";
-import { DesktopRaceScreen } from "@/components/desktop/DesktopRaceScreen";
-import { HudClock, HudMessages } from "@/components/desktop/RaceHud";
-import { KeyStrip } from "@/components/desktop/KeyStrip";
-import { PowerUpControls } from "@/components/desktop/PowerUpControls";
-import { QuestionPane } from "@/components/desktop/QuestionPane";
 import { announceRewards } from "@/lib/announceRewards";
 import { RaceSetupCard, type SetupRowSpec } from "@/components/setup/RaceSetupCard";
 import { SetupRow } from "@/components/setup/SetupRow";
 import { levelRow, operationRow } from "@/components/setup/setupRows";
 import { useGameState, generateQuestion, type Question, CIRCUITS, DRIVERS, type Circuit, type Driver, getRaceLength, calculateEnergyHarvest, getAeroZones, getCurrentAeroZone, getHarderDifficulty, POSITION_POINTS, type Difficulty, type DifficultyMode, loadDifficultyMode, loadLockedDifficulty, parseDifficulty, LOCKED_LEVEL_COLORS } from "@/lib/gameLogic";
 import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "framer-motion";
-import { Copy, Check, Timer, Delete, Home, Globe, ChevronLeft, Zap } from "lucide-react";
+import { motion } from "framer-motion";
+import { Copy, Check, Home, Globe, ChevronLeft, Zap } from "lucide-react";
 import { usePurchase } from "@/hooks/use-purchase";
 import { Paywall } from "@/components/Paywall";
 
@@ -53,28 +46,6 @@ const getAudioContext = (): AudioContext => {
     audioContext.resume();
   }
   return audioContext;
-};
-
-const playKeypadClick = () => {
-  try {
-    const ctx = getAudioContext();
-    const oscillator = ctx.createOscillator();
-    const gainNode = ctx.createGain();
-
-    oscillator.connect(gainNode);
-    gainNode.connect(ctx.destination);
-
-    oscillator.frequency.value = 600;
-    oscillator.type = 'sine';
-
-    gainNode.gain.setValueAtTime(0.08, ctx.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.04);
-
-    oscillator.start(ctx.currentTime);
-    oscillator.stop(ctx.currentTime + 0.04);
-  } catch (e) {
-    // Silent fail
-  }
 };
 
 const playBeep = (frequency: number = 800, duration: number = 150) => {
@@ -123,9 +94,7 @@ export default function Multiplayer() {
   
   // Game state
   const [gameStatus, setGameStatus] = useState<GameStatus>("lobby");
-  // Desktop and laptop browsers render the two-pane race instead of the phone stack.
   const isDesktop = useLayoutMode() === 'desktop';
-  const keyEcho = useKeyEcho(isDesktop && gameStatus === 'racing');
   // Start on the featured circuit (the track of the day between seasons), read once per visit;
   // the TRACK row can pick any other.
   const [selectedCircuit, setSelectedCircuit] = useState<Circuit | null>(() => {
@@ -147,12 +116,12 @@ export default function Multiplayer() {
   const [elapsedTime, setElapsedTime] = useState(0);
   const sectorBestTimesRef = useRef<Array<{ bestTime: number; holder: 'host' | 'guest' } | null>>([]);
   const [questionAttempts, setQuestionAttempts] = useState(0);
-  const [showFinalLap, setShowFinalLap] = useState(false);
   const [lapResults, setLapResults] = useState<Array<{
     result: 'correct' | 'incorrect';
     speed: 'fast' | 'normal' | 'slow';
     sectorColor: 'green' | 'purple' | 'yellow' | 'red';
     responseTime: number;
+    isBonus?: boolean;
   }>>([]);
   const [raceResult, setRaceResult] = useState<{
     winnerId: string;
@@ -428,7 +397,6 @@ export default function Multiplayer() {
         setLapResults([]);
         sectorBestTimesRef.current = [];
         setQuestionAttempts(0);
-        setShowFinalLap(false);
         setProgress(0);
         setMistakes(0);
         setOpponentProgress(0);
@@ -901,7 +869,7 @@ export default function Multiplayer() {
       // Push two lap result entries when bonus gives a 2-sector jump
       const lapEntry = { result: 'correct' as const, speed, sectorColor, responseTime };
       if (hasBonus && actualGain === 2) {
-        setLapResults(prev => [...prev, lapEntry, { ...lapEntry }]);
+        setLapResults(prev => [...prev, lapEntry, { ...lapEntry, isBonus: true }]);
       } else {
         setLapResults(prev => [...prev, lapEntry]);
       }
@@ -957,9 +925,6 @@ export default function Multiplayer() {
           }));
         }
       } else {
-        if (newProgress === raceLength - 1) {
-          setShowFinalLap(true);
-        }
         safeTimeout(() => {
           setFeedback("idle");
           setAnswer("");
@@ -1099,30 +1064,6 @@ export default function Multiplayer() {
       }
     }
   };
-
-  // Physical keyboard, mirroring Game.tsx: digits, Backspace, Enter, `-` aero, `+` / `=` / `\\` overtake.
-  // Re-subscribed each render so the handler always sees current state. No effect on rendering.
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (gameStatus !== 'racing' || feedback !== 'idle') return;
-      if (e.key.length === 1 && e.key >= '0' && e.key <= '9') {
-        setAnswer(prev => prev + e.key);
-      } else if (e.key === 'Backspace') {
-        setAnswer(prev => prev.slice(0, -1));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (answer) handleSubmit();
-      } else if (e.key === 'Clear' || e.key === '-') {
-        e.preventDefault();
-        if (isAeroAvailable && !aeroActive) activateAero();
-      } else if (e.key === '\\' || e.key === '+' || e.key === '=') {
-        e.preventDefault();
-        if (overtakeActive || canActivateOvertake) activateOvertake();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  });
 
   const formatTime = (ms: number) => {
     const minutes = Math.floor(ms / 60000);
@@ -1605,372 +1546,50 @@ export default function Multiplayer() {
       ? overtakeQuestion
       : questions[currentQuestionIndex];
 
-    if (isDesktop) {
-      const handleStripKey = (key: KeyStripKey) => {
-        if (feedback !== 'idle') return;
-        if (key === 'Enter') {
-          if (answer && currentQuestion) handleSubmit();
-          return;
-        }
-        playKeypadClick();
-        setAnswer(prev => (key === 'Backspace' ? prev.slice(0, -1) : prev + key));
-      };
-      return (
-        <GameLayout trackName={selectedCircuit?.name || ""} lockViewport wideContent>
-          <DesktopRaceScreen
-            topLeft={
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <span className="text-xs bg-purple-600 text-white px-2 py-0.5 rounded">MULTIPLAYER</span>
-                {connectionLost && (
-                  <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded animate-pulse">DISCONNECTED</span>
-                )}
-                {opponentDisconnected && !connectionLost && (
-                  <span className="text-xs bg-orange-500 text-white px-2 py-0.5 rounded">OPP LEFT</span>
-                )}
-              </div>
-            }
-            topRight={
-              <HudClock
-                clock={formatTime(elapsedTime)}
-                subline={<span style={{ color: difficultyColor }}>{difficultyLabel}</span>}
-                align="end"
-              />
-            }
-            center={
-              <QuestionPane
-                questionDisplay={currentQuestion ? currentQuestion.display : "..."}
-                answerDisplay={answer || (selectedOperation === 'Variables' ? "X=" : "0")}
-                feedback={feedback}
-                penaltyFlash={showPenaltyText}
-                between={
-              <SectorProgressGrid
-                className="my-0 max-w-none"
-                cellMax={22}
-                progress={progress}
-                raceLength={raceLength}
-                sectorResults={lapResults}
-                rivalProgress={opponentProgress}
-                rivalSectorResults={opponentSectorColors.map((c) => ({
-                  sectorColor: (['purple', 'green', 'yellow', 'red'].includes(c)
-                    ? c
-                    : 'yellow') as 'purple' | 'green' | 'yellow' | 'red',
-                }))}
-                showRival
-                layout="dual"
-                labelRight={`Limits: ${mistakes}`}
-                labelRightClassName={cn(mistakes > 0 && 'text-red-500')}
-                rivalLabel={opponentName ? opponentName.slice(0, 3).toUpperCase() : 'OPP'}
-              />
-                }
-                status={{
-                  showFinalLap,
-                  onFinalLapDone: () => setShowFinalLap(false),
-                }}
-              />
-            }
-            bottomCenter={
-              <KeyStrip
-                onKey={handleStripKey}
-                pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
-                disabled={feedback !== 'idle'}
-                submitDisabled={!answer || !currentQuestion}
-              />
-            }
-            bottomRight={
-              <div className="flex flex-col items-end gap-2 w-[clamp(240px,calc(var(--stage-w)*0.22),360px)]">
-                <HudMessages boost={powerUpsEnabled ? showBoostMessage : null} aero={powerUpsEnabled ? showAeroMessage : null} />
-                <PowerUpControls
-                  enabled
-                  pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
-                  aero={{
-                    available: isAeroAvailable,
-                    active: aeroActive,
-                    disabled: !powerUpsEnabled || !isAeroAvailable || aeroActive,
-                    onActivate: activateAero,
-                  }}
-                  overtake={{
-                    available: canActivateOvertake,
-                    active: overtakeActive,
-                    energy: overtakeEnergy,
-                    disabled: !powerUpsEnabled || (!overtakeActive && !canActivateOvertake),
-                    onActivate: activateOvertake,
-                  }}
-                />
-              </div>
-            }
-          />
-        </GameLayout>
-      );
-    }
-
     return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport>
-        <div className="flex-1 flex flex-col w-full overflow-hidden relative min-h-0">
-          {/* Header */}
-          <div className="flex justify-between items-center text-sm text-muted-foreground font-medium px-4 py-1">
-            <span className="text-xs bg-purple-600 text-white px-2 py-0.5 rounded">MULTIPLAYER</span>
-            {connectionLost && (
-              <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded animate-pulse">DISCONNECTED</span>
-            )}
-            {opponentDisconnected && !connectionLost && (
-              <span className="text-xs bg-orange-500 text-white px-2 py-0.5 rounded">OPP LEFT</span>
-            )}
-          </div>
-
-          <div className="flex-1 flex flex-col items-center min-h-0 px-4">
-            <div className="shrink-0 h-[15%]" aria-hidden />
-            <div className="flex items-center gap-2 font-mono font-medium text-primary text-[clamp(1.25rem,2.6dvh,1.75rem)]">
-              <Timer className="w-5 h-5 sm:w-6 sm:h-6" />
-              {formatTime(elapsedTime)}
-            </div>
-
-            {/* Difficulty label - mirrors server-authoritative difficulty */}
-            <div
-              className="text-xs uppercase tracking-wider font-bold text-center py-1 shrink-0 mt-1 w-full"
-              style={{ fontFamily: 'Oxanium, sans-serif', color: difficultyColor }}
-            >
-              {difficultyLabel}
-            </div>
-
-            <div className="relative mt-6 sm:mt-8">
-              <div className="font-bold tracking-tight leading-none text-center px-2 max-w-full text-[clamp(2.75rem,7.6dvh,4.75rem)]">
-                {currentQuestion ? currentQuestion.display : "..."}
-              </div>
-
-              <div
-                className={cn(
-                  "font-bold min-w-[80px] text-center leading-none -mt-2 text-[clamp(2.75rem,7.6dvh,4.75rem)]",
-                  feedback === "idle" && "text-muted-foreground/50",
-                  feedback === "correct" && "text-green-600",
-                  feedback === "incorrect" && "text-red-600"
-                )}
-              >
-                {answer || (selectedOperation === 'Variables' ? "X=" : "0")}
-              </div>
-
-              <AnimatePresence>
-                {showPenaltyText && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: [1, 0.2, 1, 0.2, 1], scale: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.8 }}
-                    className="absolute inset-0 flex items-center justify-center z-10"
-                  >
-                    <span
-                      className="font-bold text-red-600 text-[clamp(1.75rem,4.5dvh,2.75rem)]"
-                      style={{ fontFamily: 'Oxanium, sans-serif' }}
-                    >
-                      {showPenaltyText}
-                    </span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <div className="h-11 shrink-0 flex items-center justify-center mt-3">
-              <AnimatePresence mode="wait">
-                {showFinalLap ? (
-                  <motion.div
-                    key="final-lap"
-                    initial={{ opacity: 1 }}
-                    animate={{ opacity: [1, 0.2, 1] }}
-                    transition={{ duration: 0.28, repeat: 2 }}
-                    onAnimationComplete={() => setShowFinalLap(false)}
-                    className="text-white px-3 py-0.5 rounded-lg font-bold text-xs bg-red-600 uppercase tracking-widest"
-                    style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  >
-                    FINAL LAP
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-end items-center px-4 min-h-0 pb-11 shrink-0">
-            <SectorProgressGrid
-              className="my-0 mb-1"
-              progress={progress}
-              raceLength={raceLength}
-              sectorResults={lapResults}
-              rivalProgress={opponentProgress}
-              rivalSectorResults={opponentSectorColors.map((c) => ({
-                sectorColor: (['purple', 'green', 'yellow', 'red'].includes(c)
-                  ? c
-                  : 'yellow') as 'purple' | 'green' | 'yellow' | 'red',
-              }))}
-              showRival
-              layout="dual"
-              labelRight={`Limits: ${mistakes}`}
-              labelRightClassName={cn(mistakes > 0 && 'text-red-500')}
-              rivalLabel={opponentName ? opponentName.slice(0, 3).toUpperCase() : 'OPP'}
-            />
-
-            {/* Status Messages - floating above keypad */}
-            {powerUpsEnabled && (showBoostMessage || showAeroMessage) && (
-              <div className="flex justify-center mb-2 h-6 w-full max-w-md md:max-w-xl">
-                <div className="flex gap-2 items-center">
-                  <AnimatePresence>
-                    {showBoostMessage && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.8 }}
-                        className="text-sm font-bold px-3 py-1 rounded-full bg-yellow-500 text-black"
-                      >
-                        {showBoostMessage}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                  <AnimatePresence>
-                    {showAeroMessage && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.8 }}
-                        className={cn(
-                          "text-sm font-bold px-3 py-1 rounded-full",
-                          showAeroMessage.includes('BOOST') ? "bg-blue-500 text-white" :
-                          showAeroMessage.includes('ACTIVE') ? "bg-blue-400 text-white" :
-                          "bg-cyan-500 text-black"
-                        )}
-                      >
-                        {showAeroMessage}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-2 w-full max-w-md md:max-w-xl">
-              {/* Power-ups row - integrated as top keypad row */}
-              {/* Power-ups always visible; disabled when toggled off */}
-                  {/* AERO Button */}
-                  <button
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      if (isAeroAvailable && !aeroActive) {
-                        activateAero();
-                      }
-                    }}
-                    disabled={!powerUpsEnabled || !isAeroAvailable || aeroActive}
-                    className={cn(
-                      "h-[56px] sm:h-[72px] md:h-[84px] rounded-xl font-bold text-lg sm:text-xl transition-all active:scale-95 touch-manipulation select-none",
-                      aeroActive
-                        ? "bg-green-600 text-white shadow-[0_0_20px_rgba(34,197,94,0.7)] animate-pulse"
-                        : isAeroAvailable
-                          ? "bg-blue-500 text-white shadow-[0_0_15px_rgba(59,130,246,0.5)] ring-2 ring-yellow-400 animate-pulse"
-                          : "bg-secondary text-secondary-foreground cursor-not-allowed"
-                    )}
-                    style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  >
-                    {aeroActive ? 'ON' : 'AERO'}
-                  </button>
-
-                  {/* Energy Bar */}
-                  <div className="h-[56px] sm:h-[72px] md:h-[84px] rounded-xl bg-secondary overflow-hidden relative">
-                    <motion.div
-                      className={cn(
-                        "absolute inset-y-0 left-0 rounded-xl transition-all",
-                        overtakeActive ? "bg-green-400" : "bg-green-500"
-                      )}
-                      animate={{
-                        width: `${overtakeEnergy}%`,
-                        opacity: overtakeActive ? [1, 0.7, 1] : 1
-                      }}
-                      transition={{
-                        width: { duration: 0.1 },
-                        opacity: overtakeActive ? { repeat: Infinity, duration: 0.5 } : { duration: 0 }
-                      }}
-                    />
-                    <span className="absolute inset-0 flex items-center justify-center text-[10px] sm:text-xs font-bold text-black z-10">
-                      {overtakeEnergy}%
-                    </span>
-                  </div>
-
-                  {/* OT Button */}
-                  <button
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      if (overtakeActive || canActivateOvertake) {
-                        activateOvertake();
-                      }
-                    }}
-                    disabled={!powerUpsEnabled || (!overtakeActive && !canActivateOvertake)}
-                    className={cn(
-                      "h-[56px] sm:h-[72px] md:h-[84px] rounded-xl font-bold text-lg sm:text-xl transition-all active:scale-95 touch-manipulation select-none",
-                      overtakeActive
-                        ? "bg-green-600 text-white shadow-[0_0_20px_rgba(34,197,94,0.7)] animate-pulse"
-                        : canActivateOvertake
-                          ? "bg-green-500 text-white shadow-[0_0_15px_rgba(34,197,94,0.5)]"
-                          : "bg-secondary text-secondary-foreground cursor-not-allowed"
-                    )}
-                    style={{ fontFamily: 'Oxanium, sans-serif' }}
-                  >
-                    {overtakeActive ? 'ON' : 'OT'}
-                  </button>
-
-              {/* Regular keypad buttons */}
-              {[7, 8, 9, 4, 5, 6, 1, 2, 3].map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    if (feedback === "idle") {
-                      playKeypadClick();
-                      setAnswer(prev => prev + num.toString());
-                    }
-                  }}
-                  className="h-[56px] sm:h-[72px] md:h-[84px] rounded-xl text-2xl sm:text-3xl md:text-4xl font-bold transition-colors active:scale-95 bg-secondary text-secondary-foreground hover:bg-secondary/80 touch-manipulation select-none web-hover-darken"
-                >
-                  {num}
-                </button>
-              ))}
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  if (feedback === "idle") {
-                    playKeypadClick();
-                    setAnswer(prev => prev.slice(0, -1));
-                  }
-                }}
-                className="h-[56px] sm:h-[72px] md:h-[84px] rounded-xl bg-muted text-muted-foreground font-bold hover:bg-muted/80 transition-colors active:scale-95 flex items-center justify-center touch-manipulation select-none web-hover-darken"
-              >
-                <Delete className="w-6 h-6 sm:w-8 sm:h-8" />
-              </button>
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  if (feedback === "idle") {
-                    playKeypadClick();
-                    setAnswer(prev => prev + "0");
-                  }
-                }}
-                className="h-[56px] sm:h-[72px] md:h-[84px] rounded-xl text-2xl sm:text-3xl md:text-4xl font-bold transition-colors active:scale-95 bg-secondary text-secondary-foreground hover:bg-secondary/80 touch-manipulation select-none web-hover-darken"
-              >
-                0
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSubmit()}
-                disabled={!answer || feedback !== "idle" || !currentQuestion}
-                className={cn(
-                  "h-[56px] sm:h-[72px] md:h-[84px] rounded-xl text-xl sm:text-2xl font-bold transition-colors active:scale-95 flex items-center justify-center touch-manipulation select-none",
-                  answer && feedback === "idle" && currentQuestion
-                    ? "bg-green-600 text-white hover:bg-green-500"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                <Check className="w-6 h-6 sm:w-8 sm:h-8" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </GameLayout>
+      <RaceScreen
+        mode="multiplayer"
+        desktop={isDesktop}
+        circuit={selectedCircuit?.name ?? ""}
+        elapsedTime={elapsedTime}
+        question={currentQuestion?.display ?? "..."}
+        answer={answer}
+        setAnswer={setAnswer}
+        onSubmit={handleSubmit}
+        disabled={!currentQuestion || progress >= raceLength}
+        feedback={feedback}
+        raceLength={raceLength}
+        player={lapResults}
+        currentSectorRed={state.simMode && questionAttempts > 0 && feedback !== "correct"}
+        mistakes={mistakes}
+        penalty={showPenaltyText}
+        level={difficultyLabel}
+        lockedLevel={difficultyMode === "locked"}
+        duel={{
+          playerName: playerName.trim() || "You",
+          opponentName: opponentName || "Opponent",
+          progress: opponentProgress,
+          mistakes: opponentMistakes,
+          colors: opponentSectorColors,
+          advanceOnMiss: !state.simMode,
+          status: connectionLost ? "Disconnected" : opponentDisconnected ? "Opponent left" : undefined,
+        }}
+        powerUps={powerUpsEnabled ? {
+          aero: {
+            active: aeroActive,
+            disabled: !isAeroAvailable || aeroActive,
+            onActivate: activateAero,
+            message: showAeroMessage,
+          },
+          overtake: {
+            active: overtakeActive,
+            energy: overtakeEnergy,
+            disabled: !overtakeActive && !canActivateOvertake,
+            onActivate: activateOvertake,
+            message: showBoostMessage,
+          },
+        } : undefined}
+      />
     );
   }
 

@@ -4,8 +4,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Keep these as variables so the flashcard screens can follow the device
-   without changing the race palette or starting lights. */
+/* Keep these as variables so flashcards and the racing HUD follow the device
+   without changing the menu, starting lights or finish palette. */
 @theme {
   --color-radio: #2563eb;
   --color-flash-page: #f8f8fa;
@@ -143,51 +143,6 @@ body {
   0% { opacity: 1; }
   50% { opacity: 0.5; }
   100% { opacity: 1; }
-}
-
-/*
- * Wider than a phone: keep the nailed portrait stack (grid under the numbers)
- * in a phone-width column. Do not split into landscape-left / landscape-right.
- * Viewports under 640px are untouched.
- */
-@media (min-width: 640px) {
-  .racing-screen {
-    max-width: 438px;
-    width: 100%;
-    margin-inline: auto;
-  }
-  .racing-screen .landscape-right {
-    justify-content: flex-end !important;
-  }
-  .racing-screen .landscape-right .grid.grid-cols-3 > * {
-    height: 56px !important;
-  }
-}
-
-/*
- * iPad landscape only (index.html stamps data-ipad-scale on iPad): split the racing
- * screen into two panes — timer, question, answer and grid on the left, keypad on the
- * right — so the HUD uses the width instead of sitting in a phone column. Phones, the
- * web app and iPad portrait keep the stacked layout above.
- */
-@media (orientation: landscape) {
-  html[data-ipad-scale] .racing-screen {
-    max-width: none;
-    flex-direction: row;
-    align-items: stretch;
-  }
-  html[data-ipad-scale] .racing-screen .landscape-left {
-    flex: 1 1 0%;
-    min-width: 0;
-  }
-  html[data-ipad-scale] .racing-screen .landscape-right {
-    flex: 0 0 46%;
-    justify-content: center !important;
-    padding-bottom: 0;
-  }
-  html[data-ipad-scale] .racing-screen .landscape-right .grid.grid-cols-3 > * {
-    height: 76px !important;
-  }
 }
 
 /*
