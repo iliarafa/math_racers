@@ -1,62 +1,252 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, LockKeyhole } from "lucide-react";
 import { GameLayout } from "@/components/layout/GameLayout";
-import { useGameState } from "@/lib/gameLogic";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem } from "@/components/ui/select";
+import { Trigger as SeasonTrigger } from "@radix-ui/react-select";
+import { useGameState, type GameState } from "@/lib/gameLogic";
 import { DRIVER_PROFILES } from "@/lib/driverProfiles";
 import { CURRENT_ROUND, CURRENT_SEASON, calendarRound, isRoundOpen } from "@/lib/seasonCalendar";
 import { CHAMPIONSHIP_POINTS_BY_TIER as POINTS } from "@/lib/championship";
-import { BADGES, SEASON_ROUNDS, seasonSlots, trophyCode, type Trophy } from "@/lib/trophies";
-import { BadgeTile } from "@/components/BadgeTile";
+import { BADGES, seasonSlots, trophyCode, type Trophy } from "@/lib/trophies";
 import { TrophyCupSvg } from "@/components/TrophyArtwork";
 import { DailyStreakCard } from "@/components/DailyStreakCard";
 import { GrowthPanel } from "@/components/GrowthPanel";
-import { TIER_COLORS } from "@/components/RewardStrip";
-import { cn } from "@/lib/utils";
+import "./TrophyCabinet.css";
 
-const OXANIUM = { fontFamily: 'Oxanium, sans-serif' } as const;
+const TABS = ["Season", "Badges", "Growth"] as const;
+const TIER_GOALS = [
+  ["gold", "Take pole and win"],
+  ["silver", "Beat the bot"],
+  ["bronze", "Finish Race Day"],
+] as const;
 
-function SectionTitle({ children, aside }: { children: string; aside?: ReactNode }) {
+function SeasonPoints({ earned, current }: { earned: Trophy[]; current: boolean }) {
+  const total = earned.reduce((sum, trophy) => sum + POINTS[trophy.tier], 0);
   return (
-    <div className="flex items-baseline justify-between mb-3 pb-2">
-      <h2 className="text-xs font-bold tracking-widest uppercase text-white/40">{children}</h2>
-      {aside && <span className="text-xs text-white/40 font-mono">{aside}</span>}
-    </div>
+    <Dialog>
+      <DialogTrigger className="cabinet-link" data-testid="season-points">
+        Season points <ChevronRight size={16} />
+      </DialogTrigger>
+      <DialogContent className="cabinet-dialog" aria-describedby={undefined}>
+        <DialogTitle>Season points</DialogTitle>
+        <p className="text-3xl font-bold">{total} pts</p>
+        {TIER_GOALS.map(([tier, goal]) => (
+          <div key={tier} className="flex items-center gap-2 text-sm">
+            <TrophyCupSvg tier={tier} />
+            <div className="flex-1">
+              <strong data-tier={tier} className="capitalize">{tier}</strong>
+              <p className="text-xs text-white/75">{goal}</p>
+            </div>
+            <span>{earned.filter(t => t.tier === tier).length} × {POINTS[tier]} pts</span>
+          </div>
+        ))}
+        {current && <Link href="/championship" className="cabinet-cta">Standings <ChevronRight size={17} /></Link>}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function TrophyTile({ round, trophy, current }: { round: number; trophy?: Trophy; current: boolean }) {
-  if (!trophy) {
-    return (
-      <div
-        className={cn(
-          'aspect-square rounded-lg border bg-white/[0.04] flex flex-col items-center justify-center',
-          current ? 'border-dashed border-white/40' : 'border-white/10'
+function Showcase({ trophy, earned, select, close }: {
+  trophy: Trophy;
+  earned: Trophy[];
+  select: (round: number) => void;
+  close: () => void;
+}) {
+  const canBrowse = earned.length > 1;
+  const canRace = trophy.season === CURRENT_SEASON && isRoundOpen(trophy.round);
+  const step = (direction: number) => {
+    const index = earned.indexOf(trophy);
+    select(earned[(index + direction + earned.length) % earned.length].round);
+  };
+  return (
+    <div className="cabinet-showcase" data-testid="trophy-showcase" data-tier={trophy.tier}
+      onKeyDown={event => {
+        if (event.key === "Escape") close();
+        if (canBrowse && event.key === "ArrowLeft") step(-1);
+        if (canBrowse && event.key === "ArrowRight") step(1);
+      }}>
+      <div className="cabinet-spotlight">
+        {canBrowse && (
+          <button type="button" aria-label="Previous trophy" onClick={() => step(-1)}>
+            <ChevronLeft />
+          </button>
         )}
-        style={OXANIUM}
-        data-testid={`trophy-slot-${round}`}
-      >
-        <span className="text-[10px] font-bold text-white/50">R{round}</span>
-        {current && <span className="mt-0.5 text-[7px] uppercase tracking-widest text-white/50">This week</span>}
+        <TrophyCupSvg tier={trophy.tier} className="cabinet-cup" showcase />
+        {canBrowse && (
+          <button type="button" aria-label="Next trophy" onClick={() => step(1)}>
+            <ChevronRight />
+          </button>
+        )}
       </div>
-    );
-  }
-  const color = TIER_COLORS[trophy.tier];
-  return (
-    <div
-      className="aspect-square rounded-lg flex flex-col items-center justify-center gap-0.5 px-0.5"
-      style={{ ...OXANIUM, backgroundColor: `${color}1f`, border: `1px solid ${color}80` }}
-      title={`${trophy.name} · ${trophy.tier} · ${trophy.operation}`}
-      data-testid={`trophy-slot-${round}`}
-      data-tier={trophy.tier}
-    >
-      <TrophyCupSvg tier={trophy.tier} className="w-8 h-8 min-h-0" />
-      <span className="text-[10px] font-bold uppercase tracking-wider leading-tight text-center" style={{ color }}>{trophyCode(trophy)}</span>
+      <div aria-live="polite" aria-atomic="true">
+        <h2>{trophy.name}</h2>
+        <p>{trophy.tier} · {POINTS[trophy.tier]} pts · {trophy.operation}</p>
+      </div>
+      <div className="cabinet-actions">
+        <button type="button" autoFocus className="cabinet-cta" onClick={close}>All rounds</button>
+        {canRace && <Link href={`/game/grand-prix?round=${trophy.round}`} className="cabinet-link">Race again <ChevronRight size={16} /></Link>}
+      </div>
     </div>
   );
 }
 
-/** The trophy cabinet: the daily streak, this season's weekends, badges and fact growth. Opening it marks rewards seen. */
+function BadgeCollection({ earned }: { earned: string[] }) {
+  const unlocked = BADGES.filter(b => earned.includes(b.id));
+  const [selected, setSelected] = useState(unlocked[0] ?? BADGES[0]);
+  return (
+    <>
+      <div className="cabinet-meta">
+        <span><strong>{unlocked.length}</strong> / {BADGES.length} badges</span>
+      </div>
+      <div className="cabinet-grid cabinet-badges">
+        {BADGES.map(badge => {
+          const won = earned.includes(badge.id);
+          return (
+            <button type="button" key={badge.id} data-testid={`badge-${badge.id}`}
+              aria-label={`${badge.label} · ${won ? "Earned" : "Locked"}`} aria-pressed={badge === selected}
+              onClick={() => setSelected(badge)}>
+              <span className="cabinet-crest" data-earned={won}>{badge.glyph}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="cabinet-caption" aria-live="polite">
+        <div>
+          <h2>{selected.label} <small>{earned.includes(selected.id) ? "Earned" : "Locked"}</small></h2>
+          <p>{selected.blurb}</p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Cabinet({ state, profile }: { state: GameState; profile: string }) {
+  const [tab, setTab] = useState<typeof TABS[number]>("Season");
+  const [season, setSeason] = useState(CURRENT_SEASON);
+  const [round, setRound] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const gridFocus = useRef<HTMLButtonElement>(null);
+  const current = season === CURRENT_SEASON;
+  const earlier = Array.from(new Set(state.trophies.map(t => t.season).filter(year => year !== CURRENT_SEASON))).sort((a, b) => b - a);
+  // Past seasons retain the trophies actually earned, independent of today's calendar.
+  const slots = current ? seasonSlots(state.trophies, season) : state.trophies
+    .filter(t => t.season === season).sort((a, b) => a.round - b.round)
+    .map(trophy => ({ round: trophy.round, trophy }));
+  const earned = slots.flatMap(slot => slot.trophy ? [slot.trophy] : []);
+  const latest = earned.reduce<Trophy | undefined>((last, t) => !last || t.at > last.at ? t : last, undefined);
+  const selected = slots.find(slot => slot.round === (round ?? latest?.round ?? CURRENT_ROUND))
+    ?? slots.find(slot => isRoundOpen(slot.round)) ?? slots[0];
+  const trophy = selected?.trophy;
+  const closeShowcase = () => {
+    setExpanded(false);
+    requestAnimationFrame(() => gridFocus.current?.focus({ preventScroll: true }));
+  };
+
+  return (
+    <div className="cabinet">
+      <header>
+        {expanded ? (
+          <button type="button" className="cabinet-back" aria-label="Back to season grid" onClick={closeShowcase}>
+            <ChevronLeft />
+          </button>
+        ) : (
+          <Link href="/garage" className="cabinet-back" aria-label="Back to Garage" data-testid="button-back">
+            <ChevronLeft />
+          </Link>
+        )}
+        <div className="cabinet-profile">
+          {profile}
+          {tab === "Season" && (
+            <>
+              <span>·</span>
+              {earlier.length === 0 ? season : (
+                <Select value={String(season)} onValueChange={year => {
+                  setSeason(Number(year));
+                  setRound(null);
+                  setExpanded(false);
+                }}>
+                  <SeasonTrigger aria-label={`Season ${season}`}>{season} <ChevronDown size={14} /></SeasonTrigger>
+                  <SelectContent className="cabinet-years" collisionPadding={12}>
+                    {[CURRENT_SEASON, ...earlier].map(year => <SelectItem key={year} value={String(year)}>{year}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
+            </>
+          )}
+        </div>
+        <h1>Trophies</h1>
+        <div className="cabinet-tabs" role="group" aria-label="Collection">
+          {TABS.map(name => (
+            <button type="button" key={name} aria-pressed={tab === name} onClick={() => {
+              setTab(name);
+              setExpanded(false);
+            }}>{name}</button>
+          ))}
+        </div>
+      </header>
+
+      <section className="cabinet-view" aria-label={tab}>
+        {tab === "Season" && selected && (
+          <>
+            <div className="cabinet-meta">
+              <span><strong>{earned.length}</strong>{current ? ` / ${slots.length} rounds` : earned.length === 1 ? " trophy" : " trophies"}</span>
+              <SeasonPoints earned={earned} current={current} />
+            </div>
+            {expanded && trophy ? (
+              <Showcase trophy={trophy} earned={earned} select={setRound} close={closeShowcase} />
+            ) : (
+              <>
+                <div className="cabinet-grid" data-testid="season-grid">
+                  {slots.map(slot => {
+                    const { round, trophy } = slot;
+                    const locked = !trophy && !isRoundOpen(round);
+                    const name = trophy?.name ?? calendarRound(round)?.name;
+                    const label = trophy ? `${trophy.tier} · ${POINTS[trophy.tier]} pts` : locked ? "Locked" : "Open";
+                    return (
+                      <button key={round} type="button" disabled={locked}
+                        ref={slot === selected ? gridFocus : undefined}
+                        aria-label={`Round ${round} · ${name} · ${label}`}
+                        aria-pressed={slot === selected}
+                        aria-current={current && round === CURRENT_ROUND ? "step" : undefined}
+                        data-tier={trophy?.tier} data-testid={`trophy-slot-${round}`}
+                        onClick={() => {
+                          setRound(round);
+                          setExpanded(Boolean(trophy));
+                        }}>
+                        {trophy ? (
+                          <><TrophyCupSvg tier={trophy.tier} />{trophyCode(trophy)}</>
+                        ) : (
+                          <>{locked && <LockKeyhole size={13} />}R{round}</>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="cabinet-caption">
+                  <div aria-live="polite" aria-atomic="true">
+                    <h2>{trophy?.name ?? calendarRound(selected.round)?.name}</h2>
+                    <p>{trophy ? `${trophy.tier} · ${POINTS[trophy.tier]} pts` : isRoundOpen(selected.round) ? "Finish Race Day for bronze" : "Round locked"}</p>
+                  </div>
+                  {trophy ? (
+                    <button type="button" className="cabinet-cta" onClick={() => setExpanded(true)}>Details <ChevronRight size={17} /></button>
+                  ) : isRoundOpen(selected.round) && (
+                    <Link className="cabinet-cta" href={`/game/grand-prix?round=${selected.round}`}>Race <ChevronRight size={17} /></Link>
+                  )}
+                </div>
+              </>
+            )}
+          </>
+        )}
+        {tab === "Badges" && <BadgeCollection earned={state.earnedBadges} />}
+        {tab === "Growth" && <GrowthPanel factStats={state.factStats} />}
+      </section>
+      <DailyStreakCard streak={state.dailyStreak} earnedBadges={state.earnedBadges} />
+    </div>
+  );
+}
+
 export default function TrophyCabinet() {
   const { state, activeProfile, markRewardsSeen } = useGameState();
   useEffect(() => {
@@ -64,81 +254,10 @@ export default function TrophyCabinet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProfile]);
 
-  const season = CURRENT_SEASON;
-  const slots = seasonSlots(state.trophies, season, SEASON_ROUNDS);
-  const raced = slots.filter((s) => s.trophy).length;
-  const earlier = state.trophies
-    .filter((t) => t.season !== season)
-    .sort((a, b) => b.season - a.season || b.round - a.round);
-
   return (
-    <GameLayout hideGarageButton lockViewport backHref="/garage" darkBackground menuFrame>
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 pb-12">
-        <div className="text-center mb-6" style={OXANIUM}>
-          <div className="text-[10px] font-bold uppercase tracking-[0.26em] text-white/50 mb-1">
-            {DRIVER_PROFILES[activeProfile].defaultLabel}
-          </div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-wider text-white">TROPHIES</h1>
-        </div>
-        <div className="max-w-2xl md:max-w-4xl mx-auto space-y-8">
-          <section>
-            <SectionTitle aside={state.dailyStreak.best > 0 ? `best ${state.dailyStreak.best}` : undefined}>Daily streak</SectionTitle>
-            <DailyStreakCard streak={state.dailyStreak} earnedBadges={state.earnedBadges} />
-          </section>
-
-          <section>
-            <SectionTitle aside={
-              <Link href="/championship" className="inline-flex items-center gap-1 text-[#e5b949] web-hover-text">
-                {raced}/{SEASON_ROUNDS} · Standings <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            }>{`Season ${season}`}</SectionTitle>
-            <div className="grid grid-cols-6 gap-2" data-testid="season-grid">
-              {slots.map(({ round, trophy }) => {
-                const tile = <TrophyTile key={round} round={round} trophy={trophy} current={round === CURRENT_ROUND} />;
-                if (!isRoundOpen(round)) return tile;
-                const label = `Race round ${round} · ${calendarRound(round)?.circuitName}`;
-                return (
-                  <Link
-                    key={round}
-                    href={`/game/grand-prix?round=${round}`}
-                    aria-label={trophy ? `${label} · ${trophy.tier} · ${POINTS[trophy.tier]} pts` : label}
-                    className="block rounded-lg web-hover-glass"
-                  >
-                    {tile}
-                  </Link>
-                );
-              })}
-            </div>
-            <p className="mt-3 text-[11px] text-white/55">
-              Finish Race Day for bronze ({POINTS.bronze} pts), beat the bot for silver ({POINTS.silver} pts), or take pole and win for gold ({POINTS.gold} pts). Pick an open round to race it.
-            </p>
-          </section>
-
-          {earlier.length > 0 && (
-            <section>
-              <SectionTitle>Earlier seasons</SectionTitle>
-              <div className="grid grid-cols-6 gap-2">
-                {earlier.map((t) => (
-                  <TrophyTile key={t.id} round={t.round} trophy={t} current={false} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section>
-            <SectionTitle aside={`${state.earnedBadges.length}/${BADGES.length}`}>Badges</SectionTitle>
-            <div className="flex flex-wrap gap-3">
-              {BADGES.map((badge) => (
-                <BadgeTile key={badge.id} badge={badge} earned={state.earnedBadges.includes(badge.id)} />
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <SectionTitle>Growth</SectionTitle>
-            <GrowthPanel factStats={state.factStats} />
-          </section>
-        </div>
+    <GameLayout hideHeader lockViewport shellStyle={{ background: "var(--color-school-navy)" }}>
+      <div className="cabinet-scroll">
+        <Cabinet key={activeProfile} state={state} profile={DRIVER_PROFILES[activeProfile].defaultLabel} />
       </div>
     </GameLayout>
   );

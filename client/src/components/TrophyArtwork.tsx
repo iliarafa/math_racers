@@ -29,9 +29,11 @@ const CUP_PALETTE: Record<TrophyTier, { light: string; mid: string; dark: string
 export function TrophyCupSvg({
   tier,
   className = "w-8 h-8",
+  showcase = false,
 }: {
   tier: TrophyTier;
   className?: string;
+  showcase?: boolean;
 }) {
   const p = CUP_PALETTE[tier];
   const id = useId();
@@ -40,10 +42,12 @@ export function TrophyCupSvg({
   return (
     <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
       <defs>
-        <linearGradient id={gradId} x1="12" y1="6" x2="36" y2="30" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={p.light} />
-          <stop offset="48%" stopColor={p.mid} />
-          <stop offset="100%" stopColor={p.dark} />
+        <linearGradient id={gradId} x1="12" y1="6" x2="36" y2={showcase ? 6 : 30} gradientUnits="userSpaceOnUse">
+          {showcase && <stop offset="0%" stopColor={p.dark} />}
+          <stop offset={showcase ? "24%" : "0%"} stopColor={p.light} />
+          <stop offset={showcase ? "56%" : "48%"} stopColor={p.mid} />
+          <stop offset={showcase ? "88%" : "100%"} stopColor={p.dark} />
+          {showcase && <stop offset="100%" stopColor={p.mid} />}
         </linearGradient>
         <linearGradient id={stemId} x1="18" y1="30" x2="30" y2="42" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor={p.light} />
@@ -68,13 +72,17 @@ export function TrophyCupSvg({
         d="M13 8H35V16.5C35 23.6 30.2 29 24 29C17.8 29 13 23.6 13 16.5V8Z"
         fill={`url(#${gradId})`}
         stroke={p.rim}
-        strokeWidth="1"
+        strokeWidth={showcase ? 0.4 : 1}
       />
+      {showcase && (
+        <path d="M24 13l1.6 3.5 3.9.5-2.8 2.7.7 3.8-3.4-1.8-3.4 1.8.7-3.8-2.8-2.7 3.9-.5Z"
+          fill={p.dark} opacity=".55" />
+      )}
       {/* Specular highlight band */}
       <path
         d="M17 11V17C17 21 19 24.2 21.5 25.8"
         stroke="rgba(255,255,255,0.55)"
-        strokeWidth="1.8"
+        strokeWidth={showcase ? 0.8 : 1.8}
         strokeLinecap="round"
       />
       {/* Top lip */}

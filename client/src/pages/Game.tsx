@@ -210,7 +210,7 @@ const playAeroActivatedSound = () => {
 export default function Game() {
   const { state, activeProfile, recordDailyCompletion, addCoins, incrementStreak, resetStreak, incrementLaps, addCareerPoints, incrementRacesWon, earnBadge, awardWeekendTrophy, touchDailyStreak, settleMilestones, ingestFactResults, updatePersonalBest, recordLocalBest, recordLapTime, setPlayerName } = useGameState();
   const { isPremium, isLoading: isPurchaseLoading } = usePurchase();
-  const [, setLocation] = useLocation();
+  const [path, setLocation] = useLocation();
   const routeMode = useParams<{ mode?: string }>().mode;
   const isQuickRace = routeMode === 'quick-race';
   const isDaily = routeMode === 'daily';
@@ -1966,8 +1966,11 @@ export default function Game() {
   // Off-season a Grand Prix needs a round from the Season Map: a bare `/game/grand-prix`
   // (an old link or bookmark) goes there instead.
   useEffect(() => {
-    if (gpMissing) setLocation('/map', { replace: true });
-  }, [gpMissing, setLocation]);
+    // Back can clear the round query before the outgoing Game route unmounts.
+    if (gpMissing && path.replace(/\/$/, '') === '/game/grand-prix') {
+      setLocation('/map', { replace: true });
+    }
+  }, [gpMissing, path, setLocation]);
 
   if (gpMissing) return null;
 
