@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Link, useLocation, useParams, useSearch } from "wouter";
-import { GameLayout } from "@/components/layout/GameLayout";
+import { FOCUS_SHELL, GameLayout } from "@/components/layout/GameLayout";
 import { getMapLapLength } from "@/components/LiveCircuitMap";
 import { SectorProgressGrid } from "@/components/SectorProgressGrid";
 import { getCircuitPathsForId } from "@/lib/circuitPaths";
@@ -14,6 +14,7 @@ import { HudClock, HudMessages, HudPauseButton } from "@/components/desktop/Race
 import { KeyStrip } from "@/components/desktop/KeyStrip";
 import { PowerUpControls } from "@/components/desktop/PowerUpControls";
 import { QuestionPane } from "@/components/desktop/QuestionPane";
+import { QuickRaceScreen } from "@/components/race/QuickRaceScreen";
 import { StartLights } from "@/components/race/StartLights";
 import { dailyRace } from "@/lib/dailyChallenge";
 import { computeChampionship } from "@/lib/championship";
@@ -21,7 +22,7 @@ import { localDayString } from "@/lib/dailyStreak";
 import { profileKey } from "@/lib/driverProfiles";
 import { RacingScreen, RacingScreenColumn, RacingScreenLeft, RacingScreenRight } from "@/components/race/RacingScreen";
 import { PhoneQuestionPane } from "@/components/race/PhoneQuestionPane";
-import { RaceKeypad } from "@/components/race/RaceKeypad";
+import { RaceKeypad, type RaceKeypadProps } from "@/components/race/RaceKeypad";
 import { isIpad, isPortrait, lockLandscapeOnIpad, unlockOrientation } from "@/lib/orientationLock";
 import { useGameState, generateQuestion, Question, RACE_LENGTH, GRAND_PRIX_PRACTICE_LENGTH, getRaceLength, POSITION_POINTS, Circuit, DRIVERS, Driver, getSessionAeroZones, getCurrentAeroZone, calculateEnergyHarvest, Difficulty, DynamicDifficultyState, initDynamicDifficulty, updateDynamicDifficulty, getEasierDifficulty, calculatePSTScore, calculateGPScore, DifficultyMode, loadDifficultyMode, loadLockedDifficulty, saveDifficultyPrefs, driverForDifficulty, LOCKED_LEVEL_COLORS, BADGE_EVERYTHING_IS_PURPLE } from "@/lib/gameLogic";
 import { getAudioContext, playCarouselClick } from "@/lib/uiSound";
@@ -686,16 +687,17 @@ export default function Game() {
   }, []);
 
   // Notify App.tsx when entering/leaving race states (hides video & pauses music).
-  // Race Day (GP rw_race) also hides the global mute button: its header is hidden and
-  // RETIRE sits in the top-right corner where the button would otherwise overlap it.
+  // Keep the global mute button clear of RETIRE and Quick Race's pause button.
+  // Quick Race brings mute back on the pause overlay.
+  const quickRaceRunning = isQuickRace && gameStatus === 'racing' && !isPaused;
   useEffect(() => {
     const isRacing = gameStatus === 'countdown' || gameStatus === 'go' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed';
-    const hideSoundToggle = isRacing && isGrandPrix && grandPrixPhase === 'rw_race';
+    const hideSoundToggle = quickRaceRunning || (isRacing && isGrandPrix && grandPrixPhase === 'rw_race');
     window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: isRacing, hideSoundToggle } }));
     return () => {
       window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: false, hideSoundToggle: false } }));
     };
-  }, [gameStatus, isGrandPrix, grandPrixPhase]);
+  }, [gameStatus, isGrandPrix, grandPrixPhase, quickRaceRunning]);
 
   // Countdown sequence: 5 lights, then immediately start racing
   useEffect(() => {
@@ -1462,7 +1464,7 @@ export default function Game() {
       } else {
         // Capture overtakeActive state before setTimeout to use correct difficulty
         const wasOvertakeActive = overtakeActive;
-        if (!isPracticeMode && newProgress === raceLength - 1) {
+        if (!isQuickRace && !isPracticeMode && newProgress === raceLength - 1) {
           setShowFinalLap(true);
         }
         setTimeout(() => {
@@ -2701,9 +2703,9 @@ export default function Game() {
     isGrandPrix && (grandPrixPhase === 'rw_practice' || grandPrixPhase === 'rw_qualifying');
   const gridLayout: 'single' | 'dual' =
     effectiveSimMode || (isPracticeMode && !isGrandPrix) ? 'single' : 'dual';
-  const sectorGrid = !isGpRace ? (
+  const sectorGrid = !isGpRace && !isQuickRace ? (
     <SectorProgressGrid
-      /* Career / Quick Race (dual BOT + player grid, not the GP 10-col grid) gets extra
+      /* Daily GP (dual BOT + player grid, not the GP 10-col grid) gets extra
          room below so the squares sit clear of the keypad. Other HUDs keep mb-1. */
       className={cn(
         "my-0",
@@ -2809,7 +2811,7 @@ export default function Game() {
 
         {/* Pause Overlay */}
         {isPaused && !isGpRace && (
-          <div className="absolute inset-0 bg-black/80 z-50 flex items-center justify-center">
+          <div className={cn("inset-0 bg-black/80 flex items-center justify-center", isQuickRace ? "fixed z-40 text-white" : "absolute z-50")}>
             <div className="text-center space-y-6">
               <div className="text-4xl font-bold">PAUSED</div>
               <button
@@ -2922,7 +2924,7 @@ export default function Game() {
   );
 
   // Desktop and laptop browsers: two-pane HUD fed the same state as the phone stack below.
-  const desktopSectorGrid = !isGpRace ? (
+  const desktopSectorGrid = !isGpRace && !isQuickRace ? (
     <SectorProgressGrid
       className="my-0 max-w-none"
       cellMax={22}
@@ -2940,11 +2942,10 @@ export default function Game() {
       rivalLabel="BOT"
     />
   ) : null;
-  const modeBadge = (isPreSeasonTesting || isGpRace) ? null
+  const modeBadge = (isPreSeasonTesting || isGpRace || isQuickRace) ? null
     : isGrandPrix && grandPrixPhase === 'rw_practice' ? <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">PRACTICE</span>
     : isGrandPrix && grandPrixPhase === 'rw_qualifying' ? <span className="text-xs text-white px-2 py-0.5 rounded" style={{ backgroundColor: '#f59e0b' }}>QUALIFYING</span>
     : daily ? <span className="text-xs bg-amber-400 text-black px-2 py-0.5 rounded">DAILY GP</span>
-    : isQuickRace ? <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">QUICK RACE</span>
     : isPracticeMode ? <span className="text-xs bg-green-600 text-white px-2 py-0.5 rounded">PRACTICE</span>
     : <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded">RACE</span>;
   const desktopLevelLabel = DRIVERS.find(d => d.difficulty === dynamicDifficultyDisplay)?.label || 'Karting';
@@ -2966,13 +2967,36 @@ export default function Game() {
   };
   // Team radio: typed digits over the revealed answer's ghost digits, between flashes only.
   const radioDigits = revealedAnswer !== null && feedback === 'idle' ? ghostDigits(answer, revealedAnswer) : null;
-
+  const keyStrip = (
+    <KeyStrip
+      appearance={isQuickRace ? 'focus' : 'race'}
+      onKey={handleStripKey}
+      pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
+      disabled={isPaused || inputLocked}
+      submitDisabled={!answer}
+    />
+  );
+  const keypadProps: RaceKeypadProps = {
+    onDigit: digit => setAnswer(prev => prev + digit),
+    onDelete: () => setAnswer(prev => prev.slice(0, -1)),
+    onSubmit: () => handleSubmit(),
+    disabled: isPaused,
+    locked: inputLocked,
+    canSubmit: !!answer,
+  };
 
   return (
-    <GameLayout trackName={selectedCircuit?.name || ""} lockViewport hideGarageButton wideContent={isDesktop} hideHeader={isGpRace} shellStyle={isGpRace ? {
+    <GameLayout
+      trackName={selectedCircuit?.name || ""}
+      lockViewport
+      hideGarageButton
+      wideContent={isDesktop}
+      hideHeader={isGpRace || isQuickRace}
+      shellStyle={isQuickRace ? FOCUS_SHELL : isGpRace ? {
         backgroundColor: gpRaceFlash ? GP_RACE_FLASH[gpRaceFlash] : '#ffffff',
         transition: 'background-color 80ms linear',
-      } : undefined} headerRight={(isPracticeMode && !isGrandPrix) ? (
+      } : undefined}
+      headerRight={(isPracticeMode && !isGrandPrix) ? (
         <button
           onClick={() => {
             const lastEnd = pstStintsRef.current.length > 0
@@ -2988,7 +3012,26 @@ export default function Game() {
           BOX
         </button>
       ) : undefined}>
-      {isDesktop ? (
+      {isQuickRace ? (
+        <QuickRaceScreen
+          desktop={isDesktop}
+          circuit={gp.name}
+          clock={formatTime(elapsedTime)}
+          onPause={() => setIsPaused(true)}
+          question={question?.display ?? ''}
+          answer={answer}
+          feedback={feedback}
+          radio={radioDigits}
+          raceLength={raceLength}
+          player={lapResults}
+          bot={botLapResults}
+          currentSectorRed={currentSectorRed}
+          mistakes={mistakes}
+          keypad={isDesktop ? keyStrip : <RaceKeypad {...keypadProps} appearance="focus" />}
+        >
+          {raceOverlays}
+        </QuickRaceScreen>
+      ) : isDesktop ? (
         <DesktopRaceScreen
           flashWhite={isGpRace && !!gpRaceFlash}
           topInset={isGpRace}
@@ -3019,14 +3062,7 @@ export default function Game() {
               }}
             />
           }
-          bottomCenter={
-            <KeyStrip
-              onKey={handleStripKey}
-              pressedKey={keyEcho.key} pressSeq={keyEcho.seq}
-              disabled={isPaused || inputLocked}
-              submitDisabled={!answer}
-            />
-          }
+          bottomCenter={keyStrip}
           bottomRight={powerUpsEnabled ? (
             <div className="flex flex-col items-end gap-2 w-[clamp(240px,calc(var(--stage-w)*0.22),360px)]">
               <HudMessages boost={showBoostMessage} aero={showAeroMessage} botFrozen={botFrozen} />
@@ -3184,12 +3220,7 @@ export default function Game() {
           )}
 
           <RaceKeypad
-            onDigit={(d) => setAnswer(prev => prev + d)}
-            onDelete={() => setAnswer(prev => prev.slice(0, -1))}
-            onSubmit={() => handleSubmit()}
-            disabled={isPaused}
-            locked={inputLocked}
-            canSubmit={!!answer}
+            {...keypadProps}
             // Power-ups row - integrated as extended keypad row
             topRow={powerUpsEnabled && (
               <>

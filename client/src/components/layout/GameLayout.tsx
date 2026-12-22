@@ -5,6 +5,13 @@ import { cn } from "@/lib/utils";
 import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
 import logoWhiteImage from "@assets/logo-white.svg";
 
+/** Device-aware palette shared by Flashcards and the Quick Race HUD. */
+export const FOCUS_SHELL = {
+  backgroundColor: 'var(--color-flash-page)',
+  color: 'var(--color-flash-ink)',
+  colorScheme: 'light dark',
+} satisfies CSSProperties;
+
 interface GameLayoutProps {
   children: React.ReactNode;
   trackName?: string;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronLeft, Delete, Lock } from "lucide-react";
 import { Link } from "wouter";
-import { GameLayout } from "@/components/layout/GameLayout";
+import { FOCUS_SHELL, GameLayout } from "@/components/layout/GameLayout";
 import { KeyStrip } from "@/components/desktop/KeyStrip";
 import { RadioDigits } from "@/components/race/RadioDigits";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
@@ -30,11 +30,6 @@ import {
 
 type Screen = 'stages' | 'session' | 'cleared';
 
-const FOCUS_SHELL = {
-  backgroundColor: 'var(--color-flash-page)',
-  color: 'var(--color-flash-ink)',
-  colorScheme: 'light dark',
-};
 const TOUCH_KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'Backspace', '0', 'Enter'] as const;
 
 function BackToPaddock() {
