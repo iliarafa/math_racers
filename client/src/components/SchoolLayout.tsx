@@ -7,15 +7,15 @@ import "./school.css";
 
 interface SchoolProps {
   children: ReactNode;
-  gameplay?: boolean;
+  solidBackground?: boolean;
   onBack?: () => void;
   backLabel?: string;
 }
 
-export function SchoolLayout({ children, gameplay, onBack, backLabel = "Back to Driving School" }: SchoolProps) {
+export function SchoolLayout({ children, solidBackground, onBack, backLabel = "Back to Driving School" }: SchoolProps) {
   return (
     <div className="school flex flex-col relative h-[var(--stage-h)] overflow-hidden text-white"
-      style={{ backgroundImage: gameplay ? "none" : `linear-gradient(#080d17aa, #0b101bf5 60%, #0b101b), url(${track})` }}>
+      style={{ backgroundImage: solidBackground ? "none" : `linear-gradient(#080d17aa, #0b101bf5 60%, #0b101b), url(${track})` }}>
       <header className="relative flex justify-center items-center shrink-0 h-16 [@media(max-height:480px)]:h-11">
         {onBack ? (
           <button type="button" onClick={onBack} aria-label={backLabel} className="absolute left-2 size-11 grid place-items-center" data-testid="button-hub-back">

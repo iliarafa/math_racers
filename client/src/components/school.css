@@ -1,7 +1,7 @@
 .school {
   font-family: Oxanium, sans-serif;
   color-scheme: dark;
-  background: #0b101b center / cover;
+  background: var(--color-school-navy) center / cover;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   --color-flash-ink: #fff;
   --color-flash-purple: #cf98ff;

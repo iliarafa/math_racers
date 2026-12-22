@@ -157,7 +157,7 @@ export default function ReactionTest() {
   const rating = reactionTime === null ? '' : reactionTime < 0.2 ? 'Perfect!' : reactionTime < 0.3 ? 'Excellent!' : reactionTime < 0.4 ? 'Good' : reactionTime < 0.5 ? 'Average' : 'Slow';
 
   return (
-    <SchoolLayout gameplay={!finished}>
+    <SchoolLayout solidBackground>
       <main className="flex-1 overflow-y-auto px-4">
         <div className="reaction-grid max-w-lg mx-auto pt-4 pb-6">
           <div className="reaction-heading">

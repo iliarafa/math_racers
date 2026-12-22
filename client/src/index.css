@@ -7,6 +7,7 @@
 /* The racing HUD follows the device, while Driving School scopes its dark palette
    without changing the menu, starting lights or finish palette. */
 @theme {
+  --color-school-navy: #0b101b;
   --color-school-yellow: #ffd233;
   --color-school-panel: #202836;
   --color-school-ink: #10141c;

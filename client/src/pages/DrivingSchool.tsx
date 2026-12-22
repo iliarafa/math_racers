@@ -327,7 +327,7 @@ export default function DrivingSchool() {
     };
 
     return (
-      <SchoolLayout gameplay backLabel="Back to stages" onBack={() => {
+      <SchoolLayout solidBackground backLabel="Back to stages" onBack={() => {
         setScreen('stages');
         setStage(null);
       }}>

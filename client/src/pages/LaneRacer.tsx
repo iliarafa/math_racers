@@ -741,7 +741,7 @@ export default function LaneRacer() {
         : (dynamicDifficultyRef.current?.currentDifficulty ?? dynamicDifficultyDisplay);
     const score = calculateLaneRacerScore(totalTime, correctCount, raceLength, achieved);
     return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport darkBackground>
+      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport darkBackground="school">
         {showSuperlicenceSplash && (
           <SuperlicenceSplash secondaryLabel="See race result" onClose={() => setShowSuperlicenceSplash(false)} />
         )}
