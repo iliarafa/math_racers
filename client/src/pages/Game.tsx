@@ -6,7 +6,7 @@ import { getMapLapLength } from "@/components/LiveCircuitMap";
 import { RaceScreen } from "@/components/race/RaceScreen";
 import { getCircuitPathsForId } from "@/lib/circuitPaths";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
-import { StartLights } from "@/components/race/StartLights";
+import { StartLightsScreen } from "@/components/race/StartLights";
 import { dailyRace } from "@/lib/dailyChallenge";
 import { computeChampionship } from "@/lib/championship";
 import { localDayString } from "@/lib/dailyStreak";
@@ -24,7 +24,7 @@ import { submitFpLeaderboardEntry, submitGpWeekendEntry, submitQuickRaceEntry, G
 import { localBestKey, fpSessionForLaps, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { X, RotateCcw, Home, Timer, Play, BarChart3, ChevronLeft, Download, Share2, Trophy, RotateCw, Map as MapIcon } from "lucide-react";
+import { X, RotateCcw, Home, Play, BarChart3, ChevronLeft, Download, Share2, Trophy, RotateCw, Map as MapIcon } from "lucide-react";
 import { usePurchase } from "@/hooks/use-purchase";
 import { Paywall } from "@/components/Paywall";
 import { grandPrixDevBypass } from "@/lib/drivingSchoolLicence";
@@ -417,7 +417,7 @@ export default function Game() {
   const questionStartTimeRef = useRef<number>(Date.now());
   // Track the best time for each sector and who holds it (F1-style competitive timing)
   const [revealedAttempts, setRevealedAttempts] = useState<Set<string>>(new Set());
-  const [gameStatus, setGameStatus] = useState<'selecting' | 'countdown' | 'go' | 'racing' | 'finished' | 'crashed' | 'paywall'>(() =>
+  const [gameStatus, setGameStatus] = useState<'selecting' | 'countdown' | 'racing' | 'finished' | 'crashed' | 'paywall'>(() =>
     isInstantRace ? 'countdown' : 'selecting',
   );
   // Race Weekend modes (Free Practice + Grand Prix) race in landscape on iPad. The lock is
@@ -660,7 +660,7 @@ export default function Game() {
   // Keep mute clear of the race controls. Bring it back on the pause overlay.
   const hudActive = gameStatus === 'racing' && !isPaused;
   useEffect(() => {
-    const isRacing = gameStatus === 'countdown' || gameStatus === 'go' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed';
+    const isRacing = gameStatus === 'countdown' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed';
     const hideSoundToggle = hudActive || (isRacing && isGrandPrix && grandPrixPhase === 'rw_race');
     window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: isRacing, hideSoundToggle } }));
     return () => {
@@ -762,7 +762,7 @@ export default function Game() {
   // The driver no longer needs guarding — it is seeded at mount for both modes.
   // Instant races have no setup screen — keep countdown if the circuit is briefly unset.
   useEffect(() => {
-    if (!selectedCircuit && (gameStatus === 'countdown' || gameStatus === 'go' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed')) {
+    if (!selectedCircuit && (gameStatus === 'countdown' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed')) {
       if (!isInstantRace) setGameStatus('selecting');
     }
   }, [selectedCircuit, gameStatus, isInstantRace]);
@@ -2211,56 +2211,7 @@ export default function Game() {
       );
     }
 
-    return (
-      <GameLayout lockViewport hideHeader shellStyle={{
-        background: 'radial-gradient(ellipse at center, #20232c 0%, #101116 48%, #06070a 90%)',
-      }}>
-        <div className="flex-1 flex items-center justify-center overflow-hidden">
-          <StartLights lit={countdownLight} />
-        </div>
-      </GameLayout>
-    );
-  }
-
-  // GO state - lights out, green indicator
-  if (gameStatus === 'go') {
-    return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport hideHeader>
-        <div className="flex-1 flex flex-col items-center justify-center gap-8 overflow-hidden pb-16">
-
-          {/* Green GO indicator */}
-          <motion.div
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="bg-black rounded-xl p-4 md:p-6 shadow-2xl border-4 border-zinc-800"
-          >
-            <div className="flex gap-2 md:gap-3 justify-center">
-              {[1, 2, 3, 4, 5].map((light) => (
-                <div
-                  key={light}
-                  className="w-10 h-10 md:w-16 md:h-16 rounded-full border-2 md:border-4 bg-green-500 border-green-400 shadow-[0_0_20px_rgba(34,197,94,0.8)] md:shadow-[0_0_30px_rgba(34,197,94,0.8)]"
-                />
-              ))}
-            </div>
-          </motion.div>
-
-          <motion.div 
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="text-6xl font-bold text-green-600"
-          >
-            GO!
-          </motion.div>
-
-          {/* Stopwatch preview in green */}
-          <div className="flex items-center gap-2 text-2xl font-mono font-medium text-green-600 bg-green-100 px-6 py-2 rounded-full">
-            <Timer className="w-5 h-5" />
-            {formatTime(0)}
-          </div>
-
-        </div>
-      </GameLayout>
-    );
+    return <StartLightsScreen lit={countdownLight} />;
   }
 
   if (gameStatus === 'crashed') {

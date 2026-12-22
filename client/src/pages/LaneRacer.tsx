@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } fro
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { ChevronLeft } from "lucide-react";
+import { StartLightsScreen } from "@/components/race/StartLights";
 import { GameLayout } from "@/components/layout/GameLayout";
 import {
   useGameState,
@@ -152,7 +153,7 @@ export default function LaneRacer() {
   const [questionDisplay, setQuestionDisplay] = useState('');
   const [questionNum, setQuestionNum] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
-  const [lights, setLights] = useState<boolean[]>([false, false, false, false, false]);
+  const [lightsOn, setLightsOn] = useState(0);
   const [totalTime, setTotalTime] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [raceLength, setRaceLength] = useState(RACE_LENGTH);
@@ -255,7 +256,7 @@ export default function LaneRacer() {
     const length = SIM_LAP_COUNTS[selectedCircuit.id] || RACE_LENGTH;
     setRaceLength(length);
     setGameStatus('countdown');
-    setLights([false, false, false, false, false]);
+    setLightsOn(0);
     setQuestionNum(0);
     setCorrectCount(0);
     setQuestionDisplay('');
@@ -269,14 +270,14 @@ export default function LaneRacer() {
     // Light up one by one at 1s intervals
     for (let i = 0; i < 5; i++) {
       timeouts.push(setTimeout(() => {
-        setLights(prev => prev.map((_, idx) => idx <= i));
+        setLightsOn(i + 1);
         if (state.soundEnabled) playBeep(800, 0.15, 0.3);
       }, 1000 + i * 1000));
     }
     // Lights out + GO after random delay (0.2-1.5s after last light)
     const lightsOutDelay = 6000 + 200 + Math.random() * 1300;
     timeouts.push(setTimeout(() => {
-      setLights([false, false, false, false, false]);
+      setLightsOn(0);
       if (state.soundEnabled) playBeep(1200, 0.2, 0.3);
       setTimeout(() => setGameStatus('racing'), 300);
     }, lightsOutDelay));
@@ -718,21 +719,8 @@ export default function LaneRacer() {
         </div>
 
         {gameStatus === 'countdown' && (
-          <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black">
-            <div className="bg-zinc-950 rounded-xl p-4 md:p-6 shadow-2xl border-4 border-zinc-800">
-              <div className="flex gap-2 md:gap-3 justify-center">
-                {lights.map((isOn, i) => (
-                  <div
-                    key={i}
-                    className={`w-10 h-10 md:w-16 md:h-16 rounded-full transition-all duration-100 border-2 md:border-4 ${
-                      isOn
-                        ? "bg-red-600 border-red-500 shadow-[0_0_20px_rgba(220,38,38,0.8)] md:shadow-[0_0_30px_rgba(220,38,38,0.8)]"
-                        : "bg-zinc-800 border-zinc-700"
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
+          <div className="absolute inset-0 z-[60]">
+            <StartLightsScreen lit={lightsOn} />
           </div>
         )}
       </div>

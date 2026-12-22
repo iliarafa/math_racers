@@ -61,7 +61,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .lens::after {
+  /* Lights-out must be instant for the reaction timer. */
+  .pod[data-lit="true"] .lens::after {
     transition: opacity 80ms ease-out;
   }
 }

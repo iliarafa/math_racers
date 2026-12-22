@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation } from "wouter";
+import { StartLightsScreen } from "@/components/race/StartLights";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { RaceScreen } from "@/components/race/RaceScreen";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
@@ -1511,32 +1512,7 @@ export default function Multiplayer() {
   if (gameStatus === "countdown") {
     // countdownValue goes 5→1, so lights on = 6 - countdownValue
     const lightsOn = 6 - countdownValue;
-    return (
-      <GameLayout trackName={selectedCircuit?.name || ""}>
-        <div className="flex-1 flex flex-col items-center justify-center gap-12 overflow-hidden pb-16">
-          <div className="bg-black rounded-xl p-4 md:p-6 shadow-2xl border-4 border-zinc-800">
-            <div className="flex gap-2 md:gap-3 justify-center">
-              {[1, 2, 3, 4, 5].map((light) => (
-                <motion.div
-                  key={light}
-                  initial={{ opacity: 0.3 }}
-                  animate={{
-                    opacity: lightsOn >= light ? 1 : 0.3,
-                    scale: lightsOn >= light ? 1 : 0.95
-                  }}
-                  className={cn(
-                    "w-10 h-10 md:w-16 md:h-16 rounded-full transition-all duration-100 border-2 md:border-4",
-                    lightsOn >= light
-                      ? "bg-red-600 border-red-500 shadow-[0_0_20px_rgba(220,38,38,0.8)] md:shadow-[0_0_30px_rgba(220,38,38,0.8)]"
-                      : "bg-zinc-800 border-zinc-700"
-                  )}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      </GameLayout>
-    );
+    return <StartLightsScreen lit={lightsOn} />;
   }
   
   // Racing

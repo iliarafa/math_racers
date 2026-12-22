@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
+import { StartLights, startLightsStyle } from "@/components/race/StartLights";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { useGameState } from "@/lib/gameLogic";
 import { REACTION_LICENCE_MS, loadReactionBestMs, saveReactionTimeMs } from "@/lib/drivingSchoolLicence";
@@ -46,7 +47,7 @@ const playBeep = (frequency: number = 800, duration: number = 150) => {
 export default function ReactionTest() {
   const { state } = useGameState();
   const [gameState, setGameState] = useState<GameState>('idle');
-  const [lights, setLights] = useState<boolean[]>([false, false, false, false, false]);
+  const [lightsOn, setLightsOn] = useState(0);
   const [reactionTime, setReactionTime] = useState<number | null>(null);
   const [bestMs, setBestMs] = useState<number | null>(() => loadReactionBestMs());
   const startTimeRef = useRef<number | null>(null);
@@ -88,12 +89,12 @@ export default function ReactionTest() {
   const startSequence = () => {
     setGameState('sequence');
     setReactionTime(null);
-    setLights([false, false, false, false, false]);
+    setLightsOn(0);
     startTimeRef.current = null;
 
     const turnOnLight = (index: number) => {
       if (index < 5) {
-        setLights([index >= 0, index >= 1, index >= 2, index >= 3, index >= 4]);
+        setLightsOn(index + 1);
         if (soundEnabledRef.current) {
           playBeep(800, 150);
         }
@@ -102,7 +103,7 @@ export default function ReactionTest() {
         setGameState('waiting');
         const randomDelay = 200 + Math.random() * 2800;
         sequenceTimeoutRef.current = setTimeout(() => {
-          setLights([false, false, false, false, false]);
+          setLightsOn(0);
           if (soundEnabledRef.current) {
             playBeep(1200, 200);
           }
@@ -121,7 +122,7 @@ export default function ReactionTest() {
     } else if (gameState === 'sequence' || gameState === 'waiting') {
       clearAllTimeouts();
       setGameState('jumpstart');
-      setLights([false, false, false, false, false]);
+      setLightsOn(0);
     } else if (gameState === 'go') {
       const endTime = Date.now();
       const reactionMs = endTime - startTimeRef.current!;
@@ -134,7 +135,7 @@ export default function ReactionTest() {
   const resetGame = () => {
     clearAllTimeouts();
     setGameState('idle');
-    setLights([false, false, false, false, false]);
+    setLightsOn(0);
     setReactionTime(null);
     startTimeRef.current = null;
   };
@@ -182,34 +183,20 @@ export default function ReactionTest() {
 
   return (
     <GameLayout trackName="Reflex Training" lockViewport hideGarageButton centerHeader backHref="/hub" menuFrame>
-      <div className="flex-1 flex flex-col items-center justify-center max-w-xl md:max-w-2xl mx-auto w-full px-4 space-y-4 md:space-y-8 overflow-hidden">
-        
-        <div className="flex flex-col items-stretch space-y-4 md:space-y-8">
-          <div className="bg-black rounded-xl p-4 md:p-6 shadow-2xl border-4 border-zinc-800">
-            <div className="flex gap-2 md:gap-3 justify-center">
-              {lights.map((isOn, index) => (
-                <div
-                  key={index}
-                  className={cn(
-                    "w-10 h-10 md:w-16 md:h-16 rounded-full transition-all duration-100 border-2 md:border-4",
-                    isOn
-                      ? "bg-red-600 border-red-500 shadow-[0_0_20px_rgba(220,38,38,0.8)] md:shadow-[0_0_30px_rgba(220,38,38,0.8)]"
-                      : "bg-zinc-800 border-zinc-700"
-                  )}
-                  data-testid={`light-${index}`}
-                />
-              ))}
-            </div>
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 py-2 overflow-hidden">
+        <div className="flex flex-col w-full max-w-md gap-4 [@media(max-height:640px)_and_(orientation:landscape)]:grid [@media(max-height:640px)_and_(orientation:landscape)]:grid-cols-2 [@media(max-height:640px)_and_(orientation:landscape)]:max-w-3xl">
+          <div className="flex items-center justify-center overflow-hidden rounded-xl py-6 row-span-3" style={startLightsStyle}>
+            <StartLights lit={lightsOn} />
           </div>
 
-          <div className="h-24 flex items-center justify-center">
+          <div className="h-24 flex items-center justify-center text-center">
             {getResultDisplay()}
           </div>
 
           <button
             onClick={gameState === 'jumpstart' || gameState === 'result' ? resetGame : handleLaunch}
             className={cn(
-              "w-full h-16 md:h-24 rounded-xl font-bold text-xl md:text-3xl transition-all flex items-center justify-center gap-2 md:gap-3",
+              "w-full h-16 md:h-24 [@media(max-height:640px)_and_(orientation:landscape)]:h-12 rounded-xl font-bold text-xl md:text-3xl transition-all flex items-center justify-center gap-2 md:gap-3",
               gameState === 'go' && "bg-green-600 text-white hover:bg-green-500 animate-pulse",
               gameState === 'idle' && "bg-green-600 text-white hover:bg-green-500",
               (gameState === 'sequence' || gameState === 'waiting') && "bg-yellow-600 text-white hover:bg-yellow-500",
@@ -224,7 +211,7 @@ export default function ReactionTest() {
 
           {/* Licence line: best time + pass state (target from the Driving School licence path) */}
           <div
-            className="h-5 flex items-center justify-center gap-2 text-xs uppercase tracking-wider"
+            className="min-h-5 flex items-center justify-center text-center gap-2 text-xs uppercase tracking-wider"
             style={{ fontFamily: 'Oxanium, sans-serif' }}
             data-testid="reaction-licence-line"
           >
