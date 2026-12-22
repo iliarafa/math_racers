@@ -115,6 +115,23 @@ export function finishModeLabel(mode: FinishMode): string {
   return MODE_LABELS[mode];
 }
 
+export type MissedAnswer = { lap: number; question: string; yourAnswer: number; correctAnswer: number };
+
+/** The unfinished lap is absent from the completed sectors. Use the attempt log for the
+ * whole debrief, keeping retries together even if the same fact comes up again later. */
+export function dnfDebrief(mistakes: readonly MissedAnswer[]) {
+  const questions: Array<Omit<MissedAnswer, 'yourAnswer'> & { attempts: number[] }> = [];
+  for (const { lap, question, correctAnswer, yourAnswer } of mistakes) {
+    const previous = questions[questions.length - 1];
+    if (previous?.lap === lap && previous.question === question) {
+      previous.attempts.push(yourAnswer);
+    } else {
+      questions.push({ lap, question, correctAnswer, attempts: [yourAnswer] });
+    }
+  }
+  return questions.reverse();
+}
+
 export function finishAccuracy(raceLength: number, mistakes: number): number {
   return Math.max(0, Math.round(((raceLength - mistakes) / raceLength) * 100));
 }

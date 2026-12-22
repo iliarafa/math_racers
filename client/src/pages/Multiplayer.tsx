@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import { StartLightsScreen } from "@/components/race/StartLights";
+import { DnfReport } from "@/components/finish/DnfReport";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { RaceScreen } from "@/components/race/RaceScreen";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
@@ -1569,29 +1570,10 @@ export default function Multiplayer() {
     );
   }
 
-  // Waiting for race result (e.g., crashed and waiting for opponent to finish)
+  // The final standings still come from the server after a local DNF.
   if (gameStatus === "finished" && !raceResult) {
-    return (
-      <GameLayout trackName={selectedCircuit?.name || ""}>
-        <div className="flex-1 flex flex-col items-center justify-center p-4 gap-6">
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            className="text-4xl font-bold text-red-500"
-          >
-            DNF
-          </motion.div>
-          <p className="text-muted-foreground">Waiting for opponent to finish...</p>
-          <button
-            onClick={goBack}
-            className="h-14 px-8 bg-primary text-primary-foreground rounded-lg font-bold text-lg hover:opacity-90 transition-all flex items-center gap-2"
-          >
-            <Home className="w-5 h-5" />
-            Back to Menu
-          </button>
-        </div>
-      </GameLayout>
-    );
+    return <DnfReport kind="waiting" circuitName={selectedCircuit?.name ?? ""}
+      flagSrc={selectedCircuit ? CIRCUIT_MENU_ART[selectedCircuit.id]?.flag : undefined} onExit={goBack} />;
   }
 
   // Finished

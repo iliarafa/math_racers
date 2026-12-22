@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { getMapLapLength } from "@/components/LiveCircuitMap";
@@ -24,7 +24,7 @@ import { submitFpLeaderboardEntry, submitGpWeekendEntry, submitQuickRaceEntry, G
 import { localBestKey, fpSessionForLaps, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { X, RotateCcw, Home, Play, BarChart3, ChevronLeft, Download, Share2, RotateCw, Map as MapIcon } from "lucide-react";
+import { X, RotateCcw, Home, Play, BarChart3, ChevronLeft, Download, Share2, RotateCw, Map as MapIcon, Wrench } from "lucide-react";
 import { usePurchase } from "@/hooks/use-purchase";
 import { Paywall } from "@/components/Paywall";
 import { grandPrixDevBypass } from "@/lib/drivingSchoolLicence";
@@ -36,8 +36,11 @@ import {
   formatRaceTime as formatTime,
   raceControlMessages,
   type FinishMode,
+  type MissedAnswer,
   type RewardOutcome,
 } from "@/lib/raceReport";
+import { displayedLap } from "@/lib/raceHud";
+import { DnfReport } from "@/components/finish/DnfReport";
 import { FlagSweep } from "@/components/finish/FlagSweep";
 import { RaceReport, type FinishAction } from "@/components/finish/RaceReport";
 import { TrophySplash } from "@/components/TrophySplash";
@@ -353,8 +356,7 @@ export default function Game() {
   const [grandPrixPracticeCompleted, setGrandPrixPracticeCompleted] = useState(false);
   const [grandPrixQualifyingCompleted, setGrandPrixQualifyingCompleted] = useState(false);
   const [gpRaceFlash, setGpRaceFlash] = useState<'purple' | 'green' | 'yellow' | 'red' | null>(null);
-  const [showRetireDnf, setShowRetireDnf] = useState(false);
-  const retireLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [retiredLap, setRetiredLap] = useState<number | null>(null);
   const [dynamicDifficultyDisplay, setDynamicDifficultyDisplay] = useState<Difficulty>('beginner');
   // Free Practice only. Daily GP and Pro races set their levels independently.
   const [difficultyMode, setDifficultyMode] = useState<DifficultyMode>(loadDifficultyMode);
@@ -440,10 +442,9 @@ export default function Game() {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [countdownLight, setCountdownLight] = useState(0);
   const [finalMistakes, setFinalMistakes] = useState(0);
-  const [showCrashDebrief, setShowCrashDebrief] = useState(false);
   const [showPenalty, setShowPenalty] = useState(false);
   const [penaltyMessage, setPenaltyMessage] = useState<{ text: string; color: string }>({ text: '', color: 'red' });
-  const [mistakeLog, setMistakeLog] = useState<Array<{ question: string; yourAnswer: number; correctAnswer: number }>>([]);
+  const [mistakeLog, setMistakeLog] = useState<MissedAnswer[]>([]);
   const [questionAttempts, setQuestionAttempts] = useState(0);
   const [currentSectorRed, setCurrentSectorRed] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
@@ -753,7 +754,6 @@ export default function Game() {
   }, [gameStatus, isPaused, showNamePrompt]);
 
   useEffect(() => () => {
-    if (retireLeaveTimerRef.current) clearTimeout(retireLeaveTimerRef.current);
     radioTokenRef.current += 1; // no reveal or chirp after leaving
   }, []);
 
@@ -1465,6 +1465,7 @@ export default function Game() {
 
       // Log the mistake for review
       setMistakeLog(prev => [...prev, {
+        lap: progress + 1,
         question: question.display,
         yourAnswer: val,
         correctAnswer: question.answer
@@ -1620,11 +1621,7 @@ export default function Game() {
     setAnswer("");
     setQuestion(null);
     setGpRaceFlash(null);
-    setShowRetireDnf(false);
-    if (retireLeaveTimerRef.current) {
-      clearTimeout(retireLeaveTimerRef.current);
-      retireLeaveTimerRef.current = null;
-    }
+    setRetiredLap(null);
     setMistakeLog([]);
     setQuestionAttempts(0);
     wrongAttemptsRef.current = [];
@@ -1715,11 +1712,7 @@ export default function Game() {
     setAnswer("");
     setQuestion(null);
     setGpRaceFlash(null);
-    setShowRetireDnf(false);
-    if (retireLeaveTimerRef.current) {
-      clearTimeout(retireLeaveTimerRef.current);
-      retireLeaveTimerRef.current = null;
-    }
+    setRetiredLap(null);
     setMistakeLog([]);
     setQuestionAttempts(0);
     wrongAttemptsRef.current = [];
@@ -2204,100 +2197,31 @@ export default function Game() {
     return <StartLightsScreen lit={countdownLight} />;
   }
 
-  if (gameStatus === 'crashed') {
-    if (showCrashDebrief) {
-      return (
-        <GameLayout trackName={selectedCircuit?.name || ""} lockViewport>
-          <div className="absolute inset-0 bg-black z-50 flex items-center justify-center p-4">
-            <div className="bg-black p-6 w-full max-w-2xl max-h-[calc(var(--stage-h)*0.8)] overflow-y-auto">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold uppercase tracking-wider text-yellow-400" style={{ fontFamily: 'Oxanium, sans-serif' }}>Debrief</h2>
-                <button
-                  onClick={() => setShowCrashDebrief(false)}
-                  className="p-2 hover:bg-secondary rounded-full transition-colors"
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {mistakeLog.map((mistake, index) => (
-                  <div key={index} className="rounded-lg p-4">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-red-600 flex items-center justify-center font-bold text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-                        {index + 1}
-                      </div>
-                      <div className="flex-1 space-y-2">
-                        <div className="text-lg font-bold text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>{mistake.question}</div>
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <span className="text-muted-foreground uppercase tracking-wide">Input:</span>
-                            <span className="ml-2 font-bold text-red-500" style={{ fontFamily: 'Oxanium, sans-serif' }}>{mistake.yourAnswer}</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground uppercase tracking-wide">Solution:</span>
-                            <span className="ml-2 font-bold text-green-500" style={{ fontFamily: 'Oxanium, sans-serif' }}>{mistake.correctAnswer}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <button
-                onClick={() => setShowCrashDebrief(false)}
-                className="w-full mt-6 bg-primary text-primary-foreground h-12 rounded-lg font-medium hover:opacity-90 transition-all uppercase tracking-wider"
-                style={{ fontFamily: 'Oxanium, sans-serif' }}
-              >
-                Close Review
-              </button>
-            </div>
-          </div>
-        </GameLayout>
-      );
-    }
-
-    return (
-      <GameLayout trackName={selectedCircuit?.name || ""} lockViewport>
-        <div className="flex-1 flex flex-col items-center justify-center px-6">
-          <div className="text-[7rem] leading-none font-bold text-red-600" style={{ fontFamily: 'Oxanium, sans-serif' }}>DNF</div>
-          <div className="mt-8 flex flex-col gap-3 w-full max-w-xs md:max-w-md">
-            {isInstantRace ? (
-              <button onClick={quitToPaddock} className="w-full bg-green-600 text-white h-12 rounded-lg font-medium hover:bg-green-700 transition-all" data-testid="button-crash-paddock">
-                Back to Paddock
-              </button>
-            ) : mapWeekend ? (
-              <button onClick={quitToPaddock} className="w-full bg-green-600 text-white h-12 rounded-lg font-medium hover:bg-green-700 transition-all" data-testid="button-crash-map">
-                Back to Map
-              </button>
-            ) : (
-              <Link href="/garage">
-                <button className="w-full bg-green-600 text-white h-12 rounded-lg font-medium hover:bg-green-700 transition-all">
-                  Back to Garage
-                </button>
-              </Link>
-            )}
-            {isInstantRace && (
-              <button onClick={restartRace} className="w-full bg-secondary text-secondary-foreground h-12 rounded-lg font-medium hover:bg-secondary/80 transition-all flex items-center justify-center gap-2 web-hover-darken" data-testid="button-crash-race-again">
-                <RotateCcw className="w-4 h-4" /> Race Again
-              </button>
-            )}
-            <button onClick={() => setShowCrashDebrief(true)} className="w-full bg-black text-yellow-400 h-12 rounded-lg font-medium hover:bg-black/90 transition-all">
-              Debrief
-            </button>
-          </div>
-        </div>
-      </GameLayout>
-    );
-  }
-
   const finishMode: FinishMode = isPreSeasonTesting ? 'free-practice'
     : daily ? 'daily'
     : !isGrandPrix ? 'quick-race'
     : grandPrixPhase === 'rw_practice' ? 'gp-practice'
     : grandPrixPhase === 'rw_qualifying' ? 'qualifying'
     : 'race-day';
+
+  const circuitName = daily?.name ?? gp.name;
+  const flagSrc = daily ? weekendForRound(daily.round)?.flagImage ?? gp.flagImage : gp.flagImage;
+
+  if (retiredLap !== null) {
+    return <DnfReport kind="retired" circuitName={circuitName} flagSrc={flagSrc}
+      lap={retiredLap} raceLength={raceLength} destination={mapWeekend ? "Map" : "Paddock"} onExit={quitToPaddock} />;
+  }
+
+  if (gameStatus === 'crashed') {
+    const exit: FinishAction = isInstantRace
+      ? { id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-crash-paddock' }
+      : mapWeekend
+        ? { id: 'map', label: 'Back to Map', icon: MapIcon, onSelect: quitToPaddock, testId: 'button-crash-map' }
+        : { id: 'garage', label: 'Back to Garage', icon: Wrench, href: '/garage', testId: 'button-crash-garage' };
+    return <DnfReport kind="crashed" mode={finishMode} circuitName={circuitName} flagSrc={flagSrc}
+      lap={progress + 1} raceLength={raceLength} mistakes={mistakeLog}
+      onRetry={isInstantRace ? restartRace : undefined} exit={exit} />;
+  }
 
   // One finish screen for every mode: the race report, with the name prompt, the trophy splash and
   // the Debrief over it. It takes over from the race screen once the flag covers it.
@@ -2367,14 +2291,14 @@ export default function Game() {
       }];
 
     return (
-      <GameLayout trackName={daily?.name ?? gp.name} lockViewport hideHeader hideGarageButton wideContent={isDesktop}>
+      <GameLayout trackName={circuitName} lockViewport hideHeader hideGarageButton wideContent={isDesktop}>
         {/* Not keyed: opening and closing the Debrief or the trophy splash never replays it. */}
         <RaceReport
           mode={finishMode}
-          circuitName={daily?.name ?? gp.name}
+          circuitName={circuitName}
           timeMs={elapsedTime}
           headline={finishHeadline({ mode: finishMode, position: getRaceResult().position, pole: grandPrixPolePosition })}
-          flagSrc={daily ? weekendForRound(daily.round)?.flagImage ?? gp.flagImage : gp.flagImage}
+          flagSrc={flagSrc}
           operation={daily?.operation ?? selectedOperation}
           mistakes={finalMistakes}
           raceLength={raceLength}
@@ -2591,7 +2515,7 @@ export default function Game() {
     <RaceScreen
       mode={finishMode}
       desktop={isDesktop}
-      circuit={daily?.name ?? gp.name}
+      circuit={circuitName}
       elapsedTime={elapsedTime}
       onMenu={openMenu}
       question={question?.display ?? ''}
@@ -2624,7 +2548,7 @@ export default function Game() {
         },
       } : undefined}
     >
-        {isPaused && !showRetireDnf && (
+        {isPaused && (
           <div className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center px-6" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
             <div className="w-full max-w-xs bg-flash-page text-flash-ink rounded-2xl p-6 text-center">
               <h2 id="pause-heading" className="text-2xl uppercase -skew-x-12 mb-6">{raceDay ? 'Retire from race?' : 'Paused'}</h2>
@@ -2636,7 +2560,7 @@ export default function Game() {
                 <Play className="size-5" /> Resume
               </button>
               <button
-                onClick={raceDay ? () => setShowRetireDnf(true) : quitToPaddock}
+                onClick={raceDay ? () => setRetiredLap(displayedLap(lapResults, feedback).lap) : quitToPaddock}
                 className="mt-3 w-full h-12 bg-flash-ink/10 text-flash-red rounded-xl uppercase text-sm flex items-center justify-center gap-2 web-hover-glass"
                 data-testid={raceDay ? 'button-retire-yes' : 'button-quit-race'}
               >
@@ -2644,26 +2568,6 @@ export default function Game() {
                 {raceDay ? 'Retire' : 'Quit race'}
               </button>
             </div>
-          </div>
-        )}
-
-        {showRetireDnf && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-red-600">
-            <motion.div
-              initial={{ opacity: 1 }}
-              animate={{ opacity: [1, 0.12, 1, 0.12, 1, 0.12, 1] }}
-              transition={{ duration: 1.35, ease: 'linear' }}
-              onAnimationComplete={() => {
-                if (retireLeaveTimerRef.current) return;
-                retireLeaveTimerRef.current = setTimeout(() => {
-                  quitToPaddock();
-                }, 1200);
-              }}
-              className="font-bold leading-none text-white text-[clamp(5rem,calc(var(--stage-h)*0.18),8rem)]"
-              style={{ fontFamily: 'Oxanium, sans-serif' }}
-            >
-              DNF
-            </motion.div>
           </div>
         )}
 

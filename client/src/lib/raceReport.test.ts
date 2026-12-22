@@ -4,10 +4,25 @@ import { BADGES } from './trophies';
 import { pickCallout } from './factMastery';
 import {
   FINISH_TIMING, STREAK_LEVEL_COLORS, TIER_COLORS, armedSince, blockOutsideActivation, buttonsArmed, finishAccuracy,
-  finishHeadline, finishInputAction, finishKeyTarget, finishLayout, finishModeLabel, finishStatsLine, formatRaceTime, heldPress,
+  dnfDebrief, finishHeadline, finishInputAction, finishKeyTarget, finishLayout, finishModeLabel, finishStatsLine, formatRaceTime, heldPress,
   keyOwnedByFocus, lapCellStaggerMs, lapColorCounts, lapGridColumns, raceControlMessages, reportSchedule,
   type RewardOutcome,
 } from './raceReport';
+
+test('DNF debrief leads with the unfinished question and keeps retry order, repeated facts and lap gaps', () => {
+  const fact = { question: '8 × 7', correctAnswer: 56 };
+  const log = [
+    { ...fact, lap: 1, yourAnswer: 45 },
+    { lap: 3, question: '6 × 6', correctAnswer: 36, yourAnswer: 30 },
+    ...[54, 48, 48, 64].map(yourAnswer => ({ ...fact, lap: 5, yourAnswer })),
+  ];
+  assert.deepEqual(dnfDebrief(log), [
+    { ...fact, lap: 5, attempts: [54, 48, 48, 64] },
+    { lap: 3, question: '6 × 6', correctAnswer: 36, attempts: [30] },
+    { ...fact, lap: 1, attempts: [45] },
+  ]);
+  assert.equal(log[0].lap, 1);
+});
 
 test('race headline: P1 is a win, any other place finishes', () => {
   assert.deepEqual(finishHeadline({ mode: 'quick-race', position: 1, pole: false }), { headline: 'P1', verdict: 'RACE WINNER', win: true });

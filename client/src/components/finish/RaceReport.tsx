@@ -415,7 +415,7 @@ function ReportBody({
   );
 }
 
-function ActionButton({ action, armed, beforeSelect }: { action: FinishAction; armed: () => boolean; beforeSelect?: () => void }) {
+export function ActionButton({ action, armed, beforeSelect }: { action: FinishAction; armed: () => boolean; beforeSelect?: () => void }) {
   const Icon = action.icon ?? (action.id === 'leaderboard' ? Trophy : undefined);
   const className = cn(
     "report-action web-hover-brighten",
