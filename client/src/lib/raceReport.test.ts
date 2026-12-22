@@ -140,6 +140,16 @@ test('race control: an unchanged trophy and a same-day streak say nothing', () =
   assert.deepEqual(msgs.map((m) => m.id), ['score']);
 });
 
+test('Free Practice groups each 25 laps and shows the previous score on improvement', () => {
+  assert.deepEqual([25, 50, 100].map(n => lapGridColumns(n, 'free-practice')), [25, 25, 25]);
+  assert.equal(lapGridColumns(50, 'race-day'), 10);
+  const [score] = raceControlMessages({
+    mode: 'free-practice', rewards: null, levelLabel: 'F3', cycles: 0,
+    localBest: { isNew: true, score: 1250, previousScore: 1100 },
+  });
+  assert.equal(score.detail, 'Previous best · 1,100 pts');
+});
+
 test('race control: Free Practice adds level and cycles; GP practice locks the level', () => {
   const fp = raceControlMessages({ mode: 'free-practice', rewards: null, localBest: { isNew: true, score: 300, previousScore: null }, levelLabel: 'F2', cycles: 2 });
   assert.deepEqual(fp.map((m) => [m.id, m.label, m.value]), [['score', 'PERSONAL BEST', '300 PTS'], ['level', 'LEVEL REACHED', 'F2'], ['cycles', 'CYCLES COMPLETED', '2']]);

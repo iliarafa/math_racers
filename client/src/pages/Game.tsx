@@ -33,7 +33,6 @@ import { trophyId, weekendTrophyTier } from "@/lib/trophies";
 import {
   FINISH_TIMING,
   finishHeadline,
-  finishStatsLine,
   formatRaceTime as formatTime,
   raceControlMessages,
   type FinishMode,
@@ -2303,7 +2302,7 @@ export default function Game() {
     const levelLabel = finishMode === 'gp-practice'
       ? DRIVERS.find(d => d.difficulty === (grandPrixLockedDifficulty || 'beginner'))?.label || 'Karting'
       : finishMode === 'free-practice'
-        ? DRIVERS.find(d => d.difficulty === (dynamicDifficultyRef.current?.currentDifficulty || dynamicDifficultyDisplay))?.label || 'Karting'
+        ? DRIVERS.find(d => d.difficulty === (localBestOutcome?.entry.difficultyAchieved ?? dynamicDifficultyRef.current?.currentDifficulty ?? dynamicDifficultyDisplay))?.label || 'Karting'
         : null;
     const messages = raceControlMessages({
       mode: finishMode,
@@ -2322,17 +2321,17 @@ export default function Game() {
     const trophyPending = showTrophySplash && !!rewardOutcome?.trophy && rewardOutcome.trophy.status !== 'unchanged';
 
     const raceAgain: FinishAction = {
-      id: 'race-again', label: 'Race Again', tone: 'green', icon: RotateCcw, primary: true,
+      id: 'race-again', label: 'Race Again', icon: RotateCcw, primary: true,
       onSelect: restartRace, testId: 'button-race-again',
     };
     const leaderboard: FinishAction = {
-      id: 'leaderboard', label: 'Leaderboard', tone: 'yellow', href: leaderboardHref, testId: 'button-leaderboard',
+      id: 'leaderboard', label: 'Leaderboard', href: leaderboardHref, testId: 'button-leaderboard',
     };
     const debrief: FinishAction = {
-      id: 'debrief', label: 'Debrief', tone: 'dark', icon: BarChart3, onSelect: () => setShowAnalytics(true), testId: 'button-debrief',
+      id: 'debrief', label: 'Debrief', icon: BarChart3, onSelect: () => setShowAnalytics(true), testId: 'button-debrief',
     };
     const startOver: FinishAction = {
-      id: 'start-over', label: 'Start Over', tone: 'dark', icon: RotateCcw, onSelect: restartRace, testId: 'button-start-over',
+      id: 'start-over', label: 'Start Over', icon: RotateCcw, onSelect: restartRace, testId: 'button-start-over',
     };
     const continueTo = (phase: 'rw_qualifying' | 'rw_race') => () => {
       restartToSelectingScreen();
@@ -2343,25 +2342,25 @@ export default function Game() {
     };
     const actions: FinishAction[] =
       isInstantRace ? [raceAgain, ...(daily ? [] : [leaderboard]), debrief, {
-        id: 'paddock', label: 'Back to Paddock', tone: 'dark', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
+        id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
       }]
       : finishMode === 'race-day' ? [raceAgain, leaderboard, debrief, mapWeekend ? {
-        id: 'map', label: 'Back to Map', tone: 'dark', icon: MapIcon, onSelect: quitToPaddock, testId: 'button-back-to-map',
+        id: 'map', label: 'Back to Map', icon: MapIcon, onSelect: quitToPaddock, testId: 'button-back-to-map',
       } : {
-        id: 'main-menu', label: 'Main Menu', tone: 'dark', icon: Home, href: '/', testId: 'button-main-menu',
+        id: 'main-menu', label: 'Main Menu', icon: Home, href: '/', testId: 'button-main-menu',
       }]
       : finishMode === 'qualifying' ? [{
-        id: 'continue', label: 'Continue to Race', tone: 'red', pulse: true, primary: true,
+        id: 'continue', label: 'Continue to Race', primary: true,
         onSelect: continueTo('rw_race'), testId: 'button-continue',
       }, startOver]
       : finishMode === 'gp-practice' ? [{
-        id: 'continue', label: 'Continue to Qualifying', tone: 'amber', pulse: true, primary: true,
+        id: 'continue', label: 'Continue to Qualifying', primary: true,
         onSelect: continueTo('rw_qualifying'), testId: 'button-continue',
       }, startOver]
       : [{
-        id: 'leaderboard', label: 'View Leaderboard', tone: 'yellow', primary: true, href: leaderboardHref, testId: 'button-leaderboard',
+        id: 'leaderboard', label: 'View Leaderboard', primary: true, href: leaderboardHref, testId: 'button-leaderboard',
       }, {
-        id: 'paddock', label: 'Back to Paddock', tone: 'dark', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
+        id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
       }];
 
     return (
@@ -2372,12 +2371,14 @@ export default function Game() {
           circuitName={daily?.name ?? gp.name}
           timeMs={elapsedTime}
           headline={finishHeadline({ mode: finishMode, position: getRaceResult().position, pole: grandPrixPolePosition })}
-          statsLine={finishStatsLine({ mode: finishMode, mistakes: finalMistakes, raceLength })}
+          flagSrc={daily ? weekendForRound(daily.round)?.flagImage ?? gp.flagImage : gp.flagImage}
+          operation={daily?.operation ?? selectedOperation}
+          mistakes={finalMistakes}
+          raceLength={raceLength}
           laps={lapResults}
           messages={messages}
           actions={actions}
           notes={notes}
-          onLapsClick={isInstantRace || finishMode === 'race-day' ? () => setShowAnalytics(true) : undefined}
           hold={showNamePrompt || trophyPending || showAnalytics}
           onMomentEnd={() => setFinishMomentDone(true)}
           soundEnabled={state.soundEnabled}

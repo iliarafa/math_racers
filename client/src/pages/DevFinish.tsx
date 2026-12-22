@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import flagUAE from "@/assets/flag_uae.png";
 import { useReducedMotion } from "framer-motion";
 import { BarChart3, Home, Map as MapIcon, RotateCcw } from "lucide-react";
 import { FlagSweep } from "@/components/finish/FlagSweep";
@@ -6,7 +7,6 @@ import { RaceReport, type FinishAction } from "@/components/finish/RaceReport";
 import {
   FINISH_TIMING,
   finishHeadline,
-  finishStatsLine,
   raceControlMessages,
   type FinishMode,
   type RewardOutcome,
@@ -51,46 +51,46 @@ const devHref = (id: string) => `/dev/finish?went=${id}`;
 /** The per-mode buttons from the Task 4 table, with logging stand-ins for Game's handlers. */
 function fixtureActions(mode: FinishMode, openDebrief: () => void): FinishAction[] {
   const raceAgain: FinishAction = {
-    id: "race-again", label: "Race Again", tone: "green", icon: RotateCcw, primary: true,
+    id: "race-again", label: "Race Again", icon: RotateCcw, primary: true,
     onSelect: log("race-again"), testId: "button-race-again",
   };
   const leaderboard: FinishAction = {
-    id: "leaderboard", label: "Leaderboard", tone: "yellow", href: devHref("leaderboard"), testId: "button-leaderboard",
+    id: "leaderboard", label: "Leaderboard", href: devHref("leaderboard"), testId: "button-leaderboard",
   };
   const debrief: FinishAction = {
-    id: "debrief", label: "Debrief", tone: "dark", icon: BarChart3, testId: "button-debrief",
+    id: "debrief", label: "Debrief", icon: BarChart3, testId: "button-debrief",
     onSelect: () => {
       log("debrief")();
       openDebrief();
     },
   };
   const startOver: FinishAction = {
-    id: "start-over", label: "Start Over", tone: "dark", icon: RotateCcw, onSelect: log("start-over"), testId: "button-start-over",
+    id: "start-over", label: "Start Over", icon: RotateCcw, onSelect: log("start-over"), testId: "button-start-over",
   };
   switch (mode) {
     case "daily":
     case "quick-race":
       return [raceAgain, ...(mode === "daily" ? [] : [leaderboard]), debrief, {
-        id: "paddock", label: "Back to Paddock", tone: "dark", icon: Home, onSelect: log("back-to-paddock"), testId: "button-main-menu",
+        id: "paddock", label: "Back to Paddock", icon: Home, onSelect: log("back-to-paddock"), testId: "button-main-menu",
       }];
     case "race-day":
       return [raceAgain, leaderboard, debrief, {
-        id: "map", label: "Back to Map", tone: "dark", icon: MapIcon, onSelect: log("back-to-map"), testId: "button-back-to-map",
+        id: "map", label: "Back to Map", icon: MapIcon, onSelect: log("back-to-map"), testId: "button-back-to-map",
       }];
     case "qualifying":
       return [{
-        id: "continue", label: "Continue to Race", tone: "red", pulse: true, primary: true,
+        id: "continue", label: "Continue to Race", primary: true,
         onSelect: log("continue-to-race"), testId: "button-continue",
       }, startOver];
     case "gp-practice":
       return [{
-        id: "continue", label: "Continue to Qualifying", tone: "amber", pulse: true, primary: true,
+        id: "continue", label: "Continue to Qualifying", primary: true,
         onSelect: log("continue-to-qualifying"), testId: "button-continue",
       }, startOver];
     case "free-practice":
       return [
-        { id: "leaderboard", label: "View Leaderboard", tone: "yellow", primary: true, href: devHref("leaderboard"), testId: "button-leaderboard" },
-        { id: "paddock", label: "Back to Paddock", tone: "dark", icon: Home, onSelect: log("back-to-paddock"), testId: "button-main-menu" },
+        { id: "leaderboard", label: "View Leaderboard", primary: true, href: devHref("leaderboard"), testId: "button-leaderboard" },
+        { id: "paddock", label: "Back to Paddock", icon: Home, onSelect: log("back-to-paddock"), testId: "button-main-menu" },
       ];
   }
 }
@@ -256,19 +256,14 @@ export default function DevFinish() {
           circuitName={CIRCUIT}
           timeMs={fixture.timeMs}
           headline={headline}
-          statsLine={finishStatsLine({ mode, mistakes, raceLength: lapCount })}
+          flagSrc={flagUAE}
+          operation="Addition"
+          mistakes={mistakes}
+          raceLength={lapCount}
           laps={laps}
           messages={messages}
           actions={fixtureActions(mode, openDebrief)}
           notes={notesOn ? [fixtureNote(mode, lapCount)] : []}
-          onLapsClick={
-            mode === "quick-race" || mode === "race-day"
-              ? () => {
-                  log("laps-debrief")();
-                  openDebrief();
-                }
-              : undefined
-          }
           hold={hold}
           onMomentEnd={() => {
             console.log("[dev-finish] moment-end");

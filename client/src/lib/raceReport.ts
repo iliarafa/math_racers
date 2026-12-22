@@ -58,7 +58,7 @@ export function streakLine(streak: NonNullable<RewardOutcome['streak']>): string
 export type FinishMode = 'quick-race' | 'daily' | 'race-day' | 'qualifying' | 'gp-practice' | 'free-practice';
 export type SectorColor = 'purple' | 'green' | 'yellow' | 'red';
 
-export const SECTOR_HEX: Record<SectorColor, string> = { purple: '#7c3aed', green: '#16a34a', yellow: '#ca8a04', red: '#dc2626' };
+export const SECTOR_HEX: Record<SectorColor, string> = { purple: '#cf98ff', green: '#56edb3', yellow: '#ffd233', red: '#ff7575' };
 
 /** Milliseconds from the flag starting, unless a key says otherwise. */
 export const FINISH_TIMING = {
@@ -143,7 +143,8 @@ export function lapColorCounts(rows: ReadonlyArray<{ sectorColor: SectorColor }>
     .filter((c) => c.count > 0);
 }
 
-export function lapGridColumns(count: number): number {
+export function lapGridColumns(count: number, mode?: FinishMode): number {
+  if (mode === 'free-practice' && count > 0 && count % 25 === 0) return 25;
   return count <= 50 ? 10 : 20;
 }
 
@@ -201,6 +202,7 @@ export function raceControlMessages(i: {
       color: localBest.isNew ? '#22c55e' : '#d4d4d8',
       countTo: localBest.score,
     };
+    if (localBest.isNew && localBest.previousScore !== null) msg.detail = `Previous best · ${num(localBest.previousScore)} pts`;
     if (!localBest.isNew && localBest.previousScore !== null) msg.detail = `Best ${num(localBest.previousScore)} pts`;
     out.push(msg);
   }
