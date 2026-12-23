@@ -198,14 +198,14 @@ export default function Hub() {
               </section>
 
               <nav aria-label="Paddock destinations">
-                <HubRow {...laneRacer} icon={Cockpit} soundEnabled={state.soundEnabled} />
-                <HubRow href="/multiplayer" icon={UsersRound} title="Multiplayer"
-                  testId="link-multiplayer" soundEnabled={state.soundEnabled} />
-                <HubRow href="/hub?season=1" icon={MapIcon} title={`${CURRENT_SEASON} Season`} badge={seasonProgress}
-                  testId="link-season" soundEnabled={state.soundEnabled} />
                 <HubRow href="/hub?school=1" icon={GraduationCap} title="Driving School"
                   badge={licence.complete && <><Check size={19} aria-hidden /><span className="sr-only">Completed</span></>}
                   testId="link-driving-school" soundEnabled={state.soundEnabled} />
+                <HubRow {...laneRacer} icon={Cockpit} soundEnabled={state.soundEnabled} />
+                <HubRow href="/hub?season=1" icon={MapIcon} title={`${CURRENT_SEASON} Season`} badge={seasonProgress}
+                  testId="link-season" soundEnabled={state.soundEnabled} />
+                <HubRow href="/multiplayer" icon={UsersRound} title="Multiplayer"
+                  testId="link-multiplayer" soundEnabled={state.soundEnabled} />
                 <HubRow href="/garage" icon={Wrench} title="Garage"
                   badge={state.unseenRewards.length > 0 && `${state.unseenRewards.length} new`}
                   testId="link-garage" soundEnabled={state.soundEnabled} />
