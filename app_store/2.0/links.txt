@@ -1,0 +1,8 @@
+Support URL
+https://iliarafa.github.io/math_racers/
+
+Privacy Policy URL
+https://iliarafa.github.io/math_racers/privacy/
+
+Privacy Choices URL (optional)
+https://iliarafa.github.io/math_racers/privacy/#contact

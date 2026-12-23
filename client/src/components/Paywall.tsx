@@ -9,9 +9,8 @@ interface PaywallProps {
 }
 
 export function Paywall({ onBack, onPurchaseSuccess }: PaywallProps) {
-  const { purchase, restore, priceString } = usePurchase();
+  const { purchase, priceString } = usePurchase();
   const [purchasing, setPurchasing] = useState(false);
-  const [restoring, setRestoring] = useState(false);
 
   const handlePurchase = async () => {
     setPurchasing(true);
@@ -20,20 +19,6 @@ export function Paywall({ onBack, onPurchaseSuccess }: PaywallProps) {
       onPurchaseSuccess?.();
     } finally {
       setPurchasing(false);
-    }
-  };
-
-  const handleRestore = async () => {
-    setRestoring(true);
-    try {
-      const success = await restore();
-      if (success) {
-        onPurchaseSuccess?.();
-      } else {
-        alert('No previous purchases found.');
-      }
-    } finally {
-      setRestoring(false);
     }
   };
 
@@ -88,14 +73,6 @@ export function Paywall({ onBack, onPurchaseSuccess }: PaywallProps) {
           {purchasing ? 'Processing...' : `Unlock ${priceString ?? ''}`}
         </button>
 
-        {/* Restore link */}
-        <button
-          onClick={handleRestore}
-          disabled={restoring}
-          className="mt-4 text-xs text-gray-400 hover:text-gray-600 transition-colors uppercase tracking-widest"
-        >
-          {restoring ? 'Restoring...' : 'Already purchased? Restore'}
-        </button>
       </div>
 
       {/* Back button — pinned to bottom */}

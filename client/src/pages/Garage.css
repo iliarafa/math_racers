@@ -48,6 +48,18 @@
 }
 .garage-content nav { margin: 16px 0 20px; }
 .garage-content footer { margin-top: 8px; }
+.garage-policy {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 10px;
+}
+.garage-policy:is(:hover, :focus-visible) { background: #ffffff1a; }
 .garage-row {
   display: flex;
   align-items: center;

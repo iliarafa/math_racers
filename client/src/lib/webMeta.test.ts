@@ -14,6 +14,7 @@ test('menu pages are named after the screen and use the dark toolbar', () => {
   assert.equal(pageMetaFor('/championship?tab=cups').title, 'Regional Cups · Math Racer');
   assert.equal(pageMetaFor('/championship?tab=unknown').title, 'Driver Standings · Math Racer');
   assert.equal(pageMetaFor('/leaderboard').title, 'Leaderboard · Math Racer');
+  assert.equal(pageMetaFor('/privacy').title, 'Privacy Policy · Math Racer');
   assert.equal(pageMetaFor('/map?region=europe').title, 'Season Map · Math Racer');
   assert.equal(pageMetaFor('/hub').themeColor, DARK_THEME_COLOR);
 });

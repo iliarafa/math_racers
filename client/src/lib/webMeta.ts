@@ -29,6 +29,7 @@ const PAGES: Record<string, PageEntry> = {
   '/game/daily': { page: TRACK_OF_THE_DAY },
   '/championship': { page: DRIVER_STANDINGS },
   '/garage': { page: 'Garage' },
+  '/privacy': { page: 'Privacy Policy' },
   '/strategy': { page: 'Strategy Guide' },
   '/driving-school': { page: 'Flashcards' },
   '/reaction': { page: 'Reaction Test' },

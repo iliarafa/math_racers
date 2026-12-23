@@ -1,12 +1,11 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Link } from "wouter";
 import { useGameState } from "@/lib/gameLogic";
-import { BookOpen, ChevronLeft, ChevronRight, Flag, Headset, ListOrdered, Route, Trophy, Volume2, VolumeX } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Flag, Headset, ListOrdered, Route, ShieldCheck, Trophy, Volume2, VolumeX } from "lucide-react";
 import { DriverSwitcher } from "@/components/DriverSwitcher";
 import { DRIVER_PROFILES } from "@/lib/driverProfiles";
-import { usePurchase } from "@/hooks/use-purchase";
 import { useMenuBack } from "@/hooks/use-menu-back";
-import { isNativePlatform } from "@/lib/purchases";
 import garageSound from "@/assets/garsound.m4a";
 import garageBackground from "@assets/garage_background.mp4";
 
@@ -27,8 +26,7 @@ export default function Garage() {
   const { state, activeProfile, toggleSound, toggleTeamRadio, resetAllData } = useGameState();
   const { defaultLabel: profileLabel, tagline } = DRIVER_PROFILES[activeProfile];
   const SoundIcon = state.soundEnabled ? Volume2 : VolumeX;
-  const { restore } = usePurchase();
-  const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
+  const native = Capacitor.isNativePlatform();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -112,6 +110,16 @@ export default function Garage() {
           </div>
 
           <footer className="text-center text-xs text-[#c3cede]">
+            {native ? (
+              <Link href="/privacy" state={{ from: "garage" }} className="garage-policy" data-testid="link-privacy-policy">
+                <ShieldCheck size={17} aria-hidden /> Privacy Policy
+              </Link>
+            ) : (
+              <a href="https://iliarafa.github.io/math_racers/privacy/" target="_blank" rel="noopener noreferrer"
+                className="garage-policy" data-testid="link-privacy-policy">
+                Privacy Policy <ExternalLink size={15} aria-hidden />
+              </a>
+            )}
             <div className="flex justify-center items-center gap-3">
               <button type="button" onClick={handleRetireCar} className="min-h-11 web-hover-text" data-testid="button-retire">
                 Reset {profileLabel} progress
@@ -119,23 +127,6 @@ export default function Garage() {
               <span aria-hidden>·</span>
               <span data-testid="app-version">v{__APP_VERSION__}</span>
             </div>
-            {isNativePlatform() && (
-              <>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setRestoreMessage(null);
-                    const success = await restore();
-                    setRestoreMessage(success ? 'Purchases restored!' : 'No purchases found.');
-                    setTimeout(() => setRestoreMessage(null), 3000);
-                  }}
-                  className="min-h-11"
-                >
-                  Restore Purchases
-                </button>
-                {restoreMessage && <p role="status">{restoreMessage}</p>}
-              </>
-            )}
           </footer>
         </main>
       </div>

@@ -79,21 +79,6 @@ export async function purchasePremium(): Promise<boolean> {
   }
 }
 
-export async function restorePurchases(): Promise<boolean> {
-  if (!isNativePlatform()) return false;
-
-  try {
-    const { Purchases } = await import('@revenuecat/purchases-capacitor');
-    const { customerInfo } = await Purchases.restorePurchases();
-    const isPremium = typeof customerInfo.entitlements.active[ENTITLEMENT_ID] !== 'undefined';
-    localStorage.setItem(LOCAL_STORAGE_KEY, isPremium ? 'true' : 'false');
-    return isPremium;
-  } catch (e) {
-    console.error('[RC] ❌ restorePurchases failed:', e);
-    return false;
-  }
-}
-
 export interface PriceResult {
   price: string | null;
   diagnostics: string;

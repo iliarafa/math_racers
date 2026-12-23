@@ -25,6 +25,7 @@ import Welcome from "@/pages/Welcome";
 import FirstLap from "@/pages/FirstLap";
 import Game from "@/pages/Game";
 import Garage from "@/pages/Garage";
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import StrategyGuide from "@/pages/StrategyGuide";
 import ReactionTest from "@/pages/ReactionTest";
 import Multiplayer from "@/pages/Multiplayer";
@@ -56,6 +57,7 @@ function Router() {
       <Route path="/game"><Game boardOrigin={origin} /></Route>
       <Route path="/championship" component={Championship} />
       <Route path="/garage" component={Garage} />
+      <Route path="/privacy" component={PrivacyPolicy} />
       <Route path="/strategy" component={StrategyGuide} />
       {/* The Weekend Briefing was retired in 1.4.0; old links land on the Season Map. */}
       <Route path="/grand-prix"><Redirect to="/map" replace /></Route>
