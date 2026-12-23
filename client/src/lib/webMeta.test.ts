@@ -15,6 +15,7 @@ test('menu pages are named after the screen and use the dark toolbar', () => {
 });
 
 test('game routes are named after the mode', () => {
+  assert.equal(pageMetaFor('/first-lap').title, 'First Lap · Math Racer');
   assert.equal(pageMetaFor('/game/quick-race').title, 'Quick Race · Math Racer');
   assert.equal(pageMetaFor('/game/daily').title, 'Daily Grand Prix · Math Racer');
   assert.equal(pageMetaFor('/game/grand-prix').title, 'Grand Prix · Math Racer');

@@ -38,7 +38,7 @@ interface RaceScreenProps extends ProgressProps, RaceKeypadProps {
 }
 
 export function RaceScreen({
-  desktop, circuit, elapsedTime, onMenu, question, answer, feedback, radio, flash,
+  desktop, soundEnabled, circuit, elapsedTime, onMenu, question, answer, feedback, radio, flash,
   disabled, locked, setAnswer, onSubmit, powerUps, children, ...progress
 }: RaceScreenProps) {
   const { mode, raceLength, player, duel } = progress;
@@ -117,7 +117,7 @@ export function RaceScreen({
             {!raceDay && <SectorProgressGrid {...progress} lap={lap} />}
           </div>
           <div className={cn("shrink-0", !desktop && "landscape:w-[46%] landscape:self-center")}>
-            <RaceKeypad desktop={desktop} answer={answer} setAnswer={setAnswer} onSubmit={onSubmit}
+            <RaceKeypad desktop={desktop} soundEnabled={soundEnabled} answer={answer} setAnswer={setAnswer} onSubmit={onSubmit}
               disabled={disabled} locked={locked || feedback !== "idle"} powerUps={powerUps} />
           </div>
         </div>

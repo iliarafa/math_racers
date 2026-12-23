@@ -9,6 +9,7 @@ import { PowerUpControls, type PowerUps } from "./PowerUpControls";
 
 export interface RaceKeypadProps {
   desktop: boolean;
+  soundEnabled: boolean;
   answer: string;
   setAnswer: Dispatch<SetStateAction<string>>;
   onSubmit: () => void;
@@ -21,7 +22,7 @@ export interface RaceKeypadProps {
 
 const keys = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "Backspace", "0", "Enter"] as const;
 
-export function RaceKeypad({ desktop, answer, setAnswer, onSubmit, disabled, locked, powerUps }: RaceKeypadProps) {
+export function RaceKeypad({ desktop, soundEnabled, answer, setAnswer, onSubmit, disabled, locked, powerUps }: RaceKeypadProps) {
   const echo = useKeyEcho(desktop && !disabled);
   const live = !disabled && !locked;
   const handleKey = (key: KeyStripKey, physical = false) => {
@@ -30,7 +31,7 @@ export function RaceKeypad({ desktop, answer, setAnswer, onSubmit, disabled, loc
       if (answer) onSubmit();
       return;
     }
-    if (!physical) playKeypadClick();
+    if (!physical && soundEnabled) playKeypadClick();
     setAnswer(prev => key === "Backspace" ? prev.slice(0, -1) : prev + key);
   };
 

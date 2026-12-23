@@ -20,6 +20,7 @@ import laneRacerMusic from "@assets/laneracer3.mp3";
 import backgroundVideo from "@assets/background.mp4";
 import NotFound from "@/pages/not-found";
 import Welcome from "@/pages/Welcome";
+import FirstLap from "@/pages/FirstLap";
 import Game from "@/pages/Game";
 import Garage from "@/pages/Garage";
 import StrategyGuide from "@/pages/StrategyGuide";
@@ -43,6 +44,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Welcome} />
+      <Route path="/first-lap" component={FirstLap} />
       <Route path="/hub" component={Hub} />
       <Route path="/dev/circuit-maps" component={DevCircuitMaps} />
       <Route path="/game/:mode" component={Game} />
@@ -163,7 +165,7 @@ function MenuMusic() {
   }, [location, state.soundEnabled, userInteracted, isRacing]);
 
   // These screens position sound in their own headers or settings.
-  if (hideToggle || ['/garage', '/hub', '/championship', '/map', '/racer-log', '/strategy', '/regulations'].includes(location)) return null;
+  if (hideToggle || ['/', '/first-lap', '/garage', '/hub', '/championship', '/map', '/racer-log', '/strategy', '/regulations'].includes(location)) return null;
 
   // Match the setup header's Back control until the starting lights take over.
   const inSetup = !isRacing && ['/game', '/game/grand-prix', '/game/free-practice', '/game/quick-race', '/lane-racer', '/multiplayer'].includes(location);

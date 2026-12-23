@@ -2199,6 +2199,7 @@ export default function Game() {
 
   return (
     <RaceScreen
+      soundEnabled={state.soundEnabled}
       mode={finishMode}
       desktop={isDesktop}
       circuit={circuitName}

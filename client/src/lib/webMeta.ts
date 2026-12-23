@@ -20,6 +20,7 @@ interface PageEntry {
 
 const PAGES: Record<string, PageEntry> = {
   '/': { page: '' },
+  '/first-lap': { page: 'First Lap' },
   '/hub': { page: 'Paddock' },
   '/game': { page: 'Free Practice' },
   '/game/quick-race': { page: 'Quick Race' },

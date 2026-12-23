@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Flag, GraduationCap, Map as MapIcon, Timer, Trophy, Wrench, Zap, createLucideIcon, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Flag, GraduationCap, Map as MapIcon, Timer, Trophy, UsersRound, Wrench, Zap, createLucideIcon, type LucideIcon } from "lucide-react";
 import { LANE_RACER_NAME } from "@/lib/modeNames";
 import { useGameState } from "@/lib/gameLogic";
 import { playCarouselClick } from "@/lib/uiSound";
@@ -205,6 +205,8 @@ export default function Hub() {
 
               <nav aria-label="Paddock destinations">
                 <HubRow {...laneRacer} icon={Cockpit} soundEnabled={state.soundEnabled} />
+                <HubRow href="/multiplayer" icon={UsersRound} title="Multiplayer"
+                  testId="link-multiplayer" soundEnabled={state.soundEnabled} />
                 <HubRow icon={MapIcon} title={`${CURRENT_SEASON} Season`} badge={seasonProgress}
                   testId="link-season" soundEnabled={state.soundEnabled} onClick={() => setView('season')} />
                 <HubRow icon={GraduationCap} title="Driving School"

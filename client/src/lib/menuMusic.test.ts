@@ -12,6 +12,7 @@ test('the setup screens under /game keep the menu music playing', () => {
 
 test('menu pages play the music and other pages do not', () => {
   assert.equal(isMenuMusicRoute('/'), true);
+  assert.equal(isMenuMusicRoute('/first-lap'), false);
   assert.equal(isMenuMusicRoute('/hub'), true);
   assert.equal(isMenuMusicRoute('/game'), true);
   assert.equal(isMenuMusicRoute('/trophies'), true);

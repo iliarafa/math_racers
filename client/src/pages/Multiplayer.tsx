@@ -999,6 +999,7 @@ export default function Multiplayer() {
 
     return (
       <RaceScreen
+        soundEnabled={state.soundEnabled}
         mode="multiplayer"
         desktop={isDesktop}
         circuit={selectedCircuit?.name ?? ""}
