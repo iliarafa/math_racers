@@ -8,6 +8,7 @@ import {
   localBestKey,
   localTierNote,
   parseLocalBestKey,
+  quickRaceSession,
   sanitizeLocalBests,
   selectLocalBests,
   sessionLabel,
@@ -82,7 +83,7 @@ test('session labels and global tier detection', () => {
   assert.equal(sessionLabel('gp', 'practice'), 'Practice');
   assert.equal(sessionLabel('gp', 'qualifying'), 'Qualifying');
   assert.equal(sessionLabel('gp', 'race'), 'Race Day');
-  assert.equal(sessionLabel('qr', 'race'), 'Quick Race');
+  assert.equal(sessionLabel('qr', 'race'), '20 laps');
 
   assert.equal(isGlobalSession('fp', '100'), true);
   assert.equal(isGlobalSession('gp', 'race'), true);
@@ -91,6 +92,25 @@ test('session labels and global tier detection', () => {
   assert.equal(isGlobalSession('fp', '50'), false);
   assert.equal(isGlobalSession('gp', 'practice'), false);
   assert.equal(isGlobalSession('gp', 'qualifying'), false);
+});
+
+test('Quick Race preserves legacy scores and separates distance, circuit and maths', () => {
+  const bests = sanitizeLocalBests({
+    'qr:monaco:Addition:race': entry(300, { laps: 20 }),
+    'qr:monaco:Addition:10': entry(100, { laps: 10 }),
+    'qr:monaco:Addition:40': entry(200, { laps: 40 }),
+    'qr:monaco:Division:10': entry(900, { laps: 10 }),
+    'qr:spa:Addition:40': entry(800, { laps: 40 }),
+    'qr:monaco:Addition:30': entry(500, { laps: 30 }),
+  });
+  const rows = selectLocalBests(bests, { board: 'qr', circuitId: 'monaco', operation: 'Addition' });
+  assert.deepEqual(rows.map(row => row.entry.score), [100, 300, 200]);
+  for (const laps of [10, 20, 40] as const) {
+    const session = quickRaceSession(laps);
+    assert.equal(rows.find(row => row.session === session)?.entry.laps, laps);
+    assert.equal(sessionLabel('qr', session), `${laps} laps`);
+    assert.equal(localTierNote('qr', session), null);
+  }
 });
 
 test('tier notes and hints', () => {

@@ -95,7 +95,7 @@ export function SectorProgressGrid({
 }: ProgressProps & { lap: number }) {
   const positions = duel && livePositions(player.length, mistakes, duel.progress, duel.mistakes);
   const versusBot = mode === "daily" || mode === "quick-race";
-  const columns = mode === "free-practice" ? raceLength : versusBot || duel ? 20 : 10;
+  const columns = mode === "free-practice" ? raceLength : versusBot || duel ? Math.min(raceLength, 20) : 10;
   return (
     <div className="shrink-0 flex flex-col gap-1.5 sm:gap-2 uppercase px-0.5" data-testid="sector-progress-grid">
       <div className="flex items-center justify-between h-7 sm:h-8 text-[10px] min-[360px]:text-xs sm:text-sm tracking-wide">

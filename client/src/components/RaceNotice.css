@@ -91,17 +91,9 @@
   .notice-award .notice-content { animation: award-in .4s ease-out; }
   @keyframes award-in { from { opacity: 0; transform: translateY(16px) scale(.9); } }
 }
-.notice-circuit {
-  display: block;
-  margin: var(--gap) auto;
-  height: min(22cqh, 50cqw, 186px);
-  width: 90%;
-  object-fit: contain;
-  filter: brightness(0) invert(1);
-}
-/* Keep the start button in reach on a short phone in landscape. */
+/* Keep actions in reach on a short phone in landscape. */
 @container (max-height: 410px) {
-  .notice-circuit, .notice-award h1 svg { display: none; }
+  .notice-award h1 svg { display: none; }
   .notice-panel .notice-content { --gap: 10px; padding-block: 12px; }
   .notice-panel h2 { font-size: 26px; margin-top: 4px; }
   .notice-panel .notice-content > p { font-size: 14px; }

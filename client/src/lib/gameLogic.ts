@@ -498,17 +498,17 @@ const FP_CIRCUIT_KEY = 'freePracticeCircuitId';
 
 const OPERATIONS = ['Addition', 'Subtraction', 'Multiplication', 'Division', 'Variables'];
 
-export function loadSetupOperation(): string {
+export function loadSetupOperation(key = SETUP_OPERATION_KEY): string {
   try {
-    const stored = localStorage.getItem(profileKey(SETUP_OPERATION_KEY));
+    const stored = localStorage.getItem(profileKey(key));
     if (stored && OPERATIONS.includes(stored)) return stored;
   } catch { /* ignore */ }
   return 'Addition';
 }
 
-export function saveSetupOperation(operation: string) {
+export function saveSetupOperation(operation: string, key = SETUP_OPERATION_KEY) {
   try {
-    localStorage.setItem(profileKey(SETUP_OPERATION_KEY), operation);
+    localStorage.setItem(profileKey(key), operation);
   } catch { /* ignore */ }
 }
 

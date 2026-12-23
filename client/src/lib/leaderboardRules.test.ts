@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { quickRaceLaps } from './quickRace.ts';
 import {
   circuitPickerIds,
   leaderboardEmptyMessage,
@@ -24,6 +25,7 @@ test('defaults to current circuit, persisted operation, Free Practice', () => {
     tab: 'free-practice',
     circuitId: 'zandvoort',
     operation: 'Division',
+    laps: 20,
   });
 });
 
@@ -60,6 +62,16 @@ test('maps old mode query values', () => {
     }).tab,
     'grand-prix',
   );
+});
+
+test('Quick Race links keep the original defaults and accept custom boards', () => {
+  const defaults = { currentCircuitId: 'spa', persistedOperation: 'Division' };
+  assert.equal(resolveLeaderboardView({ ...defaults, search: '?mode=quick-race' }).operation, 'Addition');
+  assert.deepEqual(resolveLeaderboardView({ ...defaults, search: '?mode=quick-race&operation=Variables&laps=40' }), {
+    tab: 'quick-race', circuitId: 'spa', operation: 'Variables', laps: 40,
+  });
+  for (const n of [10, 20, 40]) assert.equal(quickRaceLaps(String(n)), n);
+  for (const value of [null, '40laps', '100', '0', '']) assert.equal(quickRaceLaps(value), 20);
 });
 
 test('unknown operation falls back to persisted, then Addition', () => {
@@ -111,7 +123,7 @@ test('empty copy names the session and circuit', () => {
   );
   assert.equal(
     leaderboardEmptyMessage('quick-race', 'Addition', 'Madring'),
-    'No Quick Race times at Madring yet',
+    'No Quick Race Addition times at Madring yet',
   );
 });
 

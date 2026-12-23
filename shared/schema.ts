@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, jsonb, boolean, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, jsonb, boolean, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -119,7 +119,7 @@ export const insertGpWeekendLeaderboardSchema = createInsertSchema(gpWeekendLead
 export type InsertGpWeekendLeaderboardEntry = z.infer<typeof insertGpWeekendLeaderboardSchema>;
 export type GpWeekendLeaderboardEntry = typeof gpWeekendLeaderboard.$inferSelect;
 
-/** Quick Race board: always Addition, one row per player per circuit. */
+/** Quick Race has a separate board per circuit, operation and distance. */
 export const quickRaceLeaderboard = pgTable("quick_race_leaderboard", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   playerId: varchar("player_id").notNull(),
@@ -133,9 +133,11 @@ export const quickRaceLeaderboard = pgTable("quick_race_leaderboard", {
   accuracy: integer("accuracy").notNull(),
   difficultyAchieved: varchar("difficulty_achieved", { length: 20 }).notNull(),
   beatBot: boolean("beat_bot").notNull().default(false),
+  laps: integer("laps").notNull().default(20),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
-  uniqueIndex("quick_race_player_circuit").on(table.playerId, table.circuitId),
+  uniqueIndex("quick_race_player_circuit_op_laps").on(table.playerId, table.circuitId, table.operation, table.laps),
+  check("quick_race_laps_check", sql`${table.laps} in (10, 20, 40)`),
 ]);
 
 export type QuickRaceLeaderboardEntry = typeof quickRaceLeaderboard.$inferSelect;

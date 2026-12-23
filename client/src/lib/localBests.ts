@@ -1,10 +1,11 @@
 import type { Difficulty } from '@shared/mathEngine';
 import { shouldReplaceBest } from './leaderboardRules';
+import type { QuickRaceLaps } from './quickRace';
 
 /**
  * Local leaderboard tier.
  *
- * Every finished Free Practice or Grand Prix session saves a personal best on
+ * Every finished Quick Race, Free Practice or Grand Prix session saves a personal best on
  * this device, keyed by board, circuit, operation and session. The global
  * Supabase boards keep their own gates (100-lap Free Practice, GP Race Day).
  */
@@ -12,8 +13,8 @@ import { shouldReplaceBest } from './leaderboardRules';
 export type LocalBoard = 'fp' | 'gp' | 'qr';
 export type FpSession = '25' | '50' | '100';
 export type GpSession = 'practice' | 'qualifying' | 'race';
-/** Quick Race has one fixed format, so one session. */
-export type QrSession = 'race';
+/** Keep the original session key for every existing 20-lap best. */
+export type QrSession = '10' | 'race' | '40';
 export type LocalSession = FpSession | GpSession | QrSession;
 
 export interface LocalBestEntry {
@@ -24,7 +25,7 @@ export interface LocalBestEntry {
   /** 0-100 integer, same formula as the global submit. */
   accuracy: number;
   difficultyAchieved: Difficulty;
-  /** Questions in the session (25/50/100, 30, 20, or the sim lap count). */
+  /** Laps in this session. */
   laps: number;
   /** Race Day only. */
   polePosition?: boolean;
@@ -38,7 +39,11 @@ export type LocalBests = Record<string, LocalBestEntry>;
 
 export const FP_SESSIONS: readonly FpSession[] = ['25', '50', '100'];
 export const GP_SESSIONS: readonly GpSession[] = ['practice', 'qualifying', 'race'];
-export const QR_SESSIONS: readonly QrSession[] = ['race'];
+export const QR_SESSIONS: readonly QrSession[] = ['10', 'race', '40'];
+
+export function quickRaceSession(laps: QuickRaceLaps): QrSession {
+  return laps === 20 ? 'race' : `${laps}`;
+}
 
 function sessionsForBoard(board: LocalBoard): readonly LocalSession[] {
   if (board === 'fp') return FP_SESSIONS;
@@ -73,7 +78,7 @@ export function fpSessionForLaps(laps: number): FpSession | null {
 
 export function sessionLabel(board: LocalBoard, session: LocalSession): string {
   if (board === 'fp') return `${session} laps`;
-  if (board === 'qr') return 'Quick Race';
+  if (board === 'qr') return `${session === 'race' ? 20 : session} laps`;
   switch (session) {
     case 'practice': return 'Practice';
     case 'qualifying': return 'Qualifying';
@@ -84,6 +89,7 @@ export function sessionLabel(board: LocalBoard, session: LocalSession): string {
 /** True for the sessions that also post to the global board. */
 export function isGlobalSession(board: LocalBoard, session: LocalSession): boolean {
   if (board === 'fp') return session === '100';
+  if (board === 'qr') return isSessionForBoard(board, session);
   return session === 'race';
 }
 

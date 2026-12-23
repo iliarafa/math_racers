@@ -101,6 +101,8 @@
   margin: 8px 0;
 }
 .tower-tools button { justify-content: center; width: 44px; }
+.tower-tools .tower-distance { width: auto; color: var(--color-school-yellow); font-weight: 700; }
+.tower-distance[data-state=open] svg { transform: rotate(180deg); }
 .tower-tools input { flex: 1; min-width: 0; background: #202836; padding: 8px 12px; color: white; border-radius: 8px; font-size: 16px; }
 .tower summary { list-style: none; cursor: pointer; }
 .tower summary::-webkit-details-marker { display: none; }

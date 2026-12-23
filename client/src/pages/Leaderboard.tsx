@@ -5,14 +5,14 @@ import { CURRENT_ROUND, SEASON_CALENDAR, openRounds } from "@/lib/seasonCalendar
 import { CIRCUITS, loadSetupOperation, useGameState } from "@/lib/gameLogic";
 import {
   LEADERBOARD_OPERATIONS,
-  QUICK_RACE_OPERATION,
   circuitPickerIds,
   leaderboardEmptyMessage,
   resolveLeaderboardView,
   type LeaderboardTab,
 } from "@/lib/leaderboardRules";
 import { getFpLeaderboard, getGpWeekendLeaderboard, getQuickRaceLeaderboard } from "@/lib/supabase";
-import { globalHint, selectLocalBests, sessionLabel, type LocalBoard } from "@/lib/localBests";
+import { globalHint, quickRaceSession, selectLocalBests, sessionLabel, type LocalBoard } from "@/lib/localBests";
+import { QUICK_RACE_LAPS, quickRaceLaps } from "@/lib/quickRace";
 import { ChevronDown, ChevronLeft, Search, X } from "lucide-react";
 import { Link } from "wouter";
 import { formatRaceTime } from "@/lib/raceReport";
@@ -78,13 +78,15 @@ export default function Leaderboard() {
   const { state } = useGameState();
   const [featuredId] = useState(() => featuredWeekend().circuitId);
   const [pickerIds] = useState(() => leaderboardPickerIds(featuredId));
-  const initial = resolveLeaderboardView({
+  const [initial] = useState(() => resolveLeaderboardView({
     search: window.location.search,
     currentCircuitId: featuredId,
     persistedOperation: loadSetupOperation(),
-  });
+  }));
   const [activeTab, setActiveTab] = useState<LeaderboardTab>(initial.tab);
-  const [selectedOp, setSelectedOp] = useState(initial.operation);
+  const [operation, setOperation] = useState(initial.operation);
+  const [laps, setLaps] = useState(initial.laps);
+  const quick = activeTab === "quick-race";
   const [selectedCircuit, setSelectedCircuit] = useState<string | 'all'>(initial.circuitId);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,10 +104,10 @@ export default function Leaderboard() {
     setSearchQuery('');
     const circuitId = selectedCircuit === 'all' ? undefined : selectedCircuit;
     const fetchRows = activeTab === 'free-practice'
-      ? getFpLeaderboard({ operation: selectedOp, circuitId, limit: 50 })
+      ? getFpLeaderboard({ operation, circuitId, limit: 50 })
       : activeTab === 'grand-prix'
-        ? getGpWeekendLeaderboard({ operation: selectedOp, circuitId, limit: 50 })
-        : getQuickRaceLeaderboard({ circuitId, limit: 50 });
+        ? getGpWeekendLeaderboard({ operation, circuitId, limit: 50 })
+        : getQuickRaceLeaderboard({ operation, laps, circuitId, limit: 50 });
     fetchRows
       .then((data) => {
         if (!current) return;
@@ -130,16 +132,15 @@ export default function Leaderboard() {
         setLoading(false);
       });
     return () => { current = false; };
-  }, [selectedOp, activeTab, selectedCircuit]);
+  }, [operation, activeTab, selectedCircuit, laps]);
 
-  const quick = activeTab === "quick-race";
   const board: LocalBoard = quick ? "qr" : activeTab === "grand-prix" ? "gp" : "fp";
-  const operation = quick ? QUICK_RACE_OPERATION : selectedOp;
   const all = selectedCircuit === "all";
   const weekend = weekendForCircuitId(selectedCircuit);
   const circuit = all ? "All circuits" : weekend?.name ?? circuitLabel(selectedCircuit);
   const flag = weekend?.flagImage;
-  const yourBests = selectLocalBests(state.localBests, { board, operation, circuitId: selectedCircuit });
+  const yourBests = selectLocalBests(state.localBests, { board, operation, circuitId: selectedCircuit })
+    .filter(best => !quick || best.session === quickRaceSession(laps));
   const hasGlobalRow = entries.some(e => e.playerId === state.playerId);
   const query = searchQuery.trim().toLowerCase();
   const rows = entries.map((entry, i) => ({ entry, rank: i + 1 }))
@@ -176,16 +177,14 @@ export default function Leaderboard() {
               </SelectContent>
             </Select>
             <span aria-hidden>·</span>
-            {quick ? operation : (
-              <Select value={operation} onValueChange={setSelectedOp}>
-                <FilterTrigger aria-label={`Operation: ${operation}`}>
-                  {operation}<ChevronDown size={14} />
-                </FilterTrigger>
-                <SelectContent className="tower-menu" align="end" collisionPadding={12}>
-                  {LEADERBOARD_OPERATIONS.map(op => <SelectItem key={op} value={op}>{op}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            )}
+            <Select value={operation} onValueChange={setOperation}>
+              <FilterTrigger aria-label={`Operation: ${operation}`}>
+                {operation}<ChevronDown size={14} />
+              </FilterTrigger>
+              <SelectContent className="tower-menu" align="end" collisionPadding={12}>
+                {LEADERBOARD_OPERATIONS.map(op => <SelectItem key={op} value={op}>{op}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
           <h1>Leaderboard</h1>
           <div className="tower-modes" role="group" aria-label="Race mode">
@@ -205,7 +204,16 @@ export default function Leaderboard() {
                 </>
               ) : (
                 <>
-                  <span>Global{board === "fp" ? " · 100 laps" : board === "gp" ? " · Race Day" : ""}</span>
+                  {quick ? (
+                    <Select value={String(laps)} onValueChange={value => setLaps(quickRaceLaps(value))}>
+                      <FilterTrigger className="tower-distance" aria-label={`Quick Race distance: ${laps} laps`}>
+                        Global · {laps} laps <ChevronDown size={15} />
+                      </FilterTrigger>
+                      <SelectContent className="tower-menu" align="start" collisionPadding={12}>
+                        {QUICK_RACE_LAPS.map(n => <SelectItem key={n} value={String(n)}>{n} laps</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  ) : <span>Global · {board === "fp" ? "100 laps" : "Race Day"}</span>}
                   {yourBests.length > 0 && (
                     <button className="tower-toggle" aria-expanded={showBests} aria-controls="tower-bests"
                       onClick={() => setShowBests(!showBests)}>Your best <ChevronDown size={15} /></button>

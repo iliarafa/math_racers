@@ -4,7 +4,6 @@ import { GameLayout } from "@/components/layout/GameLayout";
 import { CURRENT_ROUND, CURRENT_SEASON, SEASON_CALENDAR } from "@/lib/seasonCalendar";
 import { CHAMPIONSHIP_POINTS_BY_TIER as points } from "@/lib/championship";
 import { DAILY_RACE_LENGTH } from "@/lib/dailyChallenge";
-import { RACE_LENGTH } from "@/lib/gameLogic";
 import { LANE_RACER_NAME } from "@/lib/modeNames";
 import { REACTION_LICENCE_MS } from "@/lib/drivingSchoolLicence";
 
@@ -50,11 +49,11 @@ const chapters: Chapter[] = [
       {
         id: "race",
         title: "Race",
-        description: "Each correct answer moves you forward one lap. Quick Race, Track of the Day and Qualifying run 20 laps. Grand Prix Race Day runs the full race distance.",
+        description: "Each correct answer moves you forward one lap. Quick Race offers 10, 20 or 40 laps. Track of the Day and Qualifying run 20 laps. Grand Prix Race Day runs the full race distance.",
         details: [
-          "#Math",
-          `You choose the math operation — Addition, Subtraction, Multiplication, Division, or Variables — wherever a race has a MATH selector (Free Practice, Grand Prix, ${LANE_RACER_NAME}, Multiplayer)`,
-          `Quick Race uses ${featuredTrack}. Free Practice, ${LANE_RACER_NAME} and Multiplayer start there too. Use the arrows beside the map to pick another circuit in those modes.`,
+          "#Maths",
+          `Quick Race, Free Practice, Grand Prix, ${LANE_RACER_NAME} and Multiplayer let you choose Addition, Subtraction, Multiplication, Division or Variables.`,
+          `Quick Race, Free Practice, ${LANE_RACER_NAME} and Multiplayer start on ${featuredTrack}. Use the arrows beside the map to pick another circuit in those modes.`,
           "#Difficulty",
           "Karting through F1 use kid-sized number ranges (Adaptive soft-caps at F1):",
           "Karting — addition/subtraction about 1 to 10; times tables up to 5",
@@ -62,7 +61,7 @@ const chapters: Chapter[] = [
           "F2 — about 5 to 30; times tables up to 10",
           "F1 — about 10 to 50; times tables up to 12 (kid-reachable summit)",
           "Pro — multi-digit mental math and two-step equations. Adaptive stops at F1, so it never moves you into Pro.",
-          `Free Practice, ${LANE_RACER_NAME} and Multiplayer offer Adaptive or a fixed level from Karting through Pro.`,
+          `Quick Race, Free Practice, ${LANE_RACER_NAME} and Multiplayer offer Adaptive or a fixed level from Karting through Pro.`,
         ],
       },
       {
@@ -143,10 +142,10 @@ const chapters: Chapter[] = [
       {
         id: "race-now",
         title: "Quick Race",
-        description: `Open ${CURRENT_SEASON} Season in the Paddock and choose Quick Race to race the bot for ${RACE_LENGTH} laps on ${featuredTrack}.`,
+        description: `Open ${CURRENT_SEASON} Season in the Paddock and choose Quick Race to race the bot for 10, 20 or 40 laps. The first race defaults to 20.`,
         details: [
-          "Always Addition, even when Track of the Day uses a different operation.",
-          "Junior starts at Karting and adjusts as you race. Pro keeps the harder questions all race.",
+          "Use the arrows beside the map to choose a circuit, then pick your maths and lap count.",
+          "Adaptive starts at Karting and adjusts as you race. Pick a series from Karting to Pro to stay at that level.",
           "No power-ups — pure racing",
         ],
       },
@@ -217,7 +216,7 @@ const chapters: Chapter[] = [
       {
         id: "championship",
         title: `${CURRENT_SEASON} Championship`,
-        description: `Open ${CURRENT_SEASON} Season, then Championship to see how you rank against the other drivers. Your best trophy from each round earns points.`,
+        description: `Open ${CURRENT_SEASON} Season, then Driver Standings to see how you rank against the other drivers. Your best trophy from each round earns points.`,
         details: [
           `Bronze — finish Race Day for ${points.bronze} points.`,
           `Silver — beat the bot for ${points.silver} points.`,
@@ -245,7 +244,7 @@ const chapters: Chapter[] = [
       {
         id: "leaderboard",
         title: "Leaderboard",
-        description: "Three public boards — Free Practice, Grand Prix and Quick Race. One best per Grand Prix per operation. Mixed operations are never ranked together.",
+        description: "Free Practice, Grand Prix and Quick Race each have separate standings by circuit and maths type.",
         details: [
           "#Free Practice",
           "Complete 100 laps to submit — each circuit has its own board",
@@ -260,7 +259,7 @@ const chapters: Chapter[] = [
           "Pole multiplies the Race Day score by 1.25",
           "#Quick Race",
           "Every finished Quick Race posts — a DNF does not",
-          "Always Addition, so one best per Grand Prix circuit",
+          "Each distance has its own board. Keep one best for each circuit, maths type and lap count.",
           "Beat the bot for a P1 badge — same score formula, no bonus",
           "#How you are ranked",
           "Score is pace × accuracy × series factor, capped at 100,000",

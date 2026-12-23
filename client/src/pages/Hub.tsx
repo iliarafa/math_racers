@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Flag, GraduationCap, Map as MapIcon, Timer, Trophy, Wrench, Zap, createLucideIcon, type LucideIcon } from "lucide-react";
 import { LANE_RACER_NAME } from "@/lib/modeNames";
-import { useGameState, RACE_LENGTH } from "@/lib/gameLogic";
+import { useGameState } from "@/lib/gameLogic";
 import { playCarouselClick } from "@/lib/uiSound";
 import { useFeaturedWeekend } from "@/hooks/use-featured-weekend";
 import { CURRENT_ROUND, CURRENT_SEASON } from "@/lib/seasonCalendar";
@@ -230,22 +230,22 @@ export default function Hub() {
                 <span className="paddock-badge">{seasonProgress}</span>
               </div>
               <nav aria-label="Season">
+                <HubRow href="/game/quick-race" icon={Zap} title="Quick Race" testId="link-quick-race"
+                  subtitle="Race the bot · 10, 20 or 40 laps" soundEnabled={state.soundEnabled} />
+                <HubRow href="/map" icon={MapIcon} title="Season Map" subtitle="Pick a Grand Prix weekend"
+                  testId="link-map" soundEnabled={state.soundEnabled} />
+                <HubRow href="/game/free-practice" icon={Timer} title="Free Practice"
+                  subtitle={`${featured.name} · 25, 50 or 100 laps`} testId="link-free-practice" soundEnabled={state.soundEnabled} />
+                <HubRow href="/championship" icon={Trophy} title="Driver Standings"
+                  subtitle={championship.racedRounds === 0
+                    ? `Championship · ${championship.regionalCups.length} regional cups`
+                    : `P${championship.playerPosition} · ${championship.playerPoints} pts · ${championship.cupsWon}/${championship.regionalCups.length} cups`}
+                  testId="link-championship" soundEnabled={state.soundEnabled} />
                 {!offSeason && (
                   <HubRow href="/game/grand-prix" icon={Flag} title="Grand Prix"
                     subtitle={`This week · Round ${featured.round} · ${featured.name}`}
                     testId="link-grand-prix" soundEnabled={state.soundEnabled} />
                 )}
-                <HubRow href="/map" icon={MapIcon} title="Season Map" subtitle="Pick a Grand Prix weekend"
-                  testId="link-map" soundEnabled={state.soundEnabled} />
-                <HubRow href="/championship" icon={Trophy} title="Championship"
-                  subtitle={championship.racedRounds === 0
-                    ? `Drivers’ standings · ${championship.regionalCups.length} regional cups`
-                    : `P${championship.playerPosition} · ${championship.playerPoints} pts · ${championship.cupsWon}/${championship.regionalCups.length} cups`}
-                  testId="link-championship" soundEnabled={state.soundEnabled} />
-                <HubRow href="/game/quick-race" icon={Zap} title="Quick Race" testId="link-quick-race"
-                  subtitle={`${featured.name} · Addition · ${RACE_LENGTH} laps`} soundEnabled={state.soundEnabled} />
-                <HubRow href="/game/free-practice" icon={Timer} title="Free Practice"
-                  subtitle={`${featured.name} · 25, 50 or 100 laps`} testId="link-free-practice" soundEnabled={state.soundEnabled} />
               </nav>
             </>
           )}

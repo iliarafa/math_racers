@@ -20,6 +20,7 @@ export function profileKey(legacyKey: string, id: ProfileId = getActiveProfileId
 const CAREER_KEYS = [
   'difficultyMode', 'lockedDifficulty', 'setupOperation', 'freePracticeCircuitId',
   'freePracticeLaps', 'lastSelectedDriverId', 'quickRaceIntroSeen',
+  'quickRaceLaps', 'quickRaceOperation', 'quickRaceDifficultyMode', 'quickRaceLockedDifficulty',
   'laneRacerDifficultyMode', 'laneRacerLockedDifficulty', 'lastSelectedTeam', 'laneRacerRenderer',
   'drivingSchoolHighestCleared', 'reactionBestMs', 'laneRacerP1Win',
 ] as const;
