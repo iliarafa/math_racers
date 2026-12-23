@@ -163,7 +163,7 @@ function MenuMusic() {
   }, [location, state.soundEnabled, userInteracted, isRacing]);
 
   // These screens position sound in their own headers or settings.
-  if (hideToggle || ['/garage', '/hub', '/championship', '/map', '/racer-log'].includes(location)) return null;
+  if (hideToggle || ['/garage', '/hub', '/championship', '/map', '/racer-log', '/strategy'].includes(location)) return null;
 
   // Match the setup header's Back control until the starting lights take over.
   const inSetup = !isRacing && ['/game', '/game/grand-prix', '/game/free-practice', '/lane-racer'].includes(location);

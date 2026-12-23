@@ -1,0 +1,272 @@
+.strategy-scroll {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+.strategy, .strategy-dialog {
+  --strategy-plate: #151e2d;
+  --strategy-blue: #81b5ff;
+}
+.strategy {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 430px);
+  max-width: none;
+  height: min(100%, 690px);
+  flex: none;
+  margin: auto;
+  --strategy-gap: clamp(10px, 3cqh, 20px);
+}
+.strategy header {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  text-align: center;
+  margin-inline: -8px;
+}
+.strategy header > :is(a, button) {
+  display: grid;
+  place-items: center;
+  color: var(--muted-tower);
+  height: 44px;
+  margin: 0;
+}
+.strategy-operation, .strategy-dialog h2 {
+  color: var(--color-school-yellow);
+  font-size: clamp(11px, 3.4cqw, 13px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.strategy h1 {
+  margin: 4px 0 0;
+  font-size: clamp(23px, 8cqw, 32px);
+  line-height: 1.12;
+  letter-spacing: -.025em;
+}
+.strategy .tower-modes {
+  margin-top: var(--strategy-gap);
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+.strategy .tower-modes button { font: 600 23px/1 system-ui, sans-serif; }
+.strategy .tower-modes button:last-child { font: italic bold 26px/1 Georgia, serif; }
+.strategy [role=tabpanel][data-state=inactive] { display: none; }
+.strategy [role=tabpanel][data-state=active] { display: contents; }
+.strategy :is(button, a):focus-visible, .strategy-dialog button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+
+.strategy-answer {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  padding-block: 10px;
+}
+.strategy-equation {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .28em;
+  font-size: clamp(26px, 9cqw, 36px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+.strategy-equation span { color: var(--muted-tower); font-size: .8em; }
+.strategy-equation strong { color: var(--mint-tower); }
+.strategy-equation strong[data-hidden=true] { color: var(--color-school-yellow); }
+.strategy-matrix {
+  display: grid;
+  grid-template: repeat(10, 1fr) / repeat(10, 1fr);
+  gap: clamp(2px, .8cqw, 3px);
+  height: clamp(266px, min(100cqw, 100cqh - 240px), 420px);
+  flex: none;
+  font-size: clamp(12px, 4.1cqw, 17px);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted-tower);
+}
+.strategy-matrix > * { display: grid; place-items: center; border-radius: 5px; }
+.strategy-matrix button { color: #dfe7f2; background: var(--strategy-plate); font-weight: 600; }
+.strategy-matrix [data-cross=true] { background: #233952; color: white; font-weight: 700; }
+.strategy-matrix [data-axis=true] { background: #37311d; color: var(--color-school-yellow); }
+.strategy-matrix [data-active=true] { background: var(--color-school-yellow); color: var(--color-school-ink); font-weight: 800; }
+
+.strategy-more, .strategy-examples button, .strategy-picks button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  border-radius: 13px;
+  background: var(--strategy-plate);
+  font-weight: 700;
+}
+.strategy-more { margin-top: var(--strategy-gap); padding: 0 15px; min-height: 52px; font-size: 16px; }
+.strategy-more svg:first-child { color: var(--color-school-yellow); }
+.strategy-more svg:last-child { margin-left: auto; color: var(--muted-tower); }
+.strategy-intro { text-align: center; margin: clamp(16px, 5cqh, 34px) 0 var(--strategy-gap); }
+.strategy-intro h2 { font-weight: 800; font-size: clamp(19px, 6cqw, 23px); }
+.strategy-intro p { margin-top: 4px; font-weight: 500; font-size: clamp(13px, 4cqw, 15px); }
+.strategy-examples { display: grid; gap: 9px; }
+.strategy-examples button { padding-inline: 12px; min-height: 65px; font-size: clamp(17px, 5cqw, 20px); }
+.strategy-examples button span { margin-left: auto; font-size: clamp(12px, 3.6cqw, 14px); font-weight: 600; }
+.strategy-examples :is(span, svg) { color: var(--muted-tower); }
+.strategy-picks { display: flex; gap: 6px; }
+.strategy-picks button { flex: 1; justify-content: center; color: var(--muted-tower); font-size: 17px; }
+.strategy-picks button[aria-pressed=true] { color: var(--color-school-yellow); box-shadow: inset 0 0 0 2px; }
+.strategy-facts, .strategy-pairs { flex: 1; display: grid; align-content: center; padding-top: 8px; }
+.strategy-facts { gap: clamp(10px, 3cqh, 22px); }
+.strategy-facts .strategy-equation { font-size: clamp(21px, 7cqw, 28px); }
+.strategy-facts .strategy-equation:nth-child(n+3) { font-size: 20px; color: var(--muted-tower); }
+.strategy-pairs button { min-height: clamp(44px, 8cqh, 54px); border-radius: 10px; }
+.strategy-bond {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--mint-tower);
+}
+.strategy-bond span:first-child { display: grid; gap: 3px; height: 12px; overflow: hidden; border-radius: 4px; }
+.strategy-bond i { background: var(--mint-tower); }
+.strategy-bond i + i { background: var(--strategy-blue); }
+.strategy-bond span:last-child { color: var(--strategy-blue); }
+@media (hover: hover) {
+  .strategy :is(.strategy-more, .strategy-pairs button, .strategy-examples button, .strategy-picks button, [role=tab][data-state=inactive]):hover {
+    background: #233952;
+  }
+  .strategy-dialog button:enabled:hover { filter: brightness(1.12); }
+}
+
+/* The walkthrough lives in a portal outside the Timing Tower. */
+.strategy-dialog {
+  --muted-tower: #acb9cd;
+  --mint-tower: #56edb3;
+  container-type: inline-size;
+  width: min(92%, 422px);
+  max-height: calc(100dvh - 24px - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--strategy-plate);
+  border: none;
+  border-radius: 20px;
+  padding: 18px;
+  color: white;
+  font-family: Oxanium, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.strategy-dialog h2 { text-align: center; padding-inline: 30px; line-height: 1.4; }
+.strategy-dialog > button:last-child {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  top: 5px;
+  right: 5px;
+}
+.strategy-problem {
+  display: grid;
+  text-align: center;
+  gap: 13px;
+  background: var(--color-school-navy);
+  border-radius: 15px;
+  padding: 18px 10px;
+}
+.strategy-jumps { width: 100%; height: 78px; font-size: 14px; font-weight: 700; }
+.strategy-dots { display: grid; gap: 4px; justify-self: center; }
+.strategy-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--mint-tower); }
+.strategy-dots i[data-gold=true] { background: var(--color-school-yellow); }
+.strategy-steps {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 4px 0;
+  width: min(100%, 310px);
+  margin-inline: auto;
+}
+.strategy-problem + .strategy-steps { min-height: 176px; }
+.strategy-problem + .strategy-steps[data-count="2"] { min-height: 120px; }
+.strategy-steps li { display: flex; align-items: center; gap: 12px; }
+.strategy-steps li > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  flex: none;
+  background: var(--color-school-navy);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--mint-tower);
+}
+.strategy-steps p { font-size: 14px; color: var(--muted-tower); line-height: 1.32; }
+.strategy-steps strong { font-size: clamp(17px, 6cqw, 21px); line-height: 1.25; }
+.strategy-steps [aria-current=step] > span { background: var(--color-school-yellow); color: var(--color-school-ink); }
+.strategy-steps [aria-current=step][data-final=true] > span { background: var(--mint-tower); }
+.strategy-steps [aria-current=step][data-final=true] strong { color: var(--mint-tower); }
+.strategy-actions { display: flex; gap: 10px; }
+.strategy-actions > button, .strategy-primary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  border-radius: 13px;
+  font-size: 16px;
+  letter-spacing: .025em;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.strategy-actions > :first-child { background: var(--color-school-panel); width: 48px; }
+.strategy-actions > :disabled { opacity: .45; }
+.strategy-primary { flex: 1; background: var(--color-school-yellow); color: var(--color-school-ink); }
+
+/* Keep the reference visible beside the controls on short, wide screens. */
+@container (min-width: 480px) and (max-height: 500px) {
+  .strategy {
+    display: grid;
+    width: min(100%, 820px);
+    grid-template-columns: minmax(215px, .95fr) minmax(0, 1.05fr);
+    grid-template-rows: 1fr repeat(5, max-content) 1fr;
+    column-gap: 4%;
+    min-height: 288px;
+  }
+  .strategy > header { grid-area: 2 / 1; margin: 0; }
+  .strategy .tower-modes { grid-area: 3 / 1; margin-top: 10px; }
+  .strategy-intro, .strategy-answer { grid-area: 4 / 1; margin: 10px 0 0; }
+  .strategy-picks { grid-area: 5 / 1; margin-top: 10px; }
+  .strategy-more { grid-area: 6 / 1; margin-top: 10px; }
+  .strategy h1 { font-size: 22px; }
+  .strategy-intro h2 { font-size: 18px; }
+  .strategy-intro p { font-size: 13px; }
+  .strategy-answer { padding-block: 0; }
+  .strategy-matrix, .strategy-facts, .strategy-examples, .strategy-pairs {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: center;
+    padding: 0;
+  }
+  .strategy-matrix { height: clamp(260px, 100cqh, 395px); font-size: 14px; }
+  .strategy-examples button { min-height: clamp(46px, 20cqh, 65px); font-size: 16px; gap: 6px; padding-inline: 8px; }
+  .strategy-examples button span { font-size: 12px; }
+}
+@media (max-height: 510px) and (min-width: 520px) {
+  .strategy-dialog { gap: 10px; }
+  .strategy-dialog:has(.strategy-problem) {
+    width: min(90%, 700px);
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 10px 18px;
+  }
+  .strategy-dialog:has(.strategy-problem) h2 { grid-column: span 2; }
+  .strategy-problem { grid-row: 2 / 4; align-self: center; }
+  .strategy-problem .strategy-equation { font-size: 25px; }
+  .strategy-problem + .strategy-steps { min-height: 144px; gap: 8px; }
+  .strategy-steps p { font-size: 13px; }
+  .strategy-steps strong { font-size: 17px; }
+  .strategy-actions button { font-size: 14px; min-height: 44px; }
+}

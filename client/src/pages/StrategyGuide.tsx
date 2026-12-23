@@ -1,441 +1,314 @@
-import { useState, useRef, useEffect, Fragment } from "react";
+import { Fragment, useState, type KeyboardEvent, type ReactElement } from "react";
+import * as Tabs from "@radix-ui/react-tabs";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Lightbulb, Undo2 } from "lucide-react";
 import { Link } from "wouter";
 import { GameLayout } from "@/components/layout/GameLayout";
+import { MenuSoundButton } from "@/components/MenuSoundButton";
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useGameState } from "@/lib/gameLogic";
-import { Grid3X3, Divide, Plus, Minus, Variable } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "framer-motion";
+import {
+  additionExample, additionTips, bonds, divisionExample, factors, families,
+  multiplicationExample, subtraction, variables, type Example, type Step,
+} from "@/lib/strategyGuide";
+import { playCarouselClick } from "@/lib/uiSound";
+import "./Leaderboard.css";
+import "./StrategyGuide.css";
 
-type TabType = "multiplication" | "division" | "addition" | "subtraction" | "variables";
+const operations = [
+  ["addition", "+"], ["subtraction", "−"], ["multiplication", "×"], ["division", "÷"], ["variables", "x"],
+] as const;
 
-const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
-  { id: "addition", label: "Overtakes", icon: <Plus className="w-4 h-4" /> },
-  { id: "subtraction", label: "Gaps", icon: <Minus className="w-4 h-4" /> },
-  { id: "multiplication", label: "The Grid", icon: <Grid3X3 className="w-4 h-4" /> },
-  { id: "division", label: "Pit Stops", icon: <Divide className="w-4 h-4" /> },
-  { id: "variables", label: "X-Factor", icon: <Variable className="w-4 h-4" /> },
-];
-
-function MultiplicationGrid() {
-  const [hoveredCell, setHoveredCell] = useState<{ row: number; col: number } | null>(null);
-  const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-
+function Equation({ problem, answer }: { problem: string; answer?: number }) {
   return (
-    <div className="space-y-4">
-      <div className="tech-card">
-        <h3 className="text-lg font-bold mb-2 text-red-400 text-center">MULTIPLICATION DATA MATRIX</h3>
-        <p className="text-sm text-white/70 text-center">Select a number to highlight its two factors.</p>
-      </div>
-      
-      <div role="group" aria-label="Multiplication table">
-        <div className="grid-container grid grid-cols-10 gap-0.5 text-xs md:text-base">
-          <div className="grid-header-corner bg-white/10 p-1.5 md:p-2.5 text-center font-bold text-white/40">×</div>
-          {numbers.map(n => (
-            <div 
-              key={`header-${n}`} 
-              className={cn(
-                "grid-header bg-red-900/30 p-1.5 md:p-2.5 text-center font-bold text-red-400 transition-colors",
-                hoveredCell?.col === n && "bg-red-700 text-white"
-              )}
-            >
-              {n}
-            </div>
-          ))}
-          
-          {numbers.map(row => (
-            <Fragment key={row}>
-              <div
-                className={cn(
-                  "grid-header bg-red-900/30 p-1.5 md:p-2.5 text-center font-bold text-red-400 transition-colors",
-                  hoveredCell?.row === row && "bg-red-700 text-white"
-                )}
-              >
-                {row}
-              </div>
-              {numbers.map(col => {
-                const isHighlighted = hoveredCell?.row === row || hoveredCell?.col === col;
-                const isIntersection = hoveredCell?.row === row && hoveredCell?.col === col;
-                return (
-                  <button type="button"
-                    key={`cell-${row}-${col}`}
-                    aria-label={`${row} times ${col} equals ${row * col}`}
-                    onPointerEnter={e => { if (e.pointerType === "mouse") setHoveredCell({ row, col }); }}
-                    onPointerLeave={e => { if (e.pointerType === "mouse") setHoveredCell(null); }}
-                    onClick={() => setHoveredCell({ row, col })}
-                    onFocus={() => setHoveredCell({ row, col })}
-                    onBlur={() => setHoveredCell(null)}
-                    className={cn(
-                      "py-1.5 md:py-2.5 text-center transition-all cursor-pointer",
-                      isIntersection
-                        ? "bg-yellow-400 text-black font-bold scale-110 z-10 shadow-lg shadow-yellow-400/50"
-                        : isHighlighted
-                          ? "bg-white/15 text-white"
-                          : "bg-white/5 text-white/70 hover:bg-white/10"
-                    )}
-                    data-testid={`grid-cell-${row}-${col}`}
-                  >
-                    {row * col}
-                  </button>
-                );
-              })}
-            </Fragment>
-          ))}
-        </div>
-      </div>
+    <div className="strategy-equation">
+      {problem} <span>=</span> <strong data-hidden={answer === undefined}>{answer ?? "?"}</strong>
     </div>
   );
 }
 
-function DivisionContent() {
-  const [selectedFamily, setSelectedFamily] = useState<{ product: number; facts: string[] } | null>(null);
-
-  const factFamilies = [
-    { product: 12, facts: ["3 × 4 = 12", "4 × 3 = 12", "12 ÷ 4 = 3", "12 ÷ 3 = 4"] },
-    { product: 30, facts: ["5 × 6 = 30", "6 × 5 = 30", "30 ÷ 6 = 5", "30 ÷ 5 = 6"] },
-    { product: 56, facts: ["7 × 8 = 56", "8 × 7 = 56", "56 ÷ 8 = 7", "56 ÷ 7 = 8"] },
-    { product: 36, facts: ["9 × 4 = 36", "4 × 9 = 36", "36 ÷ 4 = 9", "36 ÷ 9 = 4"] },
-    { product: 42, facts: ["6 × 7 = 42", "7 × 6 = 42", "42 ÷ 7 = 6", "42 ÷ 6 = 7"] },
-  ];
-
+function Bond({ left, right }: { left: number; right: number }) {
   return (
-    <div className="space-y-4">
-      <div className="tech-card">
-        <h3 className="text-lg font-bold mb-2 text-blue-400 text-center">FACT FAMILIES</h3>
-        <p className="text-sm text-white/40 text-center">Tap a number to see its fact family!</p>
-      </div>
+    <span className="strategy-bond" aria-hidden="true">
+      {left}
+      <span style={{ gridTemplateColumns: `${left}fr ${right}fr` }}><i /><i /></span>
+      <span>{right}</span>
+    </span>
+  );
+}
 
-      <div className="grid grid-cols-3 gap-3">
-        {factFamilies.map((family, i) => (
-          <div
-            key={i}
-            className="tech-card-glow text-center cursor-pointer active:scale-95 transition-transform"
-            onClick={() => setSelectedFamily(family)}
-          >
-            <div className="font-bold text-lg text-white">{family.product}</div>
-          </div>
+function Diagram({ diagram, step }: { diagram: Example["diagram"]; step: number }) {
+  if (diagram.kind === "bonds") return <Bond left={diagram.left} right={diagram.right} />;
+  if (diagram.kind === "variable") return null;
+  if (diagram.kind === "groups") {
+    const { rows, columns, split } = diagram;
+    return (
+      <div className="strategy-dots" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
+        {Array.from({ length: rows * columns }, (_, index) => (
+          <i key={index} data-gold={split ? index % columns < split : Math.floor(index / columns) % 2 === 0} />
         ))}
       </div>
+    );
+  }
 
-      <AnimatePresence>
-        {selectedFamily && (
-          <StepByStepModal
-            problem={String(selectedFamily.product)}
-            steps={selectedFamily.facts}
-            onClose={() => setSelectedFamily(null)}
-          />
-        )}
-      </AnimatePresence>
-
-      <div className="tech-card mt-6">
-        <h4 className="text-md font-bold mb-2 text-purple-400 text-center">QUICK TIP</h4>
-        <p className="text-sm text-white/60">
-          Division is the reverse of multiplication.<br/>
-          12 ÷ 4 = ? means "How many 4s fit into 12?"
-        </p>
-      </div>
-    </div>
+  const { start, jumps } = diagram;
+  const values = [start, start + jumps[0], start + jumps[0] + jumps[1]];
+  return (
+    <svg className="strategy-jumps" aria-hidden="true" viewBox="0 0 260 80" textAnchor="middle">
+      {jumps.map((jump, i) => (
+        <g key={i} transform={`translate(${20 + i * 110} 0)`} color={i <= step ? "var(--color-school-yellow)" : "#acb9cd"}>
+          <path d="M0 46 Q55 0 110 46" stroke="currentColor" strokeWidth="2.5" fill="none" />
+          <text x="55" y="16" fill="currentColor">{jump > 0 ? "+" : "−"}{Math.abs(jump)}</text>
+        </g>
+      ))}
+      {values.map((value, i) => (
+        <g key={i} transform={`translate(${20 + i * 110} 0)`}>
+          <circle cy="46" r="5" fill={i <= step + 1 ? "var(--color-school-yellow)" : "#acb9cd"} />
+          <text y="71" fill="white">{i <= step + 1 ? value : "?"}</text>
+        </g>
+      ))}
+    </svg>
   );
 }
 
-function AdditionContent() {
-  const numberBonds = [
-    { target: 10, pairs: [[1, 9], [2, 8], [3, 7], [4, 6], [5, 5]] },
-    { target: 20, pairs: [[10, 10], [12, 8], [15, 5], [17, 3], [19, 1]] },
-    { target: 100, pairs: [[50, 50], [25, 75], [30, 70], [40, 60], [45, 55]] },
-  ];
-
+function Steps({ steps, current }: { steps: Step[]; current?: number }) {
   return (
-    <div className="space-y-4">
-      <div className="tech-card">
-        <h3 className="text-lg font-bold mb-2 text-green-600 text-center">NUMBER BONDS</h3>
-        <p className="text-sm text-white/40 text-center">Master these number pairs to add faster than your rivals!</p>
-      </div>
-      
-      <div className="grid grid-cols-3 gap-3">
-        {numberBonds.map((bond, i) => (
-          <div key={i} className="tech-card-glow text-center">
-            <div className="font-bold text-lg text-white mb-2">{bond.target}</div>
-            <div className="space-y-1 text-sm">
-              {bond.pairs.map(([a, b], j) => (
-                <div key={j} className="text-white/60 tabular-nums">{a} + {b}</div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      
-      <div className="tech-card mt-6">
-        <h4 className="text-md font-bold mb-2 text-cyan-400 text-center">STRATEGY NOTES</h4>
-        <ul className="text-sm text-white/60 space-y-1 list-disc list-inside">
-          <li>Break big numbers into friendly pairs</li>
-          <li>Add 9 by adding 10, then subtract 1</li>
-          <li>Double numbers are easy: 6 + 6 = 12, so 6 + 7 = 13</li>
-        </ul>
-      </div>
-    </div>
+    <ol className="strategy-steps" data-count={steps.length} aria-live="polite">
+      {steps.map(([instruction, calculation], i) => {
+        if (current !== undefined && i > current) return null;
+        return (
+          <li key={i} aria-current={current === i ? "step" : undefined} data-final={i === steps.length - 1}>
+            <span aria-hidden="true">{current !== undefined && i < current ? <Check size={16} /> : i + 1}</span>
+            <div><p>{instruction}</p><strong>{calculation}</strong></div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-function StepByStepModal({ problem, steps, onClose }: { problem: string; steps: string[]; onClose: () => void }) {
-  const [displayed, setDisplayed] = useState<string[]>([]);
-  const [cursorLine, setCursorLine] = useState(0);
-
-  useEffect(() => {
-    let stepIdx = 0;
-    let charIdx = 0;
-    const result: string[] = [];
-
-    const interval = setInterval(() => {
-      if (stepIdx >= steps.length) {
-        setCursorLine(-1);
-        clearInterval(interval);
-        return;
-      }
-
-      const currentStep = steps[stepIdx];
-      charIdx++;
-
-      if (charIdx > currentStep.length) {
-        stepIdx++;
-        charIdx = 0;
-        setCursorLine(stepIdx);
-        if (stepIdx >= steps.length) {
-          setCursorLine(-1);
-          clearInterval(interval);
-        }
-        return;
-      }
-
-      result[stepIdx] = currentStep.slice(0, charIdx);
-      setDisplayed([...result]);
-    }, 80);
-
-    return () => clearInterval(interval);
-  }, [steps]);
+function Walkthrough({ example, onClose }: { example: Example; onClose: () => void }) {
+  const [step, setStep] = useState(0);
+  const { method, problem, answer, steps, diagram } = example;
+  const done = step === steps.length - 1;
+  const solving = diagram.kind === "variable";
+  const nextLabel = solving ? (step === 0 ? "Show answer" : "Check answer")
+    : step === steps.length - 2 ? "Show answer" : "Next step";
 
   return (
-    <motion.div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-    >
-      <motion.div
-        className="bg-neutral-900 border border-white/20 rounded-xl p-6 w-full max-w-xs shadow-xl"
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.9, opacity: 0 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="font-bold text-2xl text-white text-center mb-4">{problem}</div>
-        <div className="text-base text-white/60 space-y-1 text-center min-h-[5rem]">
-          {displayed.map((text, i) => (
-            <div key={i}>
-              {text}
-              {i === cursorLine && <span className="animate-pulse ml-0.5">|</span>}
-            </div>
-          ))}
-          {cursorLine >= 0 && displayed.length === 0 && (
-            <div><span className="animate-pulse">|</span></div>
-          )}
-        </div>
-        <button
-          onClick={onClose}
-          className="mt-4 w-full text-sm text-white/40 hover:text-white/60 transition-colors"
-        >
-          Close
+    <>
+      <DialogTitle>{solving ? "Find x" : method}</DialogTitle>
+      <div className="strategy-problem">
+        {solving ? <div className="strategy-equation">{problem}</div>
+          : <Equation problem={problem} answer={done ? answer : undefined} />}
+        <Diagram diagram={diagram} step={step} />
+      </div>
+      <Steps steps={steps} current={step} />
+      <div className="strategy-actions">
+        <button type="button" aria-label="Previous step" disabled={!step} onClick={() => setStep(step - 1)}>
+          <Undo2 size={20} />
         </button>
-      </motion.div>
-    </motion.div>
+        <button type="button" className="strategy-primary" onClick={done ? onClose : () => setStep(step + 1)}>
+          {done ? "Back to strategy" : <>{nextLabel} <ArrowRight size={18} aria-hidden /></>}
+        </button>
+      </div>
+    </>
   );
 }
 
-function SubtractionContent() {
-  const [selectedExample, setSelectedExample] = useState<{ problem: string; steps: string[] } | null>(null);
-
-  const examples = [
-    { problem: "15 - 7", steps: ["Count up from 7", "7 → 10 = 3 steps", "10 → 15 = 5 steps", "Total: 8"] },
-    { problem: "23 - 9", steps: ["Subtract 10", "23 - 10 = 13", "Add 1 back", "13 + 1 = 14"] },
-    { problem: "50 - 28", steps: ["Round to nearest 10", "50 - 30 = 20", "Add back 2 extra", "20 + 2 = 22"] },
-    { problem: "100 - 63", steps: ["Work in parts", "100 - 60 = 40", "40 - 3 = 37"] },
-  ];
-
+function Explanation({ example, children }: { example?: Example; children?: ReactElement }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="space-y-4">
-      <div className="tech-card">
-        <h3 className="text-lg font-bold mb-2 text-blue-400 text-center">SUBTRACTION STRATEGIES</h3>
-        <p className="text-sm text-white/40 text-center">Tap a problem to see the strategy!</p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        {examples.map((ex, i) => (
-          <div
-            key={i}
-            className="tech-card-glow text-center cursor-pointer active:scale-95 transition-transform"
-            onClick={() => setSelectedExample(ex)}
-          >
-            <div className="font-bold text-lg text-white">{ex.problem}</div>
-          </div>
-        ))}
-      </div>
-
-      <AnimatePresence>
-        {selectedExample && (
-          <StepByStepModal
-            problem={selectedExample.problem}
-            steps={selectedExample.steps}
-            onClose={() => setSelectedExample(null)}
-          />
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {children ?? (
+          <button type="button" className="strategy-more">
+            <Lightbulb size={20} aria-hidden />
+            {example ? "See the steps" : "Mental maths tips"}
+            <ChevronRight size={18} aria-hidden />
+          </button>
         )}
-      </AnimatePresence>
-      
-      <div className="tech-card mt-6">
-        <h4 className="text-md font-bold mb-2 text-red-400 text-center">REMEMBER</h4>
-        <p className="text-sm text-white/60">
-          Subtraction tells you the "gap" or "difference" between two numbers.<br/>
-          Think: "How far apart are these numbers?"
-        </p>
-      </div>
-    </div>
+      </DialogTrigger>
+      <DialogContent className="strategy-dialog" aria-describedby={undefined}>
+        {example ? <Walkthrough example={example} onClose={() => setOpen(false)} /> : (
+          <>
+            <DialogTitle>Mental maths tips</DialogTitle>
+            <Steps steps={additionTips} />
+            <DialogClose className="strategy-primary">Back to strategy</DialogClose>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function VariablesContent() {
-  const [selectedExample, setSelectedExample] = useState<{ equation: string; steps: string[] } | null>(null);
+type Cell = { row: number; column: number };
 
-  const examples = [
-    { equation: "x + 2 = 5", steps: ["What plus 2 equals 5?", "Do the opposite: 5 - 2", "x = 3"] },
-    { equation: "x - 4 = 10", steps: ["What minus 4 equals 10?", "Do the opposite: 10 + 4", "x = 14"] },
-    { equation: "3 × x = 12", steps: ["3 times what equals 12?", "Do the opposite: 12 ÷ 3", "x = 4"] },
-    { equation: "x ÷ 2 = 6", steps: ["What divided by 2 equals 6?", "Do the opposite: 6 × 2", "x = 12"] },
-  ];
-
-  return (
-    <div className="space-y-4">
-      <div className="tech-card">
-        <h3 className="text-lg font-bold mb-2 text-purple-400 text-center">SOLVING FOR X</h3>
-        <p className="text-sm text-white/40 text-center">Tap an equation to solve it step by step!</p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        {examples.map((ex, i) => (
-          <div
-            key={i}
-            className="tech-card-glow text-center cursor-pointer active:scale-95 transition-transform"
-            onClick={() => setSelectedExample(ex)}
-          >
-            <div className="font-bold text-lg text-white">{ex.equation}</div>
-          </div>
-        ))}
-      </div>
-
-      <AnimatePresence>
-        {selectedExample && (
-          <StepByStepModal
-            problem={selectedExample.equation}
-            steps={selectedExample.steps}
-            onClose={() => setSelectedExample(null)}
-          />
-        )}
-      </AnimatePresence>
-
-      <div className="tech-card mt-6">
-        <h4 className="text-md font-bold mb-3 text-amber-600 text-center">REMEMBER</h4>
-        <div className="space-y-2 text-sm text-white/60">
-          <p>To find x, do the <span className="font-bold">opposite</span> operation:</p>
-          <ul className="list-disc list-inside space-y-1 ml-2">
-            <li>Addition and Subtraction</li>
-            <li>Multiplication and Division</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export default function StrategyGuide() {
-  const { state } = useGameState();
-  const [activeTab, setActiveTab] = useState<TabType>("multiplication");
-
-  const renderContent = () => {
-    switch (activeTab) {
-      case "multiplication":
-        return <MultiplicationGrid />;
-      case "division":
-        return <DivisionContent />;
-      case "addition":
-        return <AdditionContent />;
-      case "subtraction":
-        return <SubtractionContent />;
-      case "variables":
-        return <VariablesContent />;
+function Multiplication() {
+  const [selected, setSelected] = useState<Cell>({ row: 7, column: 8 });
+  const [hovered, setHovered] = useState<Cell | null>(null);
+  const active = hovered ?? selected;
+  const move = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const { row, column } = selected;
+    const next = {
+      ArrowUp: [row - 1, column], ArrowDown: [row + 1, column],
+      ArrowLeft: [row, column - 1], ArrowRight: [row, column + 1],
+    }[event.key];
+    if (!next) return;
+    event.preventDefault();
+    const cell = event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+      `[data-row="${next[0]}"][data-column="${next[1]}"]`,
+    );
+    if (cell) {
+      setHovered(null);
+      setSelected({ row: next[0], column: next[1] });
+      cell.focus();
     }
   };
 
   return (
-    <GameLayout lockViewport backHref="/garage" darkBackground menuFrame>
-      <div className="strategy-view flex-1 overflow-y-auto p-4 md:p-8 pb-20">
-        <div className="max-w-4xl mx-auto space-y-6">
-          <div className="text-center">
-            <h1 className="text-lg md:text-3xl font-bold tracking-tight text-white">RACE STRATEGY & DATA</h1>
-            <p className="text-xs text-white/50">Your complete math reference guide</p>
-          </div>
-
-          <div className="grid grid-cols-5 gap-2">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                aria-label={tab.id}
-                aria-pressed={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 px-3 min-h-11 rounded-lg text-xs md:text-base transition-all w-full",
-                  activeTab === tab.id
-                    ? "bg-white/20 text-white shadow-lg shadow-black/20"
-                    : "bg-white/5 text-white/40 hover:bg-white/10 hover:text-white"
-                )}
-                data-testid={`tab-${tab.id}`}
-              >
-                {tab.icon}
-                <span className="hidden sm:inline">{tab.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-6">
-            {renderContent()}
-          </div>
-
-        </div>
+    <>
+      <div className="strategy-answer" aria-live="polite" aria-atomic="true">
+        <Equation problem={`${active.row} × ${active.column}`} answer={active.row * active.column} />
       </div>
+      <div className="strategy-matrix" role="group" aria-label="Multiplication table" onPointerLeave={() => setHovered(null)}>
+        <span>×</span>
+        {factors.map(n => <span key={n} data-axis={active.column === n}>{n}</span>)}
+        {factors.map(row => (
+          <Fragment key={row}>
+            <span data-axis={active.row === row}>{row}</span>
+            {factors.map(column => {
+              const chosen = selected.row === row && selected.column === column;
+              return (
+                <button key={column} type="button" tabIndex={chosen ? 0 : -1} aria-pressed={chosen}
+                  aria-label={`${row} times ${column} equals ${row * column}`}
+                  data-testid={`grid-cell-${row}-${column}`} data-row={row} data-column={column}
+                  data-cross={active.row === row || active.column === column}
+                  data-active={active.row === row && active.column === column}
+                  onKeyDown={move}
+                  onPointerEnter={event => { if (event.pointerType === "mouse") setHovered({ row, column }); }}
+                  onClick={() => setSelected({ row, column })}>
+                  {row * column}
+                </button>
+              );
+            })}
+          </Fragment>
+        ))}
+      </div>
+      <Explanation example={multiplicationExample(selected.row, selected.column)} />
+    </>
+  );
+}
 
+function Addition() {
+  const [bond, setBond] = useState(bonds[0]);
+  return (
+    <>
+      <div className="strategy-intro">
+        <h2>Number bonds</h2>
+        <p>Choose a total, then explore a pair.</p>
+      </div>
+      <div className="strategy-picks" role="group" aria-label="Total">
+        {bonds.map(item => (
+          <button type="button" key={item.total} aria-pressed={item === bond} onClick={() => setBond(item)}>
+            {item.total}
+          </button>
+        ))}
+      </div>
+      <div className="strategy-pairs">
+        {bond.parts.map(left => {
+          const right = bond.total - left;
+          return (
+            <Explanation key={left} example={additionExample(left, right)}>
+              <button type="button" aria-label={`${left} plus ${right} makes ${bond.total}`}>
+                <Bond left={left} right={right} />
+              </button>
+            </Explanation>
+          );
+        })}
+      </div>
+      <Explanation />
+    </>
+  );
+}
 
-      <style>{`
-        .strategy-view {
-          font-family: Oxanium, sans-serif;
-        }
-        
-        .tech-card {
-          background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
-          border-radius: 8px;
-          padding: 16px;
-        }
+function Division() {
+  const [family, setFamily] = useState<(typeof families)[number]>(families[2]);
+  const [a, b] = family;
+  const total = a * b;
+  return (
+    <>
+      <div className="strategy-intro">
+        <h2>Fact families</h2>
+        <p>Three numbers give you four facts.</p>
+      </div>
+      <div className="strategy-picks" role="group" aria-label="Fact family">
+        {families.map(pair => (
+          <button type="button" key={pair[0]} aria-pressed={pair === family} onClick={() => setFamily(pair)}>
+            {pair[0] * pair[1]}
+          </button>
+        ))}
+      </div>
+      <div className="strategy-facts" aria-live="polite" aria-atomic="true">
+        <Equation problem={`${total} ÷ ${b}`} answer={a} />
+        <Equation problem={`${total} ÷ ${a}`} answer={b} />
+        <Equation problem={`${a} × ${b}`} answer={total} />
+        <Equation problem={`${b} × ${a}`} answer={total} />
+      </div>
+      <Explanation example={divisionExample(a, b)} />
+    </>
+  );
+}
 
-        .tech-card-glow {
-          background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
-          border: 1px solid rgba(100, 100, 255, 0.3);
-          border-radius: 8px;
-          padding: 16px;
-          box-shadow: 0 0 15px rgba(100, 100, 255, 0.15), inset 0 0 30px rgba(100, 100, 255, 0.05);
-          transition: all 0.3s ease;
-        }
+function Examples({ title, hint, items }: { title: string; hint: string; items: Example[] }) {
+  return (
+    <>
+      <div className="strategy-intro"><h2>{title}</h2><p>{hint}</p></div>
+      <div className="strategy-examples">
+        {items.map(item => (
+          <Explanation key={item.problem} example={item}>
+            <button type="button">
+              {item.problem} <span>{item.method}</span> <ChevronRight size={17} aria-hidden />
+            </button>
+          </Explanation>
+        ))}
+      </div>
+    </>
+  );
+}
 
-        .tech-card-glow:hover {
-          border-color: rgba(100, 100, 255, 0.5);
-          box-shadow: 0 0 25px rgba(100, 100, 255, 0.25), inset 0 0 30px rgba(100, 100, 255, 0.08);
-        }
-      `}</style>
+export default function StrategyGuide() {
+  const { state, toggleSound } = useGameState();
+  const [operation, setOperation] = useState("multiplication");
+  const click = () => { if (state.soundEnabled) playCarouselClick(); };
+
+  return (
+    <GameLayout hideHeader lockViewport shellStyle={{ background: "var(--color-school-navy)" }}>
+      <div className="tower-scroll strategy-scroll">
+        <Tabs.Root className="tower strategy" value={operation} onValueChange={value => { click(); setOperation(value); }}>
+          <header>
+            <Link href="/garage" aria-label="Back to Garage" data-testid="button-back" onClick={click}><ChevronLeft /></Link>
+            <div>
+              <div className="strategy-operation">{operation}</div>
+              <h1>Strategy</h1>
+            </div>
+            <MenuSoundButton inline enabled={state.soundEnabled} onToggle={toggleSound} />
+          </header>
+          <Tabs.List className="tower-modes" aria-label="Operations">
+            {operations.map(([id, symbol]) => (
+              <Tabs.Trigger key={id} value={id} aria-label={id} data-testid={`tab-${id}`}>{symbol}</Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          <Tabs.Content value="addition" forceMount><Addition /></Tabs.Content>
+          <Tabs.Content value="subtraction">
+            <Examples title="Find the difference" hint="Pick a problem to see each step." items={subtraction} />
+          </Tabs.Content>
+          <Tabs.Content value="multiplication" forceMount><Multiplication /></Tabs.Content>
+          <Tabs.Content value="division" forceMount><Division /></Tabs.Content>
+          <Tabs.Content value="variables">
+            <Examples title="Find x" hint="Use the opposite operation to find x." items={variables} />
+          </Tabs.Content>
+        </Tabs.Root>
+      </div>
     </GameLayout>
   );
 }
