@@ -52,7 +52,7 @@ const playBeep = (frequency: number = 800, duration: number = 150) => {
   }
 };
 
-type Feedback = { question: string; correct: boolean; penalty: number };
+type Feedback = { question: string; answer: string; correct: boolean; penalty: number };
 type LiveRace = RaceState & { received: number };
 
 export default function Multiplayer() {
@@ -70,7 +70,7 @@ export default function Multiplayer() {
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState("");
   const feedbackTimer = useRef<number | undefined>(undefined);
-  const gradedQuestion = useRef("");
+  const submission = useRef({ question: "", answer: "" });
   const settled = useRef(false);
   const [initial] = useState<MultiplayerSetup>(() => {
     const circuit = MENU_CIRCUITS.find(c => c.id === featuredWeekend().circuitId) ?? MENU_CIRCUITS[0];
@@ -112,7 +112,9 @@ export default function Multiplayer() {
       setRace({ ...event, received });
       if (event.grade || event.acknowledged) setSubmitted(false);
       if (event.grade) {
-        setFeedback({ question: gradedQuestion.current, ...event.grade });
+        // Two socket frames can arrive in one render. Keep the graded pair
+        // together even when the rival's update advances the live question.
+        setFeedback({ ...submission.current, ...event.grade });
         clearTimeout(feedbackTimer.current);
         feedbackTimer.current = window.setTimeout(() => {
           setFeedback(null);
@@ -242,7 +244,7 @@ export default function Multiplayer() {
   const blocked = confirming || submitted || !!feedback;
   const submit = () => {
     if (!question || !answer || blocked) return;
-    gradedQuestion.current = question.display;
+    submission.current = { question: question.display, answer };
     setSubmitted(true);
     link.send({ type: "answer", id: question.id, value: Number(answer) });
   };
@@ -250,7 +252,7 @@ export default function Multiplayer() {
     <RaceScreen
       soundEnabled={state.soundEnabled} mode="multiplayer" desktop={desktop} circuit={circuit.name}
       elapsedTime={Math.floor(race.elapsed + delta)} headerAction={leaveButton}
-      question={feedback?.question ?? question?.display ?? ""} answer={answer}
+      question={feedback?.question ?? question?.display ?? ""} answer={feedback?.answer ?? answer}
       setAnswer={value => setAnswer(prev => (typeof value === "function" ? value(prev) : value).slice(0, 9))}
       onSubmit={submit} disabled={confirming || !question} locked={submitted}
       feedback={!feedback ? "idle" : feedback.correct ? "correct" : "incorrect"}
