@@ -162,9 +162,9 @@ export const rules: Record<Topic, Rule> = {
     title: "Multiplayer", caption: "Race a friend", metric: "1 vs 1",
     question: "How do we race together?",
     steps: [
-      ["Share the room code", "Host a race and share the four-digit code with a friend. They use it to join your room."],
       ["Set the rules", "The host picks the circuit, maths, adaptive or fixed level and power-ups. Both drivers get the same questions."],
-      ["Ready up", "The guest taps Ready before the host starts. Changing the level clears Ready."],
+      ["Share the room code", "Create a room and share the four-character code with a friend. They enter it to join your race."],
+      ["Ready up", "The guest taps Ready before the host starts. Changing the setup clears Ready."],
       ["Decide the winner", "Watch both drivers’ progress live. Fewer mistakes wins. If you tie, the faster time wins."],
     ],
     related: "limits",

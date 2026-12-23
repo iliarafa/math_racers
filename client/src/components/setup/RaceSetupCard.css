@@ -78,7 +78,7 @@
   align-items: center;
   padding: calc(env(safe-area-inset-top) + 10px) 0 10px;
 }
-.setup-screen > header a {
+.setup-screen > header :is(a,button) {
   display: grid;
   place-items: center;
   width: 44px;
@@ -308,5 +308,5 @@
 @media (hover: hover) {
   .pole-setup button.setup-field:hover, .pole-setup .setup-arrow:hover,
   .pole-setup button[aria-pressed=false]:enabled:hover, .setup-options button:hover { background: #2b384e; color: white; }
-  .setup-screen > header a:hover, .setup-help:hover { color: white; }
+  .setup-screen > header :is(a,button):hover, .setup-help:hover { color: white; }
 }

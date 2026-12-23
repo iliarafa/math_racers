@@ -19,8 +19,9 @@ const TONE_COLORS = {
 } as const;
 
 export interface RaceSetupCardProps {
-  /** Standalone Pole Position screens have their own navigation. Multiplayer embeds a card. */
-  screen?: { backHref: string; backLabel: string; backTestId?: string; video?: string };
+  screen?: { backLabel: string; backTestId?: string; video?: string } & (
+    { backHref: string } | { onBack: () => void }
+  );
   motionKey: string;
   testId: string;
   header: {
@@ -34,7 +35,7 @@ export interface RaceSetupCardProps {
   invertMap?: boolean;
   rows: SetupRowSpec[];
   readouts?: { label: string; value: string }[];
-  start: { label: string; laps?: number; tone?: keyof typeof TONE_COLORS; onStart: () => void; disabled?: boolean };
+  start: { label: string; laps?: number; tone?: keyof typeof TONE_COLORS; onStart: () => void; disabled?: boolean; testId?: string };
   onBack?: () => void;
   leaderboardHref?: string;
   helpText?: string;
@@ -67,7 +68,7 @@ function SetupChoice({ spec, click, useSheet }: { spec: SetupRowSpec; click: () 
   const selected = spec.options.find(option => option.id === spec.selectedId) ?? spec.options[0];
   const label = <span className="setup-label">{spec.label}</span>;
 
-  if (spec.id === 'laps' || spec.id === 'chase-cam') {
+  if (spec.id === 'laps' || spec.id === 'chase-cam' || spec.id === 'power-ups') {
     return (
       <div className="setup-field" role="group" aria-label={spec.label} data-testid={`setup-row-${spec.id}`}>
         {label}
@@ -224,7 +225,7 @@ export function RaceSetupCard({
           onClick={() => { click(); start.onStart(); }}
           className="setup-start flex items-center justify-center gap-3 mt-2 min-h-[54px] rounded-xl font-bold text-base md:text-lg uppercase tracking-wider web-hover-brighten disabled:opacity-40 disabled:cursor-not-allowed"
           style={{ backgroundColor: start.disabled ? '#999999' : start.tone && TONE_COLORS[start.tone] }}
-          data-testid="button-start-race"
+          data-testid={start.testId ?? "button-start-race"}
         >
           {screen ? <StartFlag /> : (
             <span aria-hidden className="w-6 h-4 -skew-x-12" style={{ background: 'repeating-conic-gradient(white 0 25%, transparent 0 50%) 0 0 / 8px 8px' }} />
@@ -266,9 +267,15 @@ export function RaceSetupCard({
         </div>
       )}
       <header>
-        <Link href={screen.backHref} onClick={click} aria-label={screen.backLabel} data-testid={screen.backTestId}>
-          <ChevronLeft size={22} />
-        </Link>
+        {'onBack' in screen ? (
+          <button type="button" onClick={() => { click(); screen.onBack(); }} aria-label={screen.backLabel} data-testid={screen.backTestId}>
+            <ChevronLeft size={22} />
+          </button>
+        ) : (
+          <Link href={screen.backHref} onClick={click} aria-label={screen.backLabel} data-testid={screen.backTestId}>
+            <ChevronLeft size={22} />
+          </Link>
+        )}
         <img src={logoImage} alt="Math Racer" />
       </header>
       <main>{setup}</main>

@@ -1,6 +1,7 @@
 import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "http";
 import { log } from "./index";
+import { DNF_TIME, type MultiplayerSetup } from "@shared/multiplayer";
 import {
   initDynamicDifficulty,
   generateQuestion,
@@ -64,7 +65,15 @@ const rooms = new Map<string, GameRoom>();
 const clientToRoom = new Map<WebSocket, { roomCode: string; playerId: string }>();
 
 export function setupWebSocket(httpServer: Server) {
-  const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+  // Only claim Multiplayer upgrades. Vite handles its own socket on this server in development.
+  const wss = new WebSocketServer({ noServer: true });
+  httpServer.on("upgrade", (request, socket, head) => {
+    if (request.url?.split("?")[0] !== "/ws") {
+      if (process.env.NODE_ENV === "production") socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(request, socket, head, ws => wss.emit("connection", ws, request));
+  });
 
   wss.on("connection", (ws: WebSocket) => {
     log("WebSocket client connected", "ws");
@@ -99,10 +108,10 @@ export function setupWebSocket(httpServer: Server) {
           if (room.status === "racing") {
             if (isHost && !room.hostFinished) {
               room.hostFinished = true;
-              room.hostFinishTime = 999999;
+              room.hostFinishTime = DNF_TIME;
             } else if (!isHost && !room.guestFinished) {
               room.guestFinished = true;
-              room.guestFinishTime = 999999;
+              room.guestFinishTime = DNF_TIME;
             }
 
             // If the other player already finished, resolve the race
@@ -140,6 +149,12 @@ function handleMessage(ws: WebSocket, message: any) {
   switch (message.type) {
     case "join_room":
       handleJoinRoom(ws, message);
+      break;
+    case "set_race_setup":
+      handleSetup(ws, message.roomCode, message.setup);
+      break;
+    case "race_again":
+      handleRaceAgain(ws, message.roomCode);
       break;
     case "start_countdown":
       handleStartCountdown(ws, message);
@@ -238,7 +253,61 @@ function emptyRoomFields(partial: Partial<GameRoom> = {}): Omit<GameRoom, 'hostW
   };
 }
 
-function handleJoinRoom(ws: WebSocket, message: { roomCode: string; playerId: string; isHost: boolean; playerName?: string }) {
+function roomSettings(room: GameRoom) {
+  return {
+    ...difficultySettingsPayload(room),
+    circuitId: room.circuitId,
+    operation: room.operation,
+    raceLength: room.raceLength,
+    powerUpsEnabled: room.powerUpsEnabled,
+  };
+}
+
+function applySetup(room: GameRoom, setup: MultiplayerSetup) {
+  if (!setup || typeof setup.circuitId !== "string" || !setup.circuitId ||
+      !["Addition", "Subtraction", "Multiplication", "Division", "Variables"].includes(setup.operation) ||
+      !["adaptive", "locked"].includes(setup.difficultyMode) || !isDifficulty(setup.lockedDifficulty) ||
+      typeof setup.powerUpsEnabled !== "boolean" || !Number.isInteger(setup.raceLength) ||
+      setup.raceLength < 1 || setup.raceLength > 100) return false;
+  room.circuitId = setup.circuitId;
+  room.operation = setup.operation;
+  room.difficultyMode = setup.difficultyMode;
+  room.lockedDifficulty = setup.lockedDifficulty;
+  room.powerUpsEnabled = setup.powerUpsEnabled;
+  room.raceLength = setup.raceLength;
+  room.guestReady = false;
+  return true;
+}
+
+function handleSetup(ws: WebSocket, roomCode: string, setup: MultiplayerSetup) {
+  const room = rooms.get(roomCode);
+  if (!room || room.hostWs !== ws || room.status !== "waiting") return;
+  if (!applySetup(room, setup)) {
+    ws.send(JSON.stringify({ type: "error", message: "Could not save the race setup." }));
+    return;
+  }
+  broadcastToRoom(roomCode, { type: "setup_updated", ...roomSettings(room) });
+}
+
+// Each driver leaves their own results independently. Only the first one reopens
+// the room, so a guest who returns first keeps Ready when the host follows.
+function handleRaceAgain(ws: WebSocket, roomCode: string) {
+  const room = rooms.get(roomCode);
+  if (!room || (room.hostWs !== ws && room.guestWs !== ws)) return;
+  if (!room.hostWs || !room.guestWs) {
+    ws.send(JSON.stringify({ type: "error", message: "Your opponent left the room." }));
+    return;
+  }
+  if (room.status === "finished") {
+    room.status = "waiting";
+    room.guestReady = false;
+  }
+  if (room.status === "waiting") {
+    ws.send(JSON.stringify({ type: "rematch_ready", ...roomSettings(room) }));
+  }
+}
+
+function handleJoinRoom(ws: WebSocket, message: { roomCode: string; playerId: string; isHost: boolean; playerName?: string; setup?: MultiplayerSetup }) {
   const { roomCode, playerId, isHost, playerName } = message;
 
   if (!rooms.has(roomCode)) {
@@ -259,6 +328,7 @@ function handleJoinRoom(ws: WebSocket, message: { roomCode: string; playerId: st
     room.hostWs = ws;
     room.hostId = playerId;
     if (playerName) room.hostName = playerName;
+    if (message.setup && room.status === "waiting") applySetup(room, message.setup);
   } else {
     room.guestWs = ws;
     room.guestId = playerId;
@@ -272,16 +342,15 @@ function handleJoinRoom(ws: WebSocket, message: { roomCode: string; playerId: st
     type: "joined",
     roomCode,
     isHost,
-    ...difficultySettingsPayload(room),
+    ...roomSettings(room),
   }));
 
   if (room.hostWs && room.guestWs) {
     broadcastToRoom(roomCode, {
       type: "room_ready",
-      powerUpsEnabled: room.powerUpsEnabled,
       guestName: room.guestName,
       hostName: room.hostName,
-      ...difficultySettingsPayload(room),
+      ...roomSettings(room),
     });
   }
 }
@@ -303,9 +372,9 @@ function handleStartCountdown(ws: WebSocket, message: {
   if (!room) return;
 
   const clientInfo = clientToRoom.get(ws);
-  if (!clientInfo || clientInfo.playerId !== room.hostId) return;
-  if (!room.guestReady) {
-    ws.send(JSON.stringify({ type: "error", message: "Guest must Ready before starting" }));
+  if (!clientInfo || clientInfo.playerId !== room.hostId || room.hostWs !== ws || room.status !== "waiting") return;
+  if (!room.guestWs || !room.guestReady) {
+    ws.send(JSON.stringify({ type: "error", message: "Wait for your rival to tap Ready." }));
     return;
   }
 
@@ -387,6 +456,7 @@ function handleStartCountdown(ws: WebSocket, message: {
 
   broadcastToRoom(roomCode, {
     type: "countdown_start",
+    raceLength: room.raceLength,
     circuitId,
     driverId,
     weather,

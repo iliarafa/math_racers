@@ -561,7 +561,7 @@ function currentStateStorageKey(): string {
   return getActiveProfileSpec().stateStorageKey;
 }
 
-function newPlayerId(): string {
+export function newPlayerId(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID()
     : Math.random().toString(36).substring(2) + Date.now().toString(36);

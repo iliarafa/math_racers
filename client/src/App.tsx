@@ -166,7 +166,7 @@ function MenuMusic() {
   if (hideToggle || ['/garage', '/hub', '/championship', '/map', '/racer-log', '/strategy', '/regulations'].includes(location)) return null;
 
   // Match the setup header's Back control until the starting lights take over.
-  const inSetup = !isRacing && ['/game', '/game/grand-prix', '/game/free-practice', '/game/quick-race', '/lane-racer'].includes(location);
+  const inSetup = !isRacing && ['/game', '/game/grand-prix', '/game/free-practice', '/game/quick-race', '/lane-racer', '/multiplayer'].includes(location);
   const toggleColor = inSetup ? 'text-[#c3cede]'
     : location === '/driving-school' || location === '/reaction' ? 'text-white opacity-70'
     : location === '/multiplayer' ? 'text-white mix-blend-difference opacity-50'
