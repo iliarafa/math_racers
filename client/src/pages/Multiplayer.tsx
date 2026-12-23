@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
+import { LogOut } from "lucide-react";
 import { StartLightsScreen } from "@/components/race/StartLights";
 import { DnfReport } from "@/components/finish/DnfReport";
 import { RaceScreen } from "@/components/race/RaceScreen";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
 import { announceRewards } from "@/lib/announceRewards";
-import { HostSetup, JoinRace, MultiplayerEntrance, MultiplayerLobby, MultiplayerResults } from "@/components/multiplayer/MultiplayerScreens";
-import { DNF_TIME, type MultiplayerResult, type MultiplayerSetup } from "@shared/multiplayer";
+import { ConfirmLeaveRace, ConnectionLost, HostSetup, JoinRace, MultiplayerEntrance, MultiplayerLobby, MultiplayerResults } from "@/components/multiplayer/MultiplayerScreens";
+import { DNF_TIME, ROOM_TIMEOUT_MS, type MultiplayerResult, type MultiplayerSetup } from "@shared/multiplayer";
 import {
   useGameState, generateQuestion, type Question, CIRCUITS, DRIVERS, type Driver, getRaceLength,
   calculateEnergyHarvest, getAeroZones, getCurrentAeroZone, getHarderDifficulty, POSITION_POINTS,
@@ -69,6 +70,10 @@ export default function Multiplayer() {
   const [isHost, setIsHost] = useState(false);
   const [opponentName, setOpponentName] = useState("");
   const [roomReady, setRoomReady] = useState(false);
+  const [connectionLost, setConnectionLost] = useState(false);
+  const [opponentDisconnected, setOpponentDisconnected] = useState(false);
+  const [opponentDnf, setOpponentDnf] = useState(false);
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
   
   // Game state
   const [gameStatus, setGameStatus] = useState<GameStatus>("lobby");
@@ -132,6 +137,8 @@ export default function Multiplayer() {
   const [showAeroMessage, setShowAeroMessage] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const connectionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const roomRequest = useRef<AbortController | null>(null);
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   // LAN guests may load over plain HTTP, where randomUUID is unavailable.
   const [playerId] = useState(newPlayerId);
@@ -152,22 +159,36 @@ export default function Multiplayer() {
     return id;
   }, []);
 
-  const racing = gameStatus === "racing" || gameStatus === "countdown";
+  const racing = !connectionLost && (gameStatus === "racing" || gameStatus === "countdown");
+  const canLeaveRace = racing && (gameStatus === "countdown" || progress < raceLength);
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent("racingStateChange", { detail: { racing } }));
+    window.dispatchEvent(new CustomEvent("racingStateChange", { detail: { racing, hideSoundToggle: confirmingLeave } }));
     return () => {
       if (racing) window.dispatchEvent(new CustomEvent("racingStateChange", { detail: { racing: false } }));
     };
-  }, [racing]);
+  }, [racing, confirmingLeave]);
 
   useEffect(() => {
-    return () => {
-      timersRef.current.forEach(clearTimeout);
-      timersRef.current.clear();
-      wsRef.current?.close();
-      wsRef.current = null;
+    if (!canLeaveRace) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.repeat) return;
+      event.preventDefault();
+      setConfirmingLeave(open => !open);
     };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canLeaveRace]);
+
+  const closeConnection = useCallback(() => {
+    roomRequest.current?.abort();
+    clearTimeout(connectionTimer.current);
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current.clear();
+    const socket = wsRef.current;
+    wsRef.current = null;
+    socket?.close();
   }, []);
+  useEffect(() => closeConnection, [closeConnection]);
 
   // Keep soundEnabledRef in sync
   useEffect(() => {
@@ -189,9 +210,6 @@ export default function Multiplayer() {
     }
   }, [countdownValue, gameStatus]);
 
-  const [connectionLost, setConnectionLost] = useState(false);
-  const [opponentDisconnected, setOpponentDisconnected] = useState(false);
-
   // Ref to always hold the latest WS message handler (avoids stale closures)
   const handleMessageRef = useRef<(message: any) => void>(() => {});
 
@@ -199,12 +217,31 @@ export default function Multiplayer() {
   const connectWebSocket = useCallback((code: string, name: string, hostSetup?: MultiplayerSetup) => {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+    wsRef.current = ws;
+
+    const lost = () => {
+      if (wsRef.current !== ws) return;
+      closeConnection();
+      setBusy(false);
+      setConnectionLost(true);
+      setConfirmingLeave(false);
+      setOvertakeActive(false);
+      setRoomReady(false);
+      setGuestReady(false);
+    };
+    const watchConnection = () => {
+      clearTimeout(connectionTimer.current);
+      connectionTimer.current = setTimeout(lost, ROOM_TIMEOUT_MS);
+    };
+    watchConnection();
+    ws.onclose = lost;
 
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
       setConnectionLost(false);
       ws.send(JSON.stringify({
         type: "join_room",
+        heartbeat: true,
         roomCode: code,
         playerId,
         isHost: Boolean(hostSetup),
@@ -217,23 +254,17 @@ export default function Multiplayer() {
       if (wsRef.current !== ws) return;
       try {
         const message = JSON.parse(event.data);
+        watchConnection();
+        if (message.type === "ping") {
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "pong" }));
+          return;
+        }
         handleMessageRef.current(message);
       } catch (e) {
         // Malformed message from server
       }
     };
-
-    ws.onclose = () => {
-      if (wsRef.current !== ws) return;
-      setBusy(false);
-      setConnectionLost(true);
-      setRoomReady(false);
-      setGuestReady(false);
-      setGameStatus(prev => prev === "editing" ? "waiting" : prev);
-    };
-
-    wsRef.current = ws;
-  }, [playerId]);
+  }, [playerId, closeConnection]);
 
   const syncSetup = (message: Partial<MultiplayerSetup> & { guestReady?: boolean }) => {
     setSetup(prev => ({
@@ -256,6 +287,7 @@ export default function Multiplayer() {
         syncSetup(message);
         setRoomReady(true);
         setOpponentDisconnected(false);
+        setOpponentDnf(false);
         setOpponentName(isHostRef.current ? message.guestName : message.hostName);
         break;
       case "difficulty_settings":
@@ -280,10 +312,12 @@ export default function Multiplayer() {
         setRoomReady(false);
         setGuestReady(false);
         setOpponentDisconnected(true);
+        setOpponentDnf(message.dnf === true);
         setGameStatus(prev => prev === "editing" ? "waiting" : prev);
         break;
       case "countdown_start":
         setBusy(false);
+        setOpponentDnf(false);
         setError("");
         syncSetup(message);
         if (message.driverId) {
@@ -405,15 +439,18 @@ export default function Multiplayer() {
         break;
       case "player_finished":
         if (message.playerId === playerId && message.finishTime !== DNF_TIME) {
+          setConfirmingLeave(false);
           setGameStatus("classified");
+        } else if (message.playerId !== playerId && message.finishTime === DNF_TIME) {
+          setOpponentDnf(true);
         }
         break;
       case "race_complete":
+        setConfirmingLeave(false);
         setRaceResult(message);
         setGameStatus("finished");
-        if ((isHostRef.current ? message.hostFinishTime : message.guestFinishTime) !== DNF_TIME) {
-          announceRewards(touchDailyStreak());
-        }
+        if ((isHostRef.current ? message.hostFinishTime : message.guestFinishTime) === DNF_TIME) break;
+        announceRewards(touchDailyStreak());
         if (message.winnerId === playerId) {
           confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
           addCoins(100);
@@ -480,7 +517,7 @@ export default function Multiplayer() {
   // Timer effect
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    if (gameStatus === "racing") {
+    if (gameStatus === "racing" && !connectionLost) {
       interval = setInterval(() => {
         if (raceStartTimeRef.current) {
           setElapsedTime(Date.now() - raceStartTimeRef.current + penaltyTimeRef.current);
@@ -488,11 +525,11 @@ export default function Multiplayer() {
       }, 10);
     }
     return () => clearInterval(interval);
-  }, [gameStatus]);
+  }, [gameStatus, connectionLost]);
 
   // OVERTAKE energy drain effect - drains energy over time while active
   useEffect(() => {
-    if (!overtakeActive || !overtakeEndTime || overtakeStartEnergy <= 0) return;
+    if (!racing || !overtakeActive || !overtakeEndTime || overtakeStartEnergy <= 0) return;
 
     const interval = setInterval(() => {
       const now = Date.now();
@@ -523,7 +560,7 @@ export default function Multiplayer() {
     }, 100);
 
     return () => clearInterval(interval);
-  }, [overtakeActive, overtakeEndTime, overtakeStartEnergy, roomCode]);
+  }, [racing, overtakeActive, overtakeEndTime, overtakeStartEnergy, roomCode]);
 
   // Generate harder question when OVERTAKE becomes active
   useEffect(() => {
@@ -541,11 +578,14 @@ export default function Multiplayer() {
     const name = playerName.trim();
     if (busy || !name) return;
     const hosting = "setup" in request;
+    const controller = new AbortController();
+    roomRequest.current = controller;
     setBusy(true);
     setError("");
     try {
       const response = await fetch(hosting ? "/api/rooms" : "/api/rooms/" + request.code + "/join", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(hosting ? {
           hostId: playerId, hostName: name, circuitId: request.setup.circuitId,
@@ -553,6 +593,7 @@ export default function Multiplayer() {
         } : { guestId: playerId, guestName: name }),
       });
       const data = await response.json();
+      if (controller.signal.aborted) return;
       if (!response.ok) {
         setError(data.error || "Room unavailable. Try again.");
         return;
@@ -566,8 +607,10 @@ export default function Multiplayer() {
       connectWebSocket(code, name, hosting ? request.setup : undefined);
       setGameStatus("waiting");
     } catch {
+      if (controller.signal.aborted) return;
       setError(hosting ? "Could not create a room. Try again." : "Could not join the room. Try again.");
     } finally {
+      roomRequest.current = null;
       setBusy(false);
     }
   };
@@ -613,7 +656,7 @@ export default function Multiplayer() {
   };
 
   const activateOvertake = () => {
-    if (!wsRef.current || !powerUpsEnabled) return;
+    if (confirmingLeave || wsRef.current?.readyState !== WebSocket.OPEN || !powerUpsEnabled) return;
 
     // If already active, deactivate manually (preserves remaining energy)
     if (overtakeActive) {
@@ -646,7 +689,7 @@ export default function Multiplayer() {
   };
 
   const activateAero = () => {
-    if (!wsRef.current || !powerUpsEnabled || aeroActive) return;
+    if (confirmingLeave || wsRef.current?.readyState !== WebSocket.OPEN || !powerUpsEnabled || aeroActive) return;
 
     const currentZone = getCurrentAeroZone(progress, aeroZones);
     if (currentZone === undefined || aeroUsedZones.has(currentZone)) return;
@@ -672,7 +715,7 @@ export default function Multiplayer() {
     Math.abs(opponentProgress - progress) <= 2;
   
   const handleSubmit = () => {
-    if (feedback !== "idle" || gameStatus !== "racing") return;
+    if (confirmingLeave || feedback !== "idle" || gameStatus !== "racing" || wsRef.current?.readyState !== WebSocket.OPEN) return;
 
     const val = parseInt(answer);
     if (isNaN(val)) return;
@@ -930,13 +973,12 @@ export default function Multiplayer() {
   };
 
   const leaveRoom = () => {
-    wsRef.current?.close();
-    wsRef.current = null;
-    timersRef.current.forEach(clearTimeout);
-    timersRef.current.clear();
+    closeConnection();
+    setConfirmingLeave(false);
     setOvertakeActive(false);
     setConnectionLost(false);
     setOpponentDisconnected(false);
+    setOpponentDnf(false);
     setOpponentName("");
     setRoomCode("");
     setSetup(initialSetup);
@@ -956,6 +998,11 @@ export default function Multiplayer() {
     setMode("menu");
     setGameStatus(gameStatus === "editing" ? "waiting" : "lobby");
   };
+
+  // A completed classification stays readable even if the room then closes.
+  if (connectionLost && !raceResult) {
+    return <ConnectionLost onLeave={leaveRoom} onPaddock={() => setLocation("/hub")} />;
+  }
 
   if (gameStatus === "editing" || (gameStatus === "lobby" && mode === "create")) {
     const editing = gameStatus === "editing";
@@ -983,11 +1030,29 @@ export default function Multiplayer() {
     );
   }
 
-  // Countdown with F1 starting lights
+  const leaveButton = canLeaveRace && (
+    <button type="button" aria-label="Leave race" title="Leave race" data-testid="button-leave-race"
+      className="flex items-center justify-center gap-2 h-11 min-w-11 rounded-xl font-bold text-sm uppercase web-hover-glass sm:px-3"
+      disabled={confirmingLeave} onClick={() => setConfirmingLeave(true)}
+      onKeyDown={event => { if (event.key === "Enter") event.stopPropagation(); }}>
+      <LogOut size={19} aria-hidden /><span className="hidden sm:inline">Leave</span>
+    </button>
+  );
+  const leaveDialog = confirmingLeave && (
+    <ConfirmLeaveRace onStay={() => setConfirmingLeave(false)} onLeave={leaveRoom} />
+  );
+
+  // The server clock keeps running through the decision, including lights out.
   if (gameStatus === "countdown") {
     // countdownValue goes 5→1, so lights on = 6 - countdownValue
     const lightsOn = 6 - countdownValue;
-    return <StartLightsScreen lit={lightsOn} />;
+    return <>
+      <StartLightsScreen lit={lightsOn} />
+      <div className="fixed top-[calc(env(safe-area-inset-top)+6px)] left-[calc(env(safe-area-inset-left)+12px)] text-white">
+        {leaveButton}
+      </div>
+      {leaveDialog}
+    </>;
   }
   
   // Racing
@@ -1004,11 +1069,12 @@ export default function Multiplayer() {
         desktop={isDesktop}
         circuit={selectedCircuit?.name ?? ""}
         elapsedTime={elapsedTime}
+        headerAction={leaveButton}
         question={currentQuestion?.display ?? "..."}
         answer={answer}
         setAnswer={setAnswer}
         onSubmit={handleSubmit}
-        disabled={!currentQuestion || progress >= raceLength}
+        disabled={confirmingLeave || !currentQuestion || progress >= raceLength}
         feedback={feedback}
         raceLength={raceLength}
         player={lapResults}
@@ -1024,7 +1090,8 @@ export default function Multiplayer() {
           mistakes: opponentMistakes,
           colors: opponentSectorColors,
           advanceOnMiss: !state.simMode,
-          status: connectionLost ? "Disconnected" : opponentDisconnected ? "Opponent left" : undefined,
+          status: opponentDisconnected ? "Opponent left" : opponentDnf ? "Opponent DNF" : undefined,
+          opponentDnf,
         }}
         powerUps={powerUpsEnabled ? {
           aero: {
@@ -1041,7 +1108,9 @@ export default function Multiplayer() {
             message: showBoostMessage,
           },
         } : undefined}
-      />
+      >
+        {leaveDialog}
+      </RaceScreen>
     );
   }
 

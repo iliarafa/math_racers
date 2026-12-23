@@ -30,6 +30,7 @@ interface RaceScreenProps extends ProgressProps, RaceKeypadProps {
   circuit: string;
   elapsedTime: number;
   onMenu?: () => void;
+  headerAction?: ReactNode;
   question: string;
   feedback: Feedback;
   radio?: GhostDigits | null;
@@ -38,7 +39,7 @@ interface RaceScreenProps extends ProgressProps, RaceKeypadProps {
 }
 
 export function RaceScreen({
-  desktop, soundEnabled, circuit, elapsedTime, onMenu, question, answer, feedback, radio, flash,
+  desktop, soundEnabled, circuit, elapsedTime, onMenu, headerAction, question, answer, feedback, radio, flash,
   disabled, locked, setAnswer, onSubmit, powerUps, children, ...progress
 }: RaceScreenProps) {
   const { mode, raceLength, player, duel } = progress;
@@ -67,17 +68,21 @@ export function RaceScreen({
           {raceDay ? (
             <div className="text-xs sm:text-base"><LapLabel lap={lap} length={raceLength} flashing={!!flash} /></div>
           ) : (
-            <h1 className="min-w-0 flex items-center gap-2 sm:gap-4 uppercase whitespace-nowrap text-[10px] min-[360px]:text-xs sm:text-base tracking-wide">
+            <h1 className={cn(
+              "min-w-0 flex items-center gap-2 sm:gap-4 uppercase whitespace-nowrap text-[10px] min-[360px]:text-xs sm:text-base tracking-wide",
+              duel && "max-[480px]:flex-col max-[480px]:items-start max-[480px]:gap-0",
+            )}>
               {duel?.status ? <span role="alert" className="text-flash-red">{duel.status}</span> : (
                 <>
                   <span className="-skew-x-12">{title}</span>
-                  <span className={cn("shrink-0 h-[1em] w-1 -skew-x-12", accent[mode])} aria-hidden="true" />
-                  <span className="truncate text-flash-ink/65">{circuit}</span>
+                  <span className={cn("shrink-0 h-[1em] w-1 -skew-x-12", accent[mode], duel && "max-[480px]:hidden")} aria-hidden="true" />
+                  <span className="max-w-full truncate text-flash-ink/65">{circuit}</span>
                 </>
               )}
             </h1>
           )}
           <span data-testid="hud-clock" className="ml-auto font-mono text-xs min-[360px]:text-sm sm:text-xl">{formatRaceTime(elapsedTime)}</span>
+          {headerAction}
           {onMenu && (
             <button type="button" disabled={disabled} onClick={onMenu}
               aria-label={raceDay ? "Retire" : box ? "Box" : "Pause"}

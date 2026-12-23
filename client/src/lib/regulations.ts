@@ -165,7 +165,7 @@ export const rules: Record<Topic, Rule> = {
       ["Set the rules", "The host picks the circuit, maths, adaptive or fixed level and power-ups. Both drivers get the same questions."],
       ["Share the room code", "Create a room and share the four-character code with a friend. They enter it to join your race."],
       ["Ready up", "The guest taps Ready before the host starts. Changing the setup clears Ready."],
-      ["Decide the winner", "Watch both drivers’ progress live. Fewer mistakes wins. If you tie, the faster time wins."],
+      ["Decide the winner", "Leaving early counts as a DNF. If both drivers finish, fewer mistakes wins. Time breaks a tie."],
     ],
     related: "limits",
   },

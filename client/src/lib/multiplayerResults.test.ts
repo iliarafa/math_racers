@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DNF_TIME, type MultiplayerResult } from "@shared/multiplayer";
+import { DNF_TIME, multiplayerWinner, type MultiplayerResult } from "@shared/multiplayer";
 import { multiplayerResults } from "./multiplayerResults";
 
 const race: MultiplayerResult = {
@@ -35,6 +35,24 @@ test("a retirement is reported as DNF, including when both drivers retire", () =
   const dnf = { ...race, hostFinishTime: DNF_TIME };
   assert.equal(multiplayerResults(dnf, true, "host", "Leo").position, "DNF");
   assert.equal(multiplayerResults(dnf, false, "guest", "Alex").summary, "Alex did not finish.");
-  assert.equal(multiplayerResults({ ...dnf, guestFinishTime: DNF_TIME }, true, "host", "Leo").summary,
-    "Neither driver finished.");
+  const neither = multiplayerResults({ ...dnf, guestFinishTime: DNF_TIME, winnerId: null }, true, "host", "Leo");
+  assert.equal(neither.summary, "Neither driver finished.");
+  assert.equal(neither.won, false);
+});
+
+test("finishing beats dropping out, regardless of mistakes or elapsed time", () => {
+  const retired = { time: DNF_TIME, mistakes: 0 };
+  const finisher = { time: DNF_TIME + 1000, mistakes: 2 };
+  assert.equal(multiplayerWinner(retired, finisher), "guest");
+  assert.equal(multiplayerWinner(finisher, retired), "host");
+  assert.equal(multiplayerWinner(retired, retired), null);
+});
+
+test("two finishers are ranked by mistakes, then time, then the host on an exact tie", () => {
+  const fast = { time: 42000, mistakes: 1 };
+  const slow = { time: 44000, mistakes: 1 };
+  assert.equal(multiplayerWinner(fast, { ...slow, mistakes: 0 }), "guest");
+  assert.equal(multiplayerWinner(fast, slow), "host");
+  assert.equal(multiplayerWinner(slow, fast), "guest");
+  assert.equal(multiplayerWinner(fast, fast), "host");
 });

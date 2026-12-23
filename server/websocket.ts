@@ -1,7 +1,7 @@
 import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "http";
 import { log } from "./index";
-import { DNF_TIME, type MultiplayerSetup } from "@shared/multiplayer";
+import { DNF_TIME, multiplayerWinner, ROOM_PING_MS, ROOM_TIMEOUT_MS, type MultiplayerSetup } from "@shared/multiplayer";
 import {
   initDynamicDifficulty,
   generateQuestion,
@@ -77,10 +77,23 @@ export function setupWebSocket(httpServer: Server) {
 
   wss.on("connection", (ws: WebSocket) => {
     log("WebSocket client connected", "ws");
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    let lastSeen = Date.now();
+    ws.on("error", () => ws.terminate());
 
     ws.on("message", (data) => {
       try {
         const message = JSON.parse(data.toString());
+        lastSeen = Date.now();
+        // An interrupted network can leave both sockets open. Only expect
+        // replies from clients that opted in when joining the room.
+        if (message.type === "join_room" && message.heartbeat && !heartbeat) {
+          heartbeat = setInterval(() => {
+            if (Date.now() - lastSeen >= ROOM_TIMEOUT_MS) return ws.terminate();
+            if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+          }, ROOM_PING_MS);
+        }
+        if (message.type === "pong") return;
         handleMessage(ws, message);
       } catch (e) {
         log(`WebSocket message error: ${e}`, "ws");
@@ -88,11 +101,12 @@ export function setupWebSocket(httpServer: Server) {
     });
 
     ws.on("close", () => {
+      clearInterval(heartbeat);
       const clientInfo = clientToRoom.get(ws);
       if (clientInfo) {
         const room = rooms.get(clientInfo.roomCode);
-        if (room) {
-          const isHost = room.hostId === clientInfo.playerId;
+        if (room && (room.hostWs === ws || room.guestWs === ws)) {
+          const isHost = room.hostWs === ws;
           if (isHost) {
             room.hostWs = null;
           } else if (room.guestId === clientInfo.playerId) {
@@ -102,39 +116,21 @@ export function setupWebSocket(httpServer: Server) {
               broadcastDifficultySettings(clientInfo.roomCode, room);
             }
           }
-          broadcastToRoom(clientInfo.roomCode, { type: "player_disconnected", player: isHost ? "host" : "guest" });
-
-          // If race is in progress, auto-finish the disconnected player so the other can complete
-          if (room.status === "racing") {
-            if (isHost && !room.hostFinished) {
-              room.hostFinished = true;
-              room.hostFinishTime = DNF_TIME;
-            } else if (!isHost && !room.guestFinished) {
-              room.guestFinished = true;
-              room.guestFinishTime = DNF_TIME;
-            }
-
-            // If the other player already finished, resolve the race
-            if (room.hostFinished && room.guestFinished) {
-              room.status = "finished";
-              let winnerId: string;
-              if (room.hostMistakes < room.guestMistakes) {
-                winnerId = room.hostId;
-              } else if (room.guestMistakes < room.hostMistakes) {
-                winnerId = room.guestId!;
-              } else {
-                winnerId = room.hostFinishTime! <= room.guestFinishTime! ? room.hostId : room.guestId!;
-              }
-              broadcastToRoom(clientInfo.roomCode, {
-                type: "race_complete",
-                winnerId,
-                hostFinishTime: room.hostFinishTime,
-                guestFinishTime: room.guestFinishTime,
-                hostMistakes: room.hostMistakes,
-                guestMistakes: room.guestMistakes
-              });
-            }
+          // Once the lights start, the other driver can still finish. Never
+          // overwrite a time already recorded before the socket closed.
+          const active = room.status === "countdown" || room.status === "racing";
+          if (active && isHost && !room.hostFinished) {
+            room.hostFinished = true;
+            room.hostFinishTime = DNF_TIME;
+          } else if (active && !isHost && !room.guestFinished) {
+            room.guestFinished = true;
+            room.guestFinishTime = DNF_TIME;
           }
+          broadcastToRoom(clientInfo.roomCode, {
+            type: "player_disconnected", player: isHost ? "host" : "guest",
+            dnf: (isHost ? room.hostFinishTime : room.guestFinishTime) === DNF_TIME,
+          });
+          if (active) finishIfReady(clientInfo.roomCode, room);
         }
         clientToRoom.delete(ws);
       }
@@ -473,6 +469,7 @@ function handleStartCountdown(ws: WebSocket, message: {
 
   let count = 5;
   const countdownInterval = setInterval(() => {
+    if (room.status !== "countdown") return clearInterval(countdownInterval);
     if (count > 0) {
       broadcastToRoom(roomCode, { type: "countdown", count });
       count--;
@@ -629,6 +626,24 @@ function handleMistakeUpdate(ws: WebSocket, message: { roomCode: string; mistake
   }
 }
 
+function finishIfReady(code: string, room: GameRoom) {
+  if (room.hostFinishTime === null || room.guestFinishTime === null) return false;
+  room.status = "finished";
+  const winner = multiplayerWinner(
+    { time: room.hostFinishTime, mistakes: room.hostMistakes },
+    { time: room.guestFinishTime, mistakes: room.guestMistakes },
+  );
+  broadcastToRoom(code, {
+    type: "race_complete",
+    winnerId: winner === "host" ? room.hostId : winner === "guest" ? room.guestId : null,
+    hostFinishTime: room.hostFinishTime,
+    guestFinishTime: room.guestFinishTime,
+    hostMistakes: room.hostMistakes,
+    guestMistakes: room.guestMistakes,
+  });
+  return true;
+}
+
 function handleRaceFinished(ws: WebSocket, message: { roomCode: string; finishTime: number; mistakes: number; finalProgress: number; crashed?: boolean }) {
   const room = rooms.get(message.roomCode);
   if (!room || room.status !== "racing") return;
@@ -670,27 +685,7 @@ function handleRaceFinished(ws: WebSocket, message: { roomCode: string; finishTi
     room.guestMistakes = message.mistakes;
   }
 
-  if (room.hostFinished && room.guestFinished) {
-    room.status = "finished";
-    
-    let winnerId: string;
-    if (room.hostMistakes < room.guestMistakes) {
-      winnerId = room.hostId;
-    } else if (room.guestMistakes < room.hostMistakes) {
-      winnerId = room.guestId!;
-    } else {
-      winnerId = room.hostFinishTime! <= room.guestFinishTime! ? room.hostId : room.guestId!;
-    }
-
-    broadcastToRoom(message.roomCode, {
-      type: "race_complete",
-      winnerId,
-      hostFinishTime: room.hostFinishTime,
-      guestFinishTime: room.guestFinishTime,
-      hostMistakes: room.hostMistakes,
-      guestMistakes: room.guestMistakes
-    });
-  } else {
+  if (!finishIfReady(message.roomCode, room)) {
     broadcastToRoom(message.roomCode, {
       type: "player_finished",
       playerId: clientInfo.playerId,

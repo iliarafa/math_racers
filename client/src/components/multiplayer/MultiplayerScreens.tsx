@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, Copy, Flag, LogIn, Pencil, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Flag, LogIn, Pencil, SlidersHorizontal, WifiOff } from "lucide-react";
+import { RaceNotice } from "@/components/RaceNotice";
 import { RaceSetupCard, type SetupRowSpec } from "@/components/setup/RaceSetupCard";
 import { levelRow, operationRow } from "@/components/setup/setupRows";
 import { CIRCUIT_MENU_ART, MENU_CIRCUITS } from "@/lib/circuitMenuArt";
@@ -40,6 +41,33 @@ function Frame({ onBack, backLabel, backId, children }: {
 
 function Notice({ error, testId = "text-error" }: { error: string; testId?: string }) {
   return error ? <p className="duel-error" role="alert" data-testid={testId}>{error}</p> : null;
+}
+
+export function ConnectionLost({ onLeave, onPaddock }: { onLeave: () => void; onPaddock: () => void }) {
+  return (
+    <RaceNotice testId="multiplayer-connection-lost" label={<><WifiOff size={18} /> Multiplayer</>}
+      title="Connection lost" actions={<>
+        <button type="button" className="notice-primary focus-visible:outline-white focus-visible:outline-offset-2"
+          autoFocus onClick={onLeave}>Leave room</button>
+        <button type="button" className="notice-secondary" onClick={onPaddock}>Back to Paddock</button>
+      </>}>
+      <p role="alert">Check your connection, then host or join a new race.</p>
+    </RaceNotice>
+  );
+}
+
+export function ConfirmLeaveRace({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  return (
+    <RaceNotice variant="panel" testId="multiplayer-confirm-leave" label="Multiplayer" title="Leave race?"
+      actions={<>
+        <button type="button" className="notice-primary focus-visible:outline-white focus-visible:outline-offset-2"
+          autoFocus onClick={onStay}>Keep racing</button>
+        <button type="button" className="notice-secondary notice-danger shrink-0" onClick={onLeave}
+          data-testid="button-confirm-leave">Leave race</button>
+      </>}>
+      <p>The race keeps running. If you leave, you’ll get a DNF.</p>
+    </RaceNotice>
+  );
 }
 
 export function MultiplayerEntrance({ name, onName, onChoose, onBack }: {
@@ -294,7 +322,7 @@ export function MultiplayerResults({ result, playerId, host, opponent, circuit, 
               <tbody>
                 {standings.rows.map((row, index) => (
                   <tr key={index} data-mine={row.mine}>
-                    <td>P{index + 1}</td><th scope="row" title={row.driver}>{row.driver}</th><td>{row.mistakes}</td>
+                    <td>{row.time === DNF_TIME ? "–" : `P${index + 1}`}</td><th scope="row" title={row.driver}>{row.driver}</th><td>{row.mistakes}</td>
                     <td>{row.time === DNF_TIME ? "DNF" : formatRaceTime(row.time)}</td>
                   </tr>
                 ))}

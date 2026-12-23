@@ -12,6 +12,7 @@ export interface Duel {
   colors: readonly string[];
   advanceOnMiss: boolean;
   status?: string;
+  opponentDnf?: boolean;
 }
 
 export interface ProgressProps {
@@ -65,7 +66,7 @@ const SectorRow = memo(function SectorRow({ name, position, colors, completed, l
       aria-label={`${name ?? "You"}${position ? ` ${position}` : ""}: ${completed} of ${length} laps completed`}>
       {name && (
         <span className={cn("flex gap-1 text-[11px] sm:text-sm tracking-wide", position ? "w-[32%] max-w-48" : "w-8 sm:w-10", rival && "text-flash-ink/65")}>
-          {position && <span className="w-5 shrink-0 text-flash-purple">{position}</span>}
+          {position && <span className={cn("w-7 shrink-0", position === "DNF" ? "text-flash-red" : "text-flash-purple")}>{position}</span>}
           <span title={name} className="truncate">{name}</span>
         </span>
       )}
@@ -93,7 +94,7 @@ const SectorRow = memo(function SectorRow({ name, position, colors, completed, l
 export function SectorProgressGrid({
   mode, lap, raceLength, player, bot, duel, currentSectorRed, mistakes, level, lockedLevel, penalty,
 }: ProgressProps & { lap: number }) {
-  const positions = duel && livePositions(player.length, mistakes, duel.progress, duel.mistakes);
+  const positions = duel && (duel.opponentDnf ? ["P1", "DNF"] : livePositions(player.length, mistakes, duel.progress, duel.mistakes));
   const versusBot = mode === "daily" || mode === "quick-race";
   const columns = mode === "free-practice" ? raceLength : versusBot || duel ? Math.min(raceLength, 20) : 10;
   return (
