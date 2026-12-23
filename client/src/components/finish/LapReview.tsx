@@ -107,7 +107,7 @@ export function LapReview(props: ReviewProps) {
           </ol>
         </div>
         <div className="report-actions">
-          <button type="button" className="report-action bg-school-yellow text-school-ink web-hover-brighten"
+          <button type="button" className="report-action bg-race-action text-school-ink web-hover-darken"
             onClick={onClose} data-testid={practice ? "button-back-to-track" : "button-close-debrief-bottom"}>
             {practice ? <><Play size={18} /> Back to Track</> : <><ArrowLeft size={20} /> Back to result</>}
           </button>

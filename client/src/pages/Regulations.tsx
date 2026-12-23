@@ -13,7 +13,7 @@ import "./Leaderboard.css";
 import "./Regulations.css";
 
 const tabs = Object.keys(categories) as Category[];
-const sectorColours = ["#c18aff", "#50e398", "var(--color-school-yellow)", "#ff707b"];
+const sectorColours = ["#c18aff", "#50e398", "var(--color-race-yellow)", "#ff707b"];
 type RuleView = { topic: Topic; scores?: boolean };
 
 function categoryFor(topic: Topic) {

@@ -30,7 +30,7 @@
   justify-content: center;
   gap: .7em;
   font-size: clamp(11px, 3.6cqw, 15px);
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
   margin-bottom: var(--space);
 }
 .report-track img { width: 1.5em; border-radius: 3px; }
@@ -107,7 +107,7 @@
   justify-content: space-between;
   background: #202836;
   padding: 6px 10px 6px 20px;
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
 }
 .report-details { padding: 0 20px 20px; }
 .report-grid { display: grid; gap: 3px; margin: 12px 0 8px; }

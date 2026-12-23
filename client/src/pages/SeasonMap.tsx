@@ -30,7 +30,7 @@ import worldMapUrl from "@/assets/world_map.svg";
 
 const OXANIUM = { fontFamily: 'Oxanium, sans-serif' } as const;
 const NAVY = 'var(--color-school-navy)';
-const YELLOW = 'var(--color-school-yellow)';
+const CURRENT_COLOR = 'var(--color-race-red)';
 const OPEN = '#73c6fa';
 const MINT = '#56edb3';
 
@@ -270,7 +270,7 @@ export default function SeasonMap() {
             </>
           )}
           {!region && (
-            <polyline points={TOUR} fill="none" stroke={YELLOW} strokeOpacity={0.58} strokeWidth={1.2} strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+            <polyline points={TOUR} fill="none" stroke={CURRENT_COLOR} strokeOpacity={0.58} strokeWidth={1.2} strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
           )}
         </motion.svg>
 
@@ -292,7 +292,7 @@ export default function SeasonMap() {
                     top: at.y - 3.5,
                     width: 7,
                     height: 7,
-                    backgroundColor: s === 'current' ? YELLOW : s === 'upcoming' ? '#7892ad' : tier ?? OPEN,
+                    backgroundColor: s === 'current' ? CURRENT_COLOR : s === 'upcoming' ? '#7892ad' : tier ?? OPEN,
                     boxShadow: tier ? `0 0 8px ${tier}` : undefined,
                   }}
                 />
@@ -333,12 +333,12 @@ export default function SeasonMap() {
                   width: bubbleSize,
                   height: bubbleSize,
                   backgroundColor: NAVY,
-                  border: `2px solid ${hasCurrent ? YELLOW : cupColor ?? OPEN}`,
+                  border: `2px solid ${hasCurrent ? CURRENT_COLOR : cupColor ?? OPEN}`,
                   boxShadow: cupColor ? `0 4px 20px ${cupColor}44` : '0 4px 18px #03071299',
                 }}
               >
                 {hasCurrent && !reduceMotion && (
-                  <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${YELLOW}`, opacity: 0.6 }} />
+                  <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${CURRENT_COLOR}`, opacity: 0.6 }} />
                 )}
                 <span className="leading-none" style={{ color: racedRounds ? MINT : undefined }}>{racedRounds}/{totalRounds}</span>
                 <span className="text-[9px] uppercase tracking-wider mt-0.5 text-[#b6c3d6]" style={{ color: cupColor }}>
@@ -377,7 +377,7 @@ export default function SeasonMap() {
           const label = describe(row, trophy);
           const circle: CSSProperties =
             s === 'current'
-              ? { backgroundColor: YELLOW, border: `2px solid ${tier ?? NAVY}`, color: NAVY }
+              ? { backgroundColor: CURRENT_COLOR, border: `2px solid ${tier ?? NAVY}`, color: NAVY }
               : s === 'raced'
                 ? { backgroundColor: NAVY, border: `3px solid ${tier}`, color: tier }
                 : s === 'open'
@@ -416,7 +416,7 @@ export default function SeasonMap() {
                 style={{ width: PIN_SIZE, height: PIN_SIZE, boxShadow: '0 3px 12px rgba(0,0,0,0.5)', ...circle }}
               >
                 {s === 'current' && !reduceMotion && (
-                  <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${YELLOW}`, opacity: 0.55 }} />
+                  <span className="absolute inset-[-2px] rounded-full animate-ping" style={{ border: `2px solid ${CURRENT_COLOR}`, opacity: 0.55 }} />
                 )}
                 <span className="relative">{row.round}</span>
               </span>
@@ -437,7 +437,7 @@ export default function SeasonMap() {
               <button
                 type="button"
                 onClick={() => { click(); goRegion(null); }}
-                className="flex items-center gap-1 pl-1.5 pr-3 h-10 rounded-xl bg-school-panel text-xs font-bold uppercase tracking-widest text-school-yellow web-hover-brighten"
+                className="flex items-center gap-1 pl-1.5 pr-3 h-10 rounded-xl bg-school-panel text-xs font-bold uppercase tracking-widest text-white web-hover-brighten"
                 data-testid="map-world"
               >
                 <ChevronLeft className="w-4 h-4" /> World
@@ -456,7 +456,7 @@ export default function SeasonMap() {
         <Link
           href="/championship"
           onClick={click}
-          className="absolute right-4 top-3 md:right-8 md:top-5 z-10 flex h-10 items-center gap-1.5 rounded-xl bg-school-yellow px-3 text-xs font-bold uppercase tracking-wide text-school-ink web-hover-brighten"
+          className="absolute right-4 top-3 md:right-8 md:top-5 z-10 flex h-10 items-center gap-1.5 rounded-xl bg-race-action px-3 text-xs font-bold uppercase tracking-wide text-school-ink web-hover-darken"
           style={OXANIUM}
           data-testid="map-championship-link"
         >
@@ -474,7 +474,7 @@ export default function SeasonMap() {
           {/* Between seasons no pin is this week's and every round is open, so these two keys hide. */}
           {CURRENT_ROUND !== null && (
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full bg-school-yellow" />
+              <span className="w-3 h-3 rounded-full bg-race-red" />
               This week
             </span>
           )}

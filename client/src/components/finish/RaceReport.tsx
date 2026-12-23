@@ -37,6 +37,8 @@ export type FinishAction = {
   icon?: LucideIcon;
   /** Exactly one per screen: the big button, and the one Enter presses. */
   primary?: boolean;
+  /** Only direct restarts go to lights. Other retries return to setup. */
+  startsRace?: boolean;
   /** Rendered as a wouter <Link>; Enter navigates with setLocation. */
   href?: string;
   onSelect?: () => void;
@@ -418,8 +420,9 @@ function ReportBody({
 export function ActionButton({ action, armed, beforeSelect }: { action: FinishAction; armed: () => boolean; beforeSelect?: () => void }) {
   const Icon = action.icon ?? (action.id === 'leaderboard' ? Trophy : undefined);
   const className = cn(
-    "report-action web-hover-brighten",
-    action.primary ? "bg-school-yellow text-school-ink" : "text-white/85",
+    "report-action",
+    action.primary ? "text-school-ink web-hover-darken" : "text-white/85 web-hover-brighten",
+    action.primary && (action.startsRace ? "bg-race-go" : "bg-race-action"),
   );
   // Taps that land within buttonGuardMs of the buttons appearing (a skip, a burst) do nothing.
   const onClick = (event: MouseEvent) => {

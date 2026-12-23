@@ -29,7 +29,7 @@
   margin: 0;
 }
 .rule-eyebrow {
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
   text-transform: uppercase;
   letter-spacing: .115em;
   font-size: clamp(11px, 3.55cqw, 13px);
@@ -133,7 +133,7 @@
   height: 32px;
   border-radius: 50%;
   background: var(--rule-panel);
-  color: var(--color-school-yellow);
+  color: white;
   font-weight: 800;
   font-size: 14px;
 }
@@ -161,7 +161,7 @@
   gap: 12px;
 }
 .rule-next { grid-template-columns: 20px 1fr 19px; }
-.rule-next svg:first-child { color: var(--color-school-yellow); }
+.rule-next svg:first-child { color: white; }
 .rule-scores dl { display: grid; gap: 11px; }
 .rule-scores dl div { display: flex; align-items: center; gap: 13px; }
 .rule-scores dd { order: -1; color: var(--mint-tower); text-align: right; width: 55px; font-size: 19px; font-weight: 800; }
@@ -171,11 +171,11 @@
   text-transform: uppercase;
   letter-spacing: .035em;
   color: var(--color-school-ink);
-  background: var(--color-school-yellow);
+  background: var(--color-race-action);
 }
 @media (hover: hover) {
   .rule-row:hover, .rule-next:hover { background: #202b3d; }
-  .rule-return:hover { filter: brightness(1.07); }
+  .rule-return:hover { filter: brightness(.95); }
 }
 @container (max-width: 320px) {
   .rule-row { padding-inline: 9px; gap: 5px; }

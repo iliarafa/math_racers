@@ -44,7 +44,7 @@ function Diagram({ diagram, step }: { diagram: Example["diagram"]; step: number 
     return (
       <div className="strategy-dots" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
         {Array.from({ length: rows * columns }, (_, index) => (
-          <i key={index} data-gold={split ? index % columns < split : Math.floor(index / columns) % 2 === 0} />
+          <i key={index} data-highlight={split ? index % columns < split : Math.floor(index / columns) % 2 === 0} />
         ))}
       </div>
     );
@@ -55,14 +55,14 @@ function Diagram({ diagram, step }: { diagram: Example["diagram"]; step: number 
   return (
     <svg className="strategy-jumps" aria-hidden="true" viewBox="0 0 260 80" textAnchor="middle">
       {jumps.map((jump, i) => (
-        <g key={i} transform={`translate(${20 + i * 110} 0)`} color={i <= step ? "var(--color-school-yellow)" : "#acb9cd"}>
+        <g key={i} transform={`translate(${20 + i * 110} 0)`} color={i <= step ? "var(--color-race-red)" : "#acb9cd"}>
           <path d="M0 46 Q55 0 110 46" stroke="currentColor" strokeWidth="2.5" fill="none" />
-          <text x="55" y="16" fill="currentColor">{jump > 0 ? "+" : "−"}{Math.abs(jump)}</text>
+          <text x="55" y="16" fill={i <= step ? "white" : "currentColor"}>{jump > 0 ? "+" : "−"}{Math.abs(jump)}</text>
         </g>
       ))}
       {values.map((value, i) => (
         <g key={i} transform={`translate(${20 + i * 110} 0)`}>
-          <circle cy="46" r="5" fill={i <= step + 1 ? "var(--color-school-yellow)" : "#acb9cd"} />
+          <circle cy="46" r="5" fill={i <= step + 1 ? "var(--color-race-red)" : "#acb9cd"} />
           <text y="71" fill="white">{i <= step + 1 ? value : "?"}</text>
         </g>
       ))}

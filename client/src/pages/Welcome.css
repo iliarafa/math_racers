@@ -69,7 +69,7 @@
 }
 
 .welcome-primary {
-  background: #f5f7fb;
+  background: var(--color-race-action);
   color: var(--color-school-ink);
   text-transform: uppercase;
   font-size: clamp(15px, 4.6cqw, 20px);
@@ -78,7 +78,7 @@
 }
 
 .welcome-secondary {
-  color: #ced8e7;
+  color: var(--color-race-go);
   font-weight: 700;
   font-size: 15px;
 }

@@ -7,8 +7,15 @@
 /* The racing HUD follows the device, while Driving School scopes its dark palette
    without changing the menu, starting lights or finish palette. */
 @theme {
+  /* Overtake. Green commits to racing, white navigates and red marks selections.
+     The deeper red keeps small white labels legible on filled controls. */
+  --color-race-go: #38e684;
+  --color-race-action: #f5f7fb;
+  --color-race-label: #c3cede;
+  --color-race-red: #ff3444;
+  --color-race-selected: #dc2034;
+  --color-race-yellow: #ffd233;
   --color-school-navy: #0b101b;
-  --color-school-yellow: #ffd233;
   --color-school-panel: #202836;
   --color-school-ink: #10141c;
   --color-radio: #2563eb;

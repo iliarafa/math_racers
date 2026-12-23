@@ -93,7 +93,7 @@ export function MultiplayerEntrance({ service, onRetry, onChoose, onBack, error 
               <button type="button" className="duel-action duel-primary" onClick={onRetry}>Try again</button>
             </> : <>
               {service === "matching" && (
-                <button type="button" className="duel-route duel-primary" onClick={() => onChoose("find")} data-testid="button-find-rival">
+                <button type="button" className="duel-route duel-primary duel-go" onClick={() => onChoose("find")} data-testid="button-find-rival">
                   <Radar aria-hidden /><span>Find a rival<small>Addition · 20 laps</small></span><ChevronRight size={18} aria-hidden />
                 </button>
               )}
@@ -202,6 +202,7 @@ export function HostSetup({ initial, editing, simMode, soundEnabled, busy, error
       header={{ eyebrow: "Multiplayer · Host", title: circuit.name, flagSrc: art?.flag }}
       mapImageSrc={art?.image} invertMap={art?.invert ?? true} rows={rows} soundEnabled={soundEnabled}
       start={{
+        startsRace: false,
         label: busy ? (editing ? "Saving…" : "Creating…") : (editing ? "Save setup" : "Create room"),
         testId: editing ? "button-save-setup" : "button-create-room", onStart: () => onSave(draft), disabled: busy,
       }}>
@@ -280,7 +281,7 @@ export function MultiplayerLobby({ host, name, opponent, connected, ready, code,
             <button type="button" className="duel-action duel-primary" onClick={onBack}>Leave room</button>
           ) : host ? (
             <>
-              <button type="button" className="duel-action duel-primary" data-testid="button-start-race"
+              <button type="button" className="duel-action duel-primary duel-go" data-testid="button-start-race"
                 disabled={busy || !connected || !ready} onClick={onStart}>Start race</button>
               <button type="button" className="duel-minor" disabled={busy} onClick={onEdit} data-testid="button-edit-setup">
                 <SlidersHorizontal size={17} aria-hidden /> Edit setup
@@ -299,7 +300,7 @@ export function MultiplayerLobby({ host, name, opponent, connected, ready, code,
   );
 }
 
-export function MultiplayerResults({ result, playerId, host, opponent, circuit, operation, level,
+export function MultiplayerResults({ result, playerId, host, autoStartRematch, opponent, circuit, operation, level,
   error, busy, onAgain, onBack }: ScreenProps & {
   result: MultiplayerResult | null;
   playerId: string;
@@ -308,6 +309,7 @@ export function MultiplayerResults({ result, playerId, host, opponent, circuit, 
   circuit: string;
   operation: string;
   level: string;
+  autoStartRematch: boolean;
   onAgain: () => void;
 }) {
   const armed = useStrayTapGuard();
@@ -338,7 +340,8 @@ export function MultiplayerResults({ result, playerId, host, opponent, circuit, 
           )}
           {(!standings || !standings.rows.some(row => !row.mine && row.time === DNF_TIME)) && <Notice error={error} />}
           {standings && !error && (
-            <button className="duel-action duel-primary" disabled={busy} onClick={() => { if (armed()) onAgain(); }}
+            <button className={autoStartRematch ? "duel-action duel-primary duel-go" : "duel-action duel-primary"}
+              disabled={busy} onClick={() => { if (armed()) onAgain(); }}
               data-testid="button-race-again">{busy ? "Waiting for rival…" : "Race again"}</button>
           )}
           <button className={standings && error ? "duel-action duel-primary" : "duel-minor"} onClick={leave}>Leave room</button>

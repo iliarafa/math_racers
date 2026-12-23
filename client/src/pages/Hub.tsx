@@ -44,7 +44,7 @@ function HubRow({ href, icon: Icon, title, subtitle, badge, testId, soundEnabled
   };
   const content = (
     <>
-      <Icon size={21} className="text-school-yellow shrink-0" aria-hidden />
+      <Icon size={21} className="text-white shrink-0" aria-hidden />
       <span className="flex-1">
         {title}
         {subtitle && <span className="block text-xs font-semibold text-[#c3cede] mt-1">{subtitle}</span>}
@@ -147,7 +147,7 @@ export default function Hub() {
                     state={{ from: 'school' }}
                     onClick={() => { if (state.soundEnabled) playCarouselClick(); }}
                     aria-current={next ? "step" : undefined}
-                    className={`flex items-center gap-3 sm:gap-5 px-4 py-4 sm:py-5 rounded-xl active:scale-[.98] web-hover-brighten ${next ? "bg-school-yellow text-school-ink" : "bg-school-panel"}`}>
+                    className={`flex items-center gap-3 sm:gap-5 px-4 py-4 sm:py-5 rounded-xl active:scale-[.98] ${next ? "bg-race-action text-school-ink web-hover-darken" : "bg-school-panel web-hover-brighten"}`}>
                     {passed ? <Check className="size-7 text-flash-green" /> : <span className="text-2xl font-bold italic opacity-70">0{i+1}</span>}
                     <span className="flex-1">
                       <span className="block text-lg sm:text-xl font-bold uppercase">{row.title}</span>

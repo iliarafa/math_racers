@@ -21,9 +21,9 @@ export default function Welcome() {
         <header className="flex items-center justify-between shrink-0">
           <p className="welcome-label flex items-center gap-2.5">
             <span className="flex gap-[3px] -skew-x-[20deg]" aria-hidden>
-              <span className="h-3 w-[5px] bg-[#fb2735] opacity-30" />
-              <span className="h-3 w-[5px] bg-[#fb2735] opacity-65" />
-              <span className="h-3 w-[5px] bg-[#fb2735]" />
+              <span className="h-3 w-[5px] bg-race-red opacity-30" />
+              <span className="h-3 w-[5px] bg-race-red opacity-65" />
+              <span className="h-3 w-[5px] bg-race-red" />
             </span>
             {CURRENT_SEASON} Season
           </p>
@@ -39,7 +39,7 @@ export default function Welcome() {
           <Link href="/hub" onClick={click} className="welcome-primary web-hover-darken active:scale-[.985]" data-testid="button-start">
             <StartFlag /> Enter Paddock
           </Link>
-          <Link href="/first-lap" onClick={click} className="welcome-secondary web-hover-text" data-testid="link-first-lap">
+          <Link href="/first-lap" onClick={click} className="welcome-secondary web-hover-brighten" data-testid="link-first-lap">
             <CirclePlay size={16} aria-hidden /> Try a lap
           </Link>
         </footer>

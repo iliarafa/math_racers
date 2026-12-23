@@ -34,7 +34,7 @@
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
   gap: 5px;
 }
 .cabinet-profile {
@@ -66,12 +66,17 @@
   font-weight: 700;
   border-radius: 9px;
 }
-.cabinet-tabs button[aria-pressed=true], .cabinet-cta {
-  background: var(--color-school-yellow);
-  color: var(--color-school-ink);
+.cabinet-tabs button[aria-pressed=true] {
+  background: var(--color-race-selected);
+  color: white;
 }
 .cabinet-link, .cabinet-cta { min-height: 44px; font-size: 14px; }
-.cabinet-cta { padding: 0 16px; border-radius: 12px; }
+.cabinet-cta {
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--color-race-action);
+  color: var(--color-school-ink);
+}
 .cabinet-view {
   display: flex;
   flex-direction: column;
@@ -117,8 +122,8 @@
   color: var(--medal);
 }
 .cabinet-grid button[aria-pressed=true] {
-  background: #2b2c2c;
-  outline: 2px solid var(--color-school-yellow);
+  background: var(--color-school-panel);
+  outline: 2px solid var(--color-race-red);
   outline-offset: -2px;
 }
 .cabinet-badges { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -183,7 +188,8 @@
   border-radius: 16px;
 }
 .cabinet-years [role=option] { min-height: 44px; border-radius: 12px; }
-.cabinet-years [role=option][data-highlighted] { background: #2b384e; color: var(--color-school-yellow); }
+.cabinet-years [role=option][data-highlighted] { background: #2b384e; color: white; }
+.cabinet-years [role=option][data-state=checked] { box-shadow: inset 3px 0 var(--color-race-red); }
 .cabinet-dialog { width: min(92%, 390px); max-height: 90dvh; overflow-y: auto; }
 .cabinet-dialog > button:last-child { display: grid; place-items: center; width: 44px; height: 44px; top: 10px; right: 10px; }
 .cabinet-dialog strong[data-tier] { color: var(--medal); }

@@ -233,7 +233,7 @@ export default function Multiplayer() {
       return <DnfReport kind="waiting" circuitName={circuit.name}
         flagSrc={CIRCUIT_MENU_ART[circuit.id]?.flag} onExit={() => navigate("/hub")} />;
     }
-    return <MultiplayerResults result={race.result} playerId={room.seat} host={host}
+    return <MultiplayerResults autoStartRematch={!room.code} result={race.result} playerId={room.seat} host={host}
       opponent={room.rival} circuit={circuit.name} operation={setup.operation} level={level}
       error={roomError} busy={room.again} onAgain={() => link.send({ type: "again" })} onBack={leave} />;
   }

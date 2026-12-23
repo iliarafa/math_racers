@@ -38,7 +38,7 @@
   white-space: nowrap;
   letter-spacing: .115em;
   font-weight: 700;
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
 }
 .log-profile span {
   overflow: hidden;
@@ -145,7 +145,7 @@
 .log-groups [data-series=F1]::before { background: #ff616e; }
 .log-groups [data-series=F2]::before { background: #5cbaff; }
 .log-groups [data-series=F3]::before { background: var(--mint-tower); }
-.log-groups [data-series=Karting]::before { background: var(--color-school-yellow); }
+.log-groups [data-series=Karting]::before { background: var(--color-race-label); }
 .log-groups strong { font-size: 17px; margin-right: auto; color: white; }
 .log-pages {
   display: flex;
@@ -176,11 +176,11 @@
   border-radius: 13px;
   padding: 0 13px;
 }
-.log-badges svg:first-child, .log-empty svg { color: var(--color-school-yellow); }
+.log-badges svg:first-child, .log-empty svg { color: white; }
 .log-badges span { margin-left: auto; }
 .log-badges span, .log-badges svg:last-child { color: var(--muted-tower); font-size: 14px; font-weight: 600; }
 .log-return {
-  background: var(--color-school-yellow);
+  background: var(--color-race-action);
   color: var(--color-school-ink);
   font-weight: 800;
   letter-spacing: .035em;

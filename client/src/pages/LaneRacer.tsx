@@ -573,7 +573,7 @@ export default function LaneRacer() {
         mapImageSrc={CIRCUIT_MENU_ART[selectedCircuit.id]?.image}
         invertMap={CIRCUIT_MENU_ART[selectedCircuit.id]?.invert ?? true}
         rows={rows}
-        start={{ label: 'Start', onStart: startGame }}
+        start={{ label: 'Start', startsRace: true, onStart: startGame }}
         soundEnabled={state.soundEnabled}
       />
     );
@@ -689,7 +689,7 @@ export default function LaneRacer() {
         <main className="flex-1 overflow-y-auto px-4 tabular-nums">
           <div className="lane-result mx-auto max-w-lg py-4">
             <div className="lane-heading">
-              <p className="school-label text-school-yellow mb-1">Driving School / Sector 03</p>
+              <p className="school-label text-race-label mb-1">Driving School / Sector 03</p>
               <div className="flex items-baseline justify-between gap-2">
                 <h1 className="school-title">{LANE_RACER_NAME}</h1>
                 <span className="school-label text-white/80">{selectedCircuit.name}</span>
@@ -719,7 +719,7 @@ export default function LaneRacer() {
                 </div>
                 <div>
                   <dt className="school-label text-white/70">Score</dt>
-                  <dd className="font-bold text-2xl text-school-yellow">{score.toLocaleString()}</dd>
+                  <dd className="font-bold text-2xl text-white">{score.toLocaleString()}</dd>
                 </div>
               </dl>
               {licenceWin && (
@@ -730,7 +730,7 @@ export default function LaneRacer() {
               )}
               <button
                 onClick={() => setGameStatus('setup')}
-                className="mt-5 w-full bg-school-yellow text-school-ink h-14 rounded-xl font-bold uppercase tracking-wide flex items-center justify-center gap-2 active:scale-[.98] web-hover-brighten"
+                className="mt-5 w-full bg-race-action text-school-ink h-14 rounded-xl font-bold uppercase tracking-wide flex items-center justify-center gap-2 active:scale-[.98] web-hover-darken"
               >
                 <RotateCcw size={20} /> Race Again
               </button>

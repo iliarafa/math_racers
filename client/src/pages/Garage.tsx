@@ -80,7 +80,7 @@ export default function Garage() {
             {destinations.map(({ href, label, icon: Icon, testId }) => (
               <Link key={href} href={href} data-testid={testId}
                 className="garage-row rounded-xl web-hover-glass active:bg-white/10">
-                <Icon size={20} className="text-school-yellow" aria-hidden />
+                <Icon size={20} className="text-white" aria-hidden />
                 <span className="flex-1">{label}</span>
                 {href === "/trophies" && state.unseenRewards.length > 0 && (
                   <span className="text-xs uppercase tracking-wide text-[#56edb3]" data-testid="trophies-new-count">

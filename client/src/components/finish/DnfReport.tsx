@@ -25,7 +25,7 @@ function primaryAction(props: DnfProps): FinishAction | undefined {
   if (!props.onRetry) return { ...props.exit, primary: true };
   return {
     id: "race-again", label: "Race Again", icon: RotateCcw, primary: true,
-    onSelect: props.onRetry, testId: "button-crash-race-again",
+    startsRace: props.mode === "daily", onSelect: props.onRetry, testId: "button-crash-race-again",
   };
 }
 
@@ -125,7 +125,7 @@ export function DnfReport(props: DnfProps) {
               ))}
             </ol>
             <div className="report-actions">
-              <button type="button" className="report-action bg-school-yellow text-school-ink web-hover-brighten"
+              <button type="button" className="report-action bg-race-action text-school-ink web-hover-darken"
                 onClick={() => dialog.current?.close()}>
                 <ArrowLeft size={21} /> Back to result
               </button>

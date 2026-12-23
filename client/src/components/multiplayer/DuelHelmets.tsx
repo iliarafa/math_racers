@@ -1,6 +1,6 @@
 function Helmet({ rival = false }: { rival?: boolean }) {
   return (
-    <svg viewBox="0 0 160 135" className={rival ? "text-[#56edb3]" : "text-school-yellow"}>
+    <svg viewBox="0 0 160 135" className={rival ? "text-[#56edb3]" : "text-race-red"}>
       <g transform={rival ? "translate(160 0) scale(-1 1)" : undefined}>
         <path d="M10 62 1 61 8 44 23 40Z" fill="currentColor" />
         <path d="M13 89C7 80 6 62 12 47 20 23 42 8 73 8c31 0 53 14 65 38l-4 8 11 30 8 16-8 15-37 9-58-12-26-10Z" fill="currentColor" />

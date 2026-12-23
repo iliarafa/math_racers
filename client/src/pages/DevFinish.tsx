@@ -52,7 +52,7 @@ const devHref = (id: string) => `/dev/finish?went=${id}`;
 function fixtureActions(mode: FinishMode, openDebrief: () => void): FinishAction[] {
   const raceAgain: FinishAction = {
     id: "race-again", label: "Race Again", icon: RotateCcw, primary: true,
-    onSelect: log("race-again"), testId: "button-race-again",
+    startsRace: mode === "daily", onSelect: log("race-again"), testId: "button-race-again",
   };
   const leaderboard: FinishAction = {
     id: "leaderboard", label: "Leaderboard", href: devHref("leaderboard"), testId: "button-leaderboard",
@@ -154,7 +154,7 @@ function Seg<T extends string | number>({
           key={String(o.value)}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`${CHIP} ${o.value === value ? "bg-yellow-400 text-black" : "bg-white/10 text-white"}`}
+          className={`${CHIP} ${o.value === value ? "bg-race-selected text-white" : "bg-white/10 text-white"}`}
           data-testid={`${testId}-${o.value}`}
         >
           {o.label}

@@ -35,7 +35,7 @@ export function DriverSwitcher({ compact = false }: { compact?: boolean }) {
             className={cn(
               "rounded-[10px] min-h-11 font-bold uppercase tracking-wide transition-colors cursor-pointer",
               compact ? "min-w-[clamp(46px,15vw,60px)] px-2 text-xs" : "flex-1 text-sm",
-              active ? "bg-school-yellow text-school-ink" : "text-white/70 web-hover-text",
+              active ? "bg-race-selected text-white" : "text-white/70 web-hover-text",
             )}
             data-testid={`driver-profile-${profile.id}`}
           >

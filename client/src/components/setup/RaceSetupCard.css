@@ -124,7 +124,7 @@
   color: var(--setup-muted);
   letter-spacing: .095em;
 }
-.pole-setup .setup-eyebrow .setup-label { color: var(--color-school-yellow); text-wrap: balance; }
+.pole-setup .setup-eyebrow .setup-label { color: var(--color-race-label); text-wrap: balance; }
 .setup-help {
   display: grid;
   place-items: center;
@@ -177,9 +177,13 @@
   font-weight: 700;
 }
 .setup-phases button:disabled { color: #8b99af; cursor: not-allowed; }
-.pole-setup button[aria-pressed=true], .pole-setup .setup-start, .setup-dismiss {
+.pole-setup button[aria-pressed=true] {
+  color: white;
+  background: var(--color-race-selected);
+}
+.setup-dismiss {
   color: var(--color-school-ink);
-  background: var(--color-school-yellow);
+  background: var(--color-race-action);
 }
 .pole-setup .setup-start, .setup-dismiss {
   min-height: 56px;
@@ -268,7 +272,7 @@
   text-transform: uppercase;
   letter-spacing: .09em;
   font-weight: 700;
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
 }
 .setup-options { overflow-y: auto; overscroll-behavior: contain; }
 .setup-options p { font-size: 15px; line-height: 1.55; color: #e7ecf7; }
@@ -286,7 +290,8 @@
 }
 .setup-options button svg { position: absolute; right: 7px; }
 .setup-options button:has(img) { justify-content: flex-start; text-align: left; padding-left: 10px; }
-.setup-options button[aria-pressed=true] { background: #202b3d; color: var(--color-school-yellow); }
+.setup-options button[aria-pressed=true] { background: #202b3d; color: white; }
+.setup-options button[aria-pressed=true] svg { color: var(--color-race-red); }
 .setup-dismiss { flex: none; font-size: 16px; min-height: 50px; }
 .setup-sheet button:focus-visible, .setup-screen :is(button,a):focus-visible {
   outline: 2px solid white;

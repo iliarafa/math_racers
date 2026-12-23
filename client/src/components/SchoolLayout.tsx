@@ -37,7 +37,7 @@ export function SchoolProgress({ steps, active }: { steps: boolean[]; active?: b
   return (
     <div aria-hidden="true" className="flex gap-1 -skew-x-12 mx-0.5">
       {steps.map((done, i) => (
-        <span key={i} className={`flex-1 h-1.5 rounded-[1px] ${done ? active ? "bg-school-yellow" : "bg-flash-green" : "bg-white/20"}`} />
+        <span key={i} className={`flex-1 h-1.5 rounded-[1px] ${done ? active ? "bg-race-action" : "bg-flash-green" : "bg-white/20"}`} />
       ))}
     </div>
   );

@@ -34,7 +34,7 @@ const TOUCH_KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'Backspace', '0
 function FlashcardHeading({ cleared }: { cleared: number }) {
   return (
     <div className="shrink-0 pb-4">
-      <p className="school-label text-school-yellow mb-1">Driving School / Sector 01</p>
+      <p className="school-label text-race-label mb-1">Driving School / Sector 01</p>
       <h1 className="school-title mb-3">Flashcards</h1>
       <div className="school-label flex justify-between mb-2">
         <span>Stages</span><span>{cleared} / {DRIVING_SCHOOL_STAGES.length} cleared</span>
@@ -252,7 +252,7 @@ export default function DrivingSchool() {
   if (screen === 'cleared' && stage) {
     const nextStage = DRIVING_SCHOOL_STAGES.find(s => s.id === stage.id + 1);
     const perfect = purpleCount === CARDS_PER_STAGE;
-    const primaryAction = "flex items-center justify-center gap-3 w-full h-14 rounded-xl bg-school-yellow text-school-ink font-bold uppercase tracking-wider active:scale-[0.98] web-hover-brighten";
+    const primaryAction = "flex items-center justify-center gap-3 w-full h-14 rounded-xl bg-race-action text-school-ink font-bold uppercase tracking-wider active:scale-[0.98] web-hover-darken";
 
     return (
       <SchoolLayout solidBackground>
@@ -334,7 +334,7 @@ export default function DrivingSchool() {
         <div className="flex flex-1 min-h-0 flex-col px-4 pb-[clamp(8px,calc(var(--stage-h)*0.03),36px)] font-bold tabular-nums select-none" data-testid="driving-school-pane">
           <div className="w-full max-w-[53rem] mx-auto grid gap-2 shrink-0">
             <div className="school-label flex justify-between">
-              <h1 className="text-school-yellow">Stage {String(stage.id).padStart(2, '0')}</h1>
+              <h1 className="text-white">Stage {String(stage.id).padStart(2, '0')}</h1>
               <span data-testid="flashcard-counter">Card {queuePos + 1} / {queue.length}</span>
             </div>
             <SchoolProgress active steps={queue.map((_, i) => i < queuePos)} />
@@ -353,7 +353,7 @@ export default function DrivingSchool() {
                 <div
                   className={cn(
                     "min-w-[2em] h-[1.14em] text-center text-[min(8rem,23cqh,16cqw)] leading-none border-b-[0.055em]",
-                    grading || showRadio ? "border-current" : "border-school-yellow",
+                    grading || showRadio ? "border-current" : "border-race-label",
                   )}
                   data-testid="flashcard-answer"
                 >
@@ -443,7 +443,7 @@ export default function DrivingSchool() {
                   onClick={() => startStage(s)}
                   className={cn(
                     "flex items-center gap-3 sm:gap-5 px-3 sm:px-4 w-full min-h-[clamp(52px,calc(var(--stage-h)*0.075),68px)] text-left font-semibold rounded-xl focus-visible:outline-offset-[-3px]",
-                    current ? "bg-school-yellow text-school-ink web-hover-brighten"
+                    current ? "bg-race-action text-school-ink web-hover-darken"
                       : cleared ? "bg-school-panel web-hover-brighten" : "bg-school-panel text-white/65 cursor-not-allowed",
                     unlocked && "active:scale-[0.99]",
                   )}

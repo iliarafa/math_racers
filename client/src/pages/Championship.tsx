@@ -151,7 +151,7 @@ export default function Championship() {
             <RegionalCups summary={summary} trophies={state.trophies} onSelect={click} />
           </Tabs.Content>
           <footer>
-            <Link href="/map" className="champ-map web-hover-brighten" data-testid="championship-map" onClick={click}>
+            <Link href="/map" className="champ-map web-hover-darken" data-testid="championship-map" onClick={click}>
               <MapIcon size={20} /> Season Map
             </Link>
             <Scoring summary={summary} />

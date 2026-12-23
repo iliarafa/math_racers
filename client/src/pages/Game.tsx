@@ -1998,6 +1998,7 @@ export default function Game() {
           leaderboardHref={leaderboardHref}
           rows={rows}
           start={{
+            startsRace: true,
             label: isGrandPrix ? `Start ${phase.label.toLowerCase()}` : isQuickRace ? 'Start race' : 'Go to track',
             laps: isGrandPrix ? raceLength : undefined,
             onStart: handleStartRace,
@@ -2065,7 +2066,7 @@ export default function Game() {
 
     const raceAgain: FinishAction = {
       id: 'race-again', label: 'Race Again', icon: RotateCcw, primary: true,
-      onSelect: restartRace, testId: 'button-race-again',
+      startsRace: isDaily, onSelect: restartRace, testId: 'button-race-again',
     };
     const leaderboard: FinishAction = {
       id: 'leaderboard', label: 'Leaderboard', href: leaderboardHref, testId: 'button-leaderboard',
@@ -2166,7 +2167,7 @@ export default function Game() {
             <input type="text" aria-label="Driver name" autoFocus maxLength={20} placeholder="Your name"
               value={nameInput} onChange={e => setNameInput(e.target.value.slice(0, 20))}
               onKeyDown={e => { if (e.key === 'Enter') submitName(); }}
-              className="mt-4 w-full rounded-xl bg-school-navy p-3 text-center text-lg text-white placeholder:text-[#a9b4c7] focus:outline-school-yellow" />
+              className="mt-4 w-full rounded-xl bg-school-navy p-3 text-center text-lg text-white placeholder:text-[#a9b4c7] focus:outline-race-red" />
           </RaceNotice>
         )}
 

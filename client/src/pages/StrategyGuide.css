@@ -33,7 +33,7 @@
   margin: 0;
 }
 .strategy-operation, .strategy-dialog h2 {
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
   font-size: clamp(11px, 3.4cqw, 13px);
   font-weight: 700;
   text-transform: uppercase;
@@ -77,7 +77,7 @@
 }
 .strategy-equation span { color: var(--muted-tower); font-size: .8em; }
 .strategy-equation strong { color: var(--mint-tower); }
-.strategy-equation strong[data-hidden=true] { color: var(--color-school-yellow); }
+.strategy-equation strong[data-hidden=true] { color: white; }
 .strategy-matrix {
   display: grid;
   grid-template: repeat(10, 1fr) / repeat(10, 1fr);
@@ -92,8 +92,8 @@
 .strategy-matrix > * { display: grid; place-items: center; border-radius: 5px; }
 .strategy-matrix button { color: #dfe7f2; background: var(--strategy-plate); font-weight: 600; }
 .strategy-matrix [data-cross=true] { background: #233952; color: white; font-weight: 700; }
-.strategy-matrix [data-axis=true] { background: #37311d; color: var(--color-school-yellow); }
-.strategy-matrix [data-active=true] { background: var(--color-school-yellow); color: var(--color-school-ink); font-weight: 800; }
+.strategy-matrix [data-axis=true] { background: #31445e; color: white; }
+.strategy-matrix [data-active=true] { background: var(--color-race-selected); color: white; font-weight: 800; }
 
 .strategy-more, .strategy-examples button, .strategy-picks button {
   display: flex;
@@ -105,7 +105,7 @@
   font-weight: 700;
 }
 .strategy-more { margin-top: var(--strategy-gap); padding: 0 15px; min-height: 52px; font-size: 16px; }
-.strategy-more svg:first-child { color: var(--color-school-yellow); }
+.strategy-more svg:first-child { color: white; }
 .strategy-more svg:last-child { margin-left: auto; color: var(--muted-tower); }
 .strategy-intro { text-align: center; margin: clamp(16px, 5cqh, 34px) 0 var(--strategy-gap); }
 .strategy-intro h2 { font-weight: 800; font-size: clamp(19px, 6cqw, 23px); }
@@ -116,7 +116,7 @@
 .strategy-examples :is(span, svg) { color: var(--muted-tower); }
 .strategy-picks { display: flex; gap: 6px; }
 .strategy-picks button { flex: 1; justify-content: center; color: var(--muted-tower); font-size: 17px; }
-.strategy-picks button[aria-pressed=true] { color: var(--color-school-yellow); box-shadow: inset 0 0 0 2px; }
+.strategy-picks button[aria-pressed=true] { background: var(--color-race-selected); color: white; }
 .strategy-facts, .strategy-pairs { flex: 1; display: grid; align-content: center; padding-top: 8px; }
 .strategy-facts { gap: clamp(10px, 3cqh, 22px); }
 .strategy-facts .strategy-equation { font-size: clamp(21px, 7cqw, 28px); }
@@ -136,10 +136,11 @@
 .strategy-bond i + i { background: var(--strategy-blue); }
 .strategy-bond span:last-child { color: var(--strategy-blue); }
 @media (hover: hover) {
-  .strategy :is(.strategy-more, .strategy-pairs button, .strategy-examples button, .strategy-picks button, [role=tab][data-state=inactive]):hover {
+  .strategy :is(.strategy-more, .strategy-pairs button, .strategy-examples button, .strategy-picks button[aria-pressed=false], [role=tab][data-state=inactive]):hover {
     background: #233952;
   }
   .strategy-dialog button:enabled:hover { filter: brightness(1.12); }
+  .strategy-dialog .strategy-primary:enabled:hover { filter: brightness(.95); }
 }
 
 /* The walkthrough lives in a portal outside the Timing Tower. */
@@ -178,8 +179,8 @@
 }
 .strategy-jumps { width: 100%; height: 78px; font-size: 14px; font-weight: 700; }
 .strategy-dots { display: grid; gap: 4px; justify-self: center; }
-.strategy-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--mint-tower); }
-.strategy-dots i[data-gold=true] { background: var(--color-school-yellow); }
+.strategy-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--strategy-blue); }
+.strategy-dots i[data-highlight=true] { background: var(--color-race-red); }
 .strategy-steps {
   display: grid;
   align-content: start;
@@ -205,8 +206,8 @@
 }
 .strategy-steps p { font-size: 14px; color: var(--muted-tower); line-height: 1.32; }
 .strategy-steps strong { font-size: clamp(17px, 6cqw, 21px); line-height: 1.25; }
-.strategy-steps [aria-current=step] > span { background: var(--color-school-yellow); color: var(--color-school-ink); }
-.strategy-steps [aria-current=step][data-final=true] > span { background: var(--mint-tower); }
+.strategy-steps [aria-current=step] > span { background: var(--color-race-selected); color: white; }
+.strategy-steps [aria-current=step][data-final=true] > span { background: var(--mint-tower); color: var(--color-school-ink); }
 .strategy-steps [aria-current=step][data-final=true] strong { color: var(--mint-tower); }
 .strategy-actions { display: flex; gap: 10px; }
 .strategy-actions > button, .strategy-primary {
@@ -223,7 +224,7 @@
 }
 .strategy-actions > :first-child { background: var(--color-school-panel); width: 48px; }
 .strategy-actions > :disabled { opacity: .45; }
-.strategy-primary { flex: 1; background: var(--color-school-yellow); color: var(--color-school-ink); }
+.strategy-primary { flex: 1; background: var(--color-race-action); color: var(--color-school-ink); }
 
 /* Keep the reference visible beside the controls on short, wide screens. */
 @container (min-width: 480px) and (max-height: 500px) {

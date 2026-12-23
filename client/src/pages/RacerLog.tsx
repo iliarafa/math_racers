@@ -212,7 +212,7 @@ export default function RacerLog() {
             )}
 
           {detail ? (
-            <button type="button" className="log-return web-hover-brighten" onClick={back}>
+            <button type="button" className="log-return web-hover-darken" onClick={back}>
               <ChevronLeft size={19} /> {backLabel}
             </button>
           ) : (

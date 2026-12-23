@@ -32,7 +32,7 @@
 }
 .championship header button { margin-right: 0; }
 .champ-season {
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
   font-weight: 700;
   font-size: clamp(11px, 3.5cqw, 14px);
   letter-spacing: .12em;
@@ -105,7 +105,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .035em;
-  background: var(--color-school-yellow);
+  background: var(--color-race-action);
   color: var(--color-school-ink);
 }
 .champ-info { width: 52px; color: var(--muted-tower); background: var(--color-school-panel); }

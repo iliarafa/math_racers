@@ -40,7 +40,7 @@
   justify-content: center;
   align-items: center;
   gap: 9px;
-  color: var(--color-school-yellow);
+  color: var(--color-race-label);
   font-weight: 700;
   font-size: clamp(11px, 3.65cqw, 13px);
   letter-spacing: .125em;
@@ -68,7 +68,7 @@
   width: 100%;
   margin: clamp(18px, 4.9cqh, 30px) auto 0;
   min-height: 56px;
-  background: var(--color-school-yellow);
+  background: var(--color-race-go);
   color: var(--color-school-ink);
   border-radius: 14px;
   font-weight: 800;

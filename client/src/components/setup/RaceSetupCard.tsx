@@ -12,12 +12,6 @@ import type { SetupRowSpec } from './SetupRow';
 
 export type { SetupOption, SetupRowSpec } from './SetupRow';
 
-const TONE_COLORS = {
-  green: '#16a34a',
-  amber: '#f59e0b',
-  red: '#dc2626',
-} as const;
-
 export interface RaceSetupCardProps {
   screen?: { backLabel: string; backTestId?: string; video?: string } & (
     { backHref: string } | { onBack: () => void }
@@ -35,7 +29,7 @@ export interface RaceSetupCardProps {
   invertMap?: boolean;
   rows: SetupRowSpec[];
   readouts?: { label: string; value: string }[];
-  start: { label: string; laps?: number; tone?: keyof typeof TONE_COLORS; onStart: () => void; disabled?: boolean; testId?: string };
+  start: { label: string; laps?: number; startsRace: boolean; onStart: () => void; disabled?: boolean; testId?: string };
   onBack?: () => void;
   leaderboardHref?: string;
   helpText?: string;
@@ -57,7 +51,7 @@ function SetupSheet({ trigger, title, testId, children }: {
         <Dialog.Content className="setup-sheet" data-testid={testId} aria-describedby={undefined}>
           <Dialog.Title>{title}</Dialog.Title>
           <div className="setup-options">{children}</div>
-          <Dialog.Close className="setup-dismiss web-hover-brighten">Back to setup</Dialog.Close>
+          <Dialog.Close className="setup-dismiss web-hover-darken">Back to setup</Dialog.Close>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -223,8 +217,10 @@ export function RaceSetupCard({
           disabled={start.disabled}
           whileTap={!start.disabled ? { scale: 0.98 } : undefined}
           onClick={() => { click(); start.onStart(); }}
-          className="setup-start flex items-center justify-center gap-3 mt-2 min-h-[54px] rounded-xl font-bold text-base md:text-lg uppercase tracking-wider web-hover-brighten disabled:opacity-40 disabled:cursor-not-allowed"
-          style={{ backgroundColor: start.disabled ? '#999999' : start.tone && TONE_COLORS[start.tone] }}
+          className={cn(
+            "setup-start flex items-center justify-center gap-3 mt-2 min-h-[54px] rounded-xl font-bold text-base md:text-lg uppercase tracking-wider text-school-ink web-hover-darken disabled:opacity-40 disabled:cursor-not-allowed",
+            start.startsRace && !start.disabled ? "bg-race-go" : "bg-race-action",
+          )}
           data-testid={start.testId ?? "button-start-race"}
         >
           {screen ? <StartFlag /> : (

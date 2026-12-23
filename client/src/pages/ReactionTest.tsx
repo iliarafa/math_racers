@@ -161,7 +161,7 @@ export default function ReactionTest() {
       <main className="flex-1 overflow-y-auto px-4">
         <div className="reaction-grid max-w-lg mx-auto pt-4 pb-6">
           <div className="reaction-heading">
-            <p className="school-label text-school-yellow mb-1">Driving School / Sector 02</p>
+            <p className="school-label text-race-label mb-1">Driving School / Sector 02</p>
             <h1 className="school-title mb-3">Reaction Test</h1>
             <div className="school-label flex justify-between">
               <span>Licence target</span><span>Under {target} s</span>
@@ -174,7 +174,7 @@ export default function ReactionTest() {
             <div role="status" className="flex flex-col items-center justify-center h-28 mb-3">
               {reactionTime !== null ? (
                 <>
-                  <span className={cn("school-label", passed ? "text-flash-green" : "text-school-yellow")}>
+                  <span className={cn("school-label", passed ? "text-flash-green" : "text-race-yellow")}>
                     {passed ? "✓ Sector passed" : "Target missed"}
                   </span>
                   <strong className="text-5xl tabular-nums my-1">{reactionTime.toFixed(3)} s</strong>
@@ -195,7 +195,7 @@ export default function ReactionTest() {
               onClick={finished ? resetGame : handleLaunch}
               className={cn(
                 "w-full h-16 rounded-xl font-bold text-xl uppercase flex items-center justify-center gap-2 text-school-ink active:scale-[0.98]",
-                gameState === 'go' ? "bg-flash-green" : "bg-school-yellow"
+                gameState === 'go' ? "bg-race-go" : "bg-race-action"
               )}
               data-testid="button-launch"
             >

@@ -94,20 +94,20 @@ export default function FirstLap() {
   if (finished) {
     const won = lap.player.length === FIRST_LAP_TARGET;
     return (
-      <div className="[--color-school-yellow:#f5f7fb]">
+      <>
         {controls}
         <RaceNotice label="First Lap · Demo" title={won ? "You win!" : "Bot wins"} actions={<>
           <Link href="/hub" replace className="notice-primary" data-testid="button-start">
             <StartFlag /> Enter Paddock
           </Link>
-          <button type="button" className="notice-secondary" onClick={replay}>
+          <button type="button" className="notice-secondary notice-go web-hover-brighten" onClick={replay}>
             <RotateCcw size={18} aria-hidden /> Race again
           </button>
         </>}>
           <p>You {lap.player.length} – {lap.bot.length} Bot</p>
           {!won && <p>Last answer · {question.display} = {question.answer}</p>}
         </RaceNotice>
-      </div>
+      </>
     );
   }
 
@@ -136,7 +136,7 @@ export default function FirstLap() {
       level={firstAnswer ? (desktop ? "Type answer · Press Enter" : "Type answer · Tap ✓") : undefined}
     >
       {paused && (
-        <div className="[--color-school-yellow:#f5f7fb]">
+        <>
           {controls}
           <RaceNotice variant="panel" label="First Lap · Demo" title="Paused" actions={<>
             <button type="button" onClick={() => setPaused(false)} className="notice-primary" data-testid="button-resume">
@@ -146,7 +146,7 @@ export default function FirstLap() {
           </>}>
             <p>Three correct answers win. Each miss moves the bot.</p>
           </RaceNotice>
-        </div>
+        </>
       )}
     </RaceScreen>
   );
