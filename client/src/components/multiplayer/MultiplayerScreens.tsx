@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, Copy, Flag, LogIn, Pencil, SlidersHorizontal, WifiOff } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Check, ChevronLeft, ChevronRight, Copy, Flag, LogIn, Radar, SlidersHorizontal, WifiOff } from "lucide-react";
 import { RaceNotice } from "@/components/RaceNotice";
 import { RaceSetupCard, type SetupRowSpec } from "@/components/setup/RaceSetupCard";
 import { levelRow, operationRow } from "@/components/setup/setupRows";
@@ -8,7 +8,7 @@ import { DRIVERS, getRaceLength, type Circuit } from "@/lib/gameLogic";
 import { useStrayTapGuard } from "@/hooks/use-stray-tap-guard";
 import { formatRaceTime } from "@/lib/raceReport";
 import { multiplayerResults } from "@/lib/multiplayerResults";
-import { DNF_TIME, type MultiplayerResult, type MultiplayerSetup } from "@shared/multiplayer";
+import { CODE_LENGTH, DNF_TIME, type MultiplayerResult, type MultiplayerSetup } from "@shared/multiplayer";
 import logo from "@assets/logo-white.svg";
 import trackVideo from "@assets/choose_TRACK.mp4";
 import { DuelHelmets } from "./DuelHelmets";
@@ -70,46 +70,53 @@ export function ConfirmLeaveRace({ onStay, onLeave }: { onStay: () => void; onLe
   );
 }
 
-export function MultiplayerEntrance({ name, onName, onChoose, onBack }: {
-  name: string;
-  onName: (name: string) => void;
-  onChoose: (mode: "create" | "join") => void;
+export function MultiplayerEntrance({ service, onRetry, onChoose, onBack, error }: {
+  service: "checking" | "offline" | "private" | "matching";
+  onRetry: () => void;
+  onChoose: (mode: "create" | "join" | "find") => void;
   onBack: () => void;
+  error: string;
 }) {
-  const field = useRef<HTMLInputElement>(null);
-  const [invalid, setInvalid] = useState(false);
-  const choose = (mode: "create" | "join") => {
-    if (name.trim()) return onChoose(mode);
-    setInvalid(true);
-    field.current?.focus();
-  };
   return (
     <Frame onBack={onBack} backLabel="Back to Paddock" backId="button-back-home">
       <div className="duel-layout duel-entry">
         <div className="duel-hero">
-          <p className="duel-caption">Head to head · LAN</p>
+          <p className="duel-caption">Head to head</p>
           <h1>Multiplayer</h1>
           <DuelHelmets />
         </div>
         <div className="duel-options">
-          <label className="duel-name">
-            <span>Driver name</span>
-            <input ref={field} value={name} onChange={e => { onName(e.target.value); setInvalid(false); }}
-              maxLength={20} placeholder="Your name" data-testid="input-driver-name" autoComplete="off"
-              onKeyDown={e => { if (e.key === "Enter") field.current?.blur(); }}
-              aria-invalid={invalid} spellCheck={false} />
-            <Pencil size={16} aria-hidden />
-          </label>
-          <Notice error={invalid ? "Enter your driver name." : ""} />
-          <button type="button" className="duel-route duel-primary" onClick={() => choose("create")} data-testid="button-host-session">
-            <Flag aria-hidden /><span>Host a race<small>Pick a track, get a code</small></span><ChevronRight size={18} aria-hidden />
-          </button>
-          <button type="button" className="duel-route" onClick={() => choose("join")} data-testid="button-join-existing">
-            <LogIn aria-hidden /><span>Join a race<small>Enter a room code</small></span><ChevronRight size={18} aria-hidden />
-          </button>
+          <Notice error={error} />
+          {service === "checking" ? <p role="status">Connecting to race control…</p>
+            : service === "offline" ? <>
+              <p role="alert">Multiplayer is unavailable right now.</p>
+              <button type="button" className="duel-action duel-primary" onClick={onRetry}>Try again</button>
+            </> : <>
+              {service === "matching" && (
+                <button type="button" className="duel-route duel-primary" onClick={() => onChoose("find")} data-testid="button-find-rival">
+                  <Radar aria-hidden /><span>Find a rival<small>Addition · 20 laps</small></span><ChevronRight size={18} aria-hidden />
+                </button>
+              )}
+              <button type="button" className={service === "private" ? "duel-route duel-primary" : "duel-route"}
+                onClick={() => onChoose("create")} data-testid="button-host-session">
+                <Flag aria-hidden /><span>Host a race<small>Share a private room code</small></span><ChevronRight size={18} aria-hidden />
+              </button>
+              <button type="button" className="duel-route" onClick={() => onChoose("join")} data-testid="button-join-existing">
+                <LogIn aria-hidden /><span>Join a race<small>Enter a friend’s code</small></span><ChevronRight size={18} aria-hidden />
+              </button>
+            </>}
         </div>
       </div>
     </Frame>
+  );
+}
+
+export function RivalSearch({ onCancel }: { onCancel: () => void }) {
+  return (
+    <RaceNotice label="Multiplayer" title="Finding a rival" testId="rival-search"
+      actions={<button type="button" className="notice-primary" onClick={onCancel}>Cancel search</button>}>
+      <p role="status">Looking for a driver near your level. The lights start when you match.</p>
+    </RaceNotice>
   );
 }
 
@@ -118,7 +125,7 @@ export function JoinRace({ onJoin, onBack, error, busy }: ScreenProps & { onJoin
   const [submitted, setSubmitted] = useState("");
   const [cursor, setCursor] = useState(0);
   const updateCode = (value: string) => {
-    const next = value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+    const next = value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, CODE_LENGTH);
     setCode(next);
     setCursor(next.length);
   };
@@ -126,7 +133,7 @@ export function JoinRace({ onJoin, onBack, error, busy }: ScreenProps & { onJoin
     <Frame onBack={onBack} backLabel="Back to Multiplayer" backId="button-back-join">
       <form className="duel-layout duel-entry" onSubmit={e => {
         e.preventDefault();
-        if (code.length !== 4 || busy) return;
+        if (code.length !== CODE_LENGTH || busy) return;
         setSubmitted(code);
         onJoin(code);
       }}>
@@ -138,13 +145,13 @@ export function JoinRace({ onJoin, onBack, error, busy }: ScreenProps & { onJoin
         <div className="duel-options">
           <label className="duel-caption" htmlFor="room-code">Room code</label>
           <div className="duel-slots">
-            {[0, 1, 2, 3].map(index => (
+            {Array.from({ length: CODE_LENGTH }, (_, index) => (
               <span key={index} aria-hidden data-active={index === cursor}>{code[index]}</span>
             ))}
-            <input id="room-code" data-testid="input-room-code" autoCapitalize="characters" maxLength={4}
+            <input id="room-code" data-testid="input-room-code" autoCapitalize="characters" maxLength={CODE_LENGTH}
               autoComplete="off" spellCheck={false} disabled={busy} value={code}
               onSelect={e => setCursor(e.currentTarget.selectionStart ?? 0)}
-              onFocus={e => { if (code.length === 4) e.currentTarget.select(); }}
+              onFocus={e => { if (code.length === CODE_LENGTH) e.currentTarget.select(); }}
               onChange={e => updateCode(e.target.value)}
               onPaste={e => {
                 e.preventDefault();
@@ -152,7 +159,7 @@ export function JoinRace({ onJoin, onBack, error, busy }: ScreenProps & { onJoin
               }} />
           </div>
           <Notice error={code === submitted ? error : ""} testId="text-error-join" />
-          <button className="duel-action duel-primary" disabled={busy || code.length !== 4} data-testid="button-join-room">
+          <button className="duel-action duel-primary" disabled={busy || code.length !== CODE_LENGTH} data-testid="button-join-room">
             {busy ? "Joining…" : "Join race"}
           </button>
         </div>
@@ -332,7 +339,7 @@ export function MultiplayerResults({ result, playerId, host, opponent, circuit, 
           {(!standings || !standings.rows.some(row => !row.mine && row.time === DNF_TIME)) && <Notice error={error} />}
           {standings && !error && (
             <button className="duel-action duel-primary" disabled={busy} onClick={() => { if (armed()) onAgain(); }}
-              data-testid="button-race-again">Race again</button>
+              data-testid="button-race-again">{busy ? "Waiting for rival…" : "Race again"}</button>
           )}
           <button className={standings && error ? "duel-action duel-primary" : "duel-minor"} onClick={leave}>Leave room</button>
         </div>

@@ -163,7 +163,8 @@ export const rules: Record<Topic, Rule> = {
     question: "How do we race together?",
     steps: [
       ["Set the rules", "The host picks the circuit, maths, adaptive or fixed level and power-ups. Both drivers get the same questions."],
-      ["Share the room code", "Create a room and share the four-character code with a friend. They enter it to join your race."],
+      ["Share the room code", "Give your friend the six-character code. Both drivers get temporary racing names."],
+      ["Find a rival", "When available, match with a driver near your level for 20 laps of addition. The lights start automatically."],
       ["Ready up", "The guest taps Ready before the host starts. Changing the setup clears Ready."],
       ["Decide the winner", "Leaving early counts as a DNF. If both drivers finish, fewer mistakes wins. Time breaks a tie."],
     ],

@@ -18,7 +18,7 @@
 }
 .duel-layout > div { min-width: 0; container-type: inline-size; }
 .duel-screen p { color: var(--duel-muted); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-.duel-screen .duel-caption, .duel-name span {
+.duel-screen .duel-caption {
   font-size: clamp(11px, 3.5cqw, 13px);
   color: var(--color-school-yellow);
   text-transform: uppercase;
@@ -66,42 +66,21 @@
   transform: skew(-22deg) translateX(-4cqw);
 }
 .duel-options { display: flex; flex-direction: column; gap: 10px; }
-.duel-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--duel-raised);
-  min-height: 52px;
-  padding: 6px 14px;
-  border-radius: 14px;
-  margin-bottom: 10px;
-}
-.duel-name span, .duel-name svg { color: var(--duel-muted); letter-spacing: .07em; }
-.duel-name input {
-  min-width: 0;
-  flex: 1;
-  font-size: 16px;
-  text-align: right;
-  font-weight: 700;
-  caret-color: var(--color-school-yellow);
-  outline: none;
-}
-.duel-name:focus-within { box-shadow: inset 0 0 0 2px var(--color-school-yellow); }
 .duel-slots {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   margin: 0 auto 8px;
   width: min(100%, 282px);
   gap: 8px;
 }
 .duel-slots span {
-  aspect-ratio: 1 / 1.1;
+  min-width: 0; min-height: 48px;
   display: grid;
   place-items: center;
   background: var(--duel-surface);
   border-radius: 14px;
-  font-size: 32px;
+  font-size: clamp(20px, 8cqw, 28px);
   font-weight: 700;
 }
 .duel-slots input { position: absolute; inset: 0; width: 100%; font-size: 16px; opacity: 0; }
@@ -157,7 +136,7 @@
 .duel-code { position: relative; width: fit-content; margin: 2px auto 4px; }
 .duel-code h1 {
   margin: 0;
-  font-size: min(15cqw, 58px);
+  font-size: min(12cqw, 48px);
   letter-spacing: .11em;
   transform: translateX(.055em);
   user-select: text;
@@ -228,8 +207,7 @@
   .duel-layout { width: min(100%, 800px); grid-template-columns: minmax(0, 1fr) minmax(228px, 1fr); gap: 4%; }
   .duel-helmets { margin-top: 10px; width: min(100%, 115cqh); }
   .duel-route { min-height: 66px; padding-block: 6px; }
-  .duel-name { margin-bottom: 4px; min-height: 46px; }
-  .duel-code h1 { font-size: min(14cqw, 18cqh); }
+  .duel-code h1 { font-size: min(11cqw, 18cqh); }
   .duel-brief h2 { font-size: min(7cqw, 24px); }
   .duel-brief p { font-size: 12px; }
   .duel-brief img { height: min(26cqh, 110px); }

@@ -6,12 +6,13 @@ import { DnfReport } from "@/components/finish/DnfReport";
 import { RaceScreen } from "@/components/race/RaceScreen";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
 import { announceRewards } from "@/lib/announceRewards";
-import { ConfirmLeaveRace, ConnectionLost, HostSetup, JoinRace, MultiplayerEntrance, MultiplayerLobby, MultiplayerResults } from "@/components/multiplayer/MultiplayerScreens";
-import { DNF_TIME, ROOM_TIMEOUT_MS, type MultiplayerResult, type MultiplayerSetup } from "@shared/multiplayer";
+import { RivalSearch, ConfirmLeaveRace, ConnectionLost, HostSetup, JoinRace, MultiplayerEntrance, MultiplayerLobby, MultiplayerResults } from "@/components/multiplayer/MultiplayerScreens";
+import { DNF_TIME, type MultiplayerEvent, type MultiplayerSetup, type RaceState, type RoomState } from "@shared/multiplayer";
+import { RACE_LENGTH } from "@shared/raceRules";
+import { useMultiplayer } from "@/hooks/use-multiplayer";
+import { matchRating, recordMatch } from "@/lib/multiplayerOnline";
 import {
-  useGameState, generateQuestion, type Question, CIRCUITS, DRIVERS, type Driver, getRaceLength,
-  calculateEnergyHarvest, getAeroZones, getCurrentAeroZone, getHarderDifficulty, POSITION_POINTS,
-  type Difficulty, loadDifficultyMode, loadLockedDifficulty, newPlayerId, parseDifficulty,
+  useGameState, CIRCUITS, DRIVERS, getRaceLength, POSITION_POINTS, loadDifficultyMode, loadLockedDifficulty,
 } from "@/lib/gameLogic";
 import { CIRCUIT_MENU_ART, MENU_CIRCUITS } from "@/lib/circuitMenuArt";
 import { featuredWeekend } from "@/lib/grandPrixWeekends";
@@ -51,1082 +52,230 @@ const playBeep = (frequency: number = 800, duration: number = 150) => {
   }
 };
 
-type GameStatus = "lobby" | "waiting" | "editing" | "classified" | "countdown" | "racing" | "finished";
-
-const KARTING_DRIVER = DRIVERS.find(d => d.id === 'karting') ?? DRIVERS[0];
+type Feedback = { question: string; correct: boolean; penalty: number };
+type LiveRace = RaceState & { received: number };
 
 export default function Multiplayer() {
   const { state, addCoins, addCareerPoints, touchDailyStreak } = useGameState();
-  const [, setLocation] = useLocation();
-  
-  // Lobby state
-  const [mode, setMode] = useState<"menu" | "create" | "join">("menu");
-  const [playerName, setPlayerName] = useState(() => state.playerName.slice(0, 20));
-  const [roomCode, setRoomCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  // Room state
-  const [isHost, setIsHost] = useState(false);
-  const [opponentName, setOpponentName] = useState("");
-  const [roomReady, setRoomReady] = useState(false);
-  const [connectionLost, setConnectionLost] = useState(false);
-  const [opponentDisconnected, setOpponentDisconnected] = useState(false);
-  const [opponentDnf, setOpponentDnf] = useState(false);
-  const [confirmingLeave, setConfirmingLeave] = useState(false);
-  
-  // Game state
-  const [gameStatus, setGameStatus] = useState<GameStatus>("lobby");
-  const isDesktop = useLayoutMode() === 'desktop';
-  const [initialSetup] = useState<MultiplayerSetup>(() => {
-    const circuitId = featuredWeekend().circuitId;
-    const circuit = MENU_CIRCUITS.find(c => c.id === circuitId) ?? MENU_CIRCUITS[0];
+  const [, navigate] = useLocation();
+  const desktop = useLayoutMode() === "desktop";
+  const [mode, setMode] = useState<"menu" | "create" | "join" | "editing">("menu");
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [race, setRace] = useState<LiveRace | null>(null);
+  const [lit, setLit] = useState(0);
+  const [now, setNow] = useState(0);
+  const [answer, setAnswer] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [message, setMessage] = useState("");
+  const feedbackTimer = useRef<number | undefined>(undefined);
+  const gradedQuestion = useRef("");
+  const settled = useRef(false);
+  const [initial] = useState<MultiplayerSetup>(() => {
+    const circuit = MENU_CIRCUITS.find(c => c.id === featuredWeekend().circuitId) ?? MENU_CIRCUITS[0];
     return {
       circuitId: circuit.id, operation: "Addition", powerUpsEnabled: false,
       difficultyMode: loadDifficultyMode(), lockedDifficulty: loadLockedDifficulty(),
       raceLength: getRaceLength(circuit.id, state.simMode),
     };
   });
-  const [setup, setSetup] = useState(initialSetup);
-  const { operation: selectedOperation, difficultyMode, powerUpsEnabled, raceLength } = setup;
-  const selectedCircuit = CIRCUITS.find(c => c.id === setup.circuitId) ?? MENU_CIRCUITS[0];
 
-  const [selectedDriver, setSelectedDriver] = useState<Driver | null>(KARTING_DRIVER);
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [answer, setAnswer] = useState("");
-  const [feedback, setFeedback] = useState<"idle" | "correct" | "incorrect">("idle");
-  const [progress, setProgress] = useState(0);
-  const [mistakes, setMistakes] = useState(0);
-  const [opponentProgress, setOpponentProgress] = useState(0);
-  const [opponentMistakes, setOpponentMistakes] = useState(0);
-  const [opponentSectorColors, setOpponentSectorColors] = useState<string[]>([]);
-  const [countdownValue, setCountdownValue] = useState(5);
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const sectorBestTimesRef = useRef<Array<{ bestTime: number; holder: 'host' | 'guest' } | null>>([]);
-  const [questionAttempts, setQuestionAttempts] = useState(0);
-  const [lapResults, setLapResults] = useState<Array<{
-    result: 'correct' | 'incorrect';
-    speed: 'fast' | 'normal' | 'slow';
-    sectorColor: 'green' | 'purple' | 'yellow' | 'red';
-    responseTime: number;
-    isBonus?: boolean;
-  }>>([]);
-  const [raceResult, setRaceResult] = useState<MultiplayerResult | null>(null);
-
-  // Server-authoritative dynamic difficulty display (HUD only, no client bank)
-  const [dynamicDifficultyDisplay, setDynamicDifficultyDisplay] = useState<Difficulty>('beginner');
-  const [guestReady, setGuestReady] = useState(false);
-  const difficultyLabel = DRIVERS.find(d => d.difficulty === dynamicDifficultyDisplay)?.label ?? "Karting";
-
-
-  // Power-ups state
-  const [overtakeEnergy, setOvertakeEnergy] = useState(0);
-  const [overtakeActive, setOvertakeActive] = useState(false);
-  const [overtakeEndTime, setOvertakeEndTime] = useState<number | null>(null);
-  const [overtakeStartEnergy, setOvertakeStartEnergy] = useState(0);
-  const [aeroZones, setAeroZones] = useState<number[]>([]);
-  const [aeroUsedZones, setAeroUsedZones] = useState<Set<number>>(new Set());
-  const [aeroActive, setAeroActive] = useState(false);
-  const [opponentEnergy, setOpponentEnergy] = useState(0);
-  const [overtakeQuestion, setOvertakeQuestion] = useState<Question | null>(null);
-
-  // UI feedback states (matching single-player)
-  const [showPenaltyText, setShowPenaltyText] = useState<string | null>(null);
-  const [showBoostMessage, setShowBoostMessage] = useState<string | null>(null);
-  const [showAeroMessage, setShowAeroMessage] = useState<string | null>(null);
-
-  const wsRef = useRef<WebSocket | null>(null);
-  const connectionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const roomRequest = useRef<AbortController | null>(null);
-  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
-  // LAN guests may load over plain HTTP, where randomUUID is unavailable.
-  const [playerId] = useState(newPlayerId);
-  const raceStartTimeRef = useRef<number | null>(null);
-  const questionStartTimeRef = useRef<number>(Date.now());
-  const isHostRef = useRef<boolean>(false);
-  const penaltyTimeRef = useRef<number>(0);
-  const soundEnabledRef = useRef(state.soundEnabled);
-  const prevCountdownRef = useRef<number | null>(null);
-
-  // Safe setTimeout that auto-cleans on unmount
-  const safeTimeout = useCallback((fn: () => void, ms: number) => {
-    const id = setTimeout(() => {
-      timersRef.current.delete(id);
-      fn();
-    }, ms);
-    timersRef.current.add(id);
-    return id;
+  const resetRace = useCallback(() => {
+    clearTimeout(feedbackTimer.current);
+    setRace(null);
+    setLit(0);
+    setSubmitted(false);
+    setFeedback(null);
+    setConfirming(false);
+    setAnswer("");
+    settled.current = false;
   }, []);
 
-  const racing = !connectionLost && (gameStatus === "racing" || gameStatus === "countdown");
-  const canLeaveRace = racing && (gameStatus === "countdown" || progress < raceLength);
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent("racingStateChange", { detail: { racing, hideSoundToggle: confirmingLeave } }));
-    return () => {
-      if (racing) window.dispatchEvent(new CustomEvent("racingStateChange", { detail: { racing: false } }));
-    };
-  }, [racing, confirmingLeave]);
-
-  useEffect(() => {
-    if (!canLeaveRace) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.repeat) return;
-      event.preventDefault();
-      setConfirmingLeave(open => !open);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canLeaveRace]);
-
-  const closeConnection = useCallback(() => {
-    roomRequest.current?.abort();
-    clearTimeout(connectionTimer.current);
-    timersRef.current.forEach(clearTimeout);
-    timersRef.current.clear();
-    const socket = wsRef.current;
-    wsRef.current = null;
-    socket?.close();
-  }, []);
-  useEffect(() => closeConnection, [closeConnection]);
-
-  // Keep soundEnabledRef in sync
-  useEffect(() => {
-    soundEnabledRef.current = state.soundEnabled;
-  }, [state.soundEnabled]);
-
-  // Play beeps as countdown lights illuminate
-  useEffect(() => {
-    if (gameStatus === "countdown") {
-      // countdownValue counts down 5→1, each decrease means a new light turns on
-      if (prevCountdownRef.current !== null && countdownValue < prevCountdownRef.current) {
-        if (soundEnabledRef.current) {
-          playBeep(800, 150);
-        }
-      }
-      prevCountdownRef.current = countdownValue;
-    } else {
-      prevCountdownRef.current = null;
-    }
-  }, [countdownValue, gameStatus]);
-
-  // Ref to always hold the latest WS message handler (avoids stale closures)
-  const handleMessageRef = useRef<(message: any) => void>(() => {});
-
-  // WebSocket connection
-  const connectWebSocket = useCallback((code: string, name: string, hostSetup?: MultiplayerSetup) => {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-    wsRef.current = ws;
-
-    const lost = () => {
-      if (wsRef.current !== ws) return;
-      closeConnection();
-      setBusy(false);
-      setConnectionLost(true);
-      setConfirmingLeave(false);
-      setOvertakeActive(false);
-      setRoomReady(false);
-      setGuestReady(false);
-    };
-    const watchConnection = () => {
-      clearTimeout(connectionTimer.current);
-      connectionTimer.current = setTimeout(lost, ROOM_TIMEOUT_MS);
-    };
-    watchConnection();
-    ws.onclose = lost;
-
-    ws.onopen = () => {
-      if (wsRef.current !== ws) return;
-      setConnectionLost(false);
-      ws.send(JSON.stringify({
-        type: "join_room",
-        heartbeat: true,
-        roomCode: code,
-        playerId,
-        isHost: Boolean(hostSetup),
-        playerName: name,
-        setup: hostSetup,
-      }));
-    };
-
-    ws.onmessage = (event) => {
-      if (wsRef.current !== ws) return;
-      try {
-        const message = JSON.parse(event.data);
-        watchConnection();
-        if (message.type === "ping") {
-          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "pong" }));
-          return;
-        }
-        handleMessageRef.current(message);
-      } catch (e) {
-        // Malformed message from server
-      }
-    };
-  }, [playerId, closeConnection]);
-
-  const syncSetup = (message: Partial<MultiplayerSetup> & { guestReady?: boolean }) => {
-    setSetup(prev => ({
-      circuitId: message.circuitId ?? prev.circuitId,
-      operation: message.operation ?? prev.operation,
-      raceLength: message.raceLength ?? prev.raceLength,
-      powerUpsEnabled: message.powerUpsEnabled ?? prev.powerUpsEnabled,
-      difficultyMode: message.difficultyMode ?? prev.difficultyMode,
-      lockedDifficulty: parseDifficulty(message.lockedDifficulty) ?? prev.lockedDifficulty,
-    }));
-    if (typeof message.guestReady === "boolean") setGuestReady(message.guestReady);
-  };
-
-  const handleWebSocketMessage = (message: any) => {
-    switch (message.type) {
-      case "joined":
-        syncSetup(message);
-        break;
-      case "room_ready":
-        syncSetup(message);
-        setRoomReady(true);
-        setOpponentDisconnected(false);
-        setOpponentDnf(false);
-        setOpponentName(isHostRef.current ? message.guestName : message.hostName);
-        break;
-      case "difficulty_settings":
-        syncSetup(message);
-        break;
-      case "setup_updated":
-      case "rematch_ready":
-        // The other driver can set up the next race while we are still reading results.
-        if (message.type === "setup_updated" && gameStatus === "finished") break;
-        syncSetup(message);
-        setBusy(false);
-        setError("");
-        setRaceResult(null);
-        setGameStatus("waiting");
-        break;
-      case "error":
-        setBusy(false);
-        setError(message.message);
-        break;
-      case "player_disconnected":
-        setBusy(false);
-        setRoomReady(false);
-        setGuestReady(false);
-        setOpponentDisconnected(true);
-        setOpponentDnf(message.dnf === true);
-        setGameStatus(prev => prev === "editing" ? "waiting" : prev);
-        break;
-      case "countdown_start":
-        setBusy(false);
-        setOpponentDnf(false);
-        setError("");
-        syncSetup(message);
-        if (message.driverId) {
-          setSelectedDriver(DRIVERS.find(d => d.id === message.driverId) || DRIVERS[0]);
-        }
-
-        if (message.aeroZones) {
-          setAeroZones(message.aeroZones);
-        }
-        // Server-authoritative difficulty for the new race
-        if (message.difficulty) {
-          setDynamicDifficultyDisplay(message.difficulty as Difficulty);
-        }
-        // Sync questions so both players answer the same set - accept either
-        // legacy full arrays or server-minted indexed patches.
-        if (message.questions) {
-          if (message.questions.length && message.questions[0]?.index !== undefined) {
-            const next: Question[] = [];
-            for (const q of message.questions) {
-              next[q.index] = { display: q.display, answer: q.answer, botTime: 0 };
-            }
-            setQuestions(next);
-          } else {
-            setQuestions(message.questions.map((q: any) => ({
-              display: q.display,
-              answer: q.answer,
-              botTime: 0,
-            })));
-          }
-        }
-        setCurrentQuestionIndex(0);
-        setGameStatus("countdown");
-        setCountdownValue(5);
-        break;
-      case "countdown":
-        setCountdownValue(message.count);
-        break;
-      case "difficulty_sync":
-        if (message.difficulty) {
-          setDynamicDifficultyDisplay(message.difficulty as Difficulty);
-        }
-        break;
-      case "questions_patch":
-        if (Array.isArray(message.questions)) {
-          setQuestions(prev => {
-            const next = prev.slice();
-            for (const q of message.questions) {
-              if (typeof q.index === 'number') {
-                next[q.index] = { display: q.display, answer: q.answer, botTime: 0 };
-              }
-            }
-            return next;
-          });
-        }
-        break;
-      case "race_start":
-        if (soundEnabledRef.current) {
-          playBeep(1200, 200);
-        }
-        setGameStatus("racing");
-        setElapsedTime(0);
-        setAnswer("");
-        setFeedback("idle");
-        raceStartTimeRef.current = Date.now();
-        questionStartTimeRef.current = Date.now();
-        penaltyTimeRef.current = 0;
-        // Reset lap results and sector tracking for new race
-        setLapResults([]);
-        sectorBestTimesRef.current = [];
-        setQuestionAttempts(0);
-        setProgress(0);
-        setMistakes(0);
-        setOpponentProgress(0);
-        setOpponentMistakes(0);
-        setOpponentSectorColors([]);
-        setCurrentQuestionIndex(0);
-        // Reset power-ups state
-        setOvertakeEnergy(0);
-        setOvertakeActive(false);
-        setOvertakeEndTime(null);
-        setOvertakeStartEnergy(0);
-        setOvertakeQuestion(null);
-        setAeroUsedZones(new Set());
-        setAeroActive(false);
-        setOpponentEnergy(0);
-        setShowBoostMessage(null);
-        setShowAeroMessage(null);
-        setShowPenaltyText(null);
-        break;
-      case "opponent_progress":
-        // Use ref to avoid stale closure issue
-        if (isHostRef.current) {
-          setOpponentProgress(message.guestProgress);
-          setOpponentMistakes(message.guestMistakes);
-          if (message.guestSectorColors) setOpponentSectorColors(message.guestSectorColors);
-        } else {
-          setOpponentProgress(message.hostProgress);
-          setOpponentMistakes(message.hostMistakes);
-          if (message.hostSectorColors) setOpponentSectorColors(message.hostSectorColors);
-        }
-        // Update sector best times and demote purple sectors if opponent now holds them
-        if (message.sectorBestTimes) {
-          const newBestTimes = message.sectorBestTimes;
-          sectorBestTimesRef.current = newBestTimes;
-
-          const myRole = isHostRef.current ? 'host' : 'guest';
-          setLapResults(prev => {
-            let changed = false;
-            const updated = prev.map((entry, i) => {
-              if (entry.sectorColor === 'purple' && newBestTimes[i]?.holder && newBestTimes[i].holder !== myRole) {
-                changed = true;
-                return { ...entry, sectorColor: 'green' as const };
-              }
-              return entry;
-            });
-            return changed ? updated : prev;
-          });
-        }
-        break;
-      case "player_finished":
-        if (message.playerId === playerId && message.finishTime !== DNF_TIME) {
-          setConfirmingLeave(false);
-          setGameStatus("classified");
-        } else if (message.playerId !== playerId && message.finishTime === DNF_TIME) {
-          setOpponentDnf(true);
-        }
-        break;
-      case "race_complete":
-        setConfirmingLeave(false);
-        setRaceResult(message);
-        setGameStatus("finished");
-        if ((isHostRef.current ? message.hostFinishTime : message.guestFinishTime) === DNF_TIME) break;
+  function receive(event: MultiplayerEvent) {
+    if (event.type === "error") {
+      setMessage(event.message);
+    } else if (event.type === "room") {
+      setRoom(event);
+      setMessage("");
+      if (event.rivalLeft || event.active || mode !== "editing") setMode("menu");
+      if (!event.active) resetRace();
+    } else if (event.type === "lights") {
+      if (event.lit === 1) resetRace();
+      else if (state.soundEnabled) playBeep();
+      setLit(event.lit);
+    } else if (event.type === "race") {
+      const received = performance.now();
+      if (lit && state.soundEnabled) playBeep(1200, 200);
+      setLit(0);
+      setNow(received);
+      setRace({ ...event, received });
+      if (event.grade || event.acknowledged) setSubmitted(false);
+      if (event.grade) {
+        setFeedback({ question: gradedQuestion.current, ...event.grade });
+        clearTimeout(feedbackTimer.current);
+        feedbackTimer.current = window.setTimeout(() => {
+          setFeedback(null);
+          setAnswer("");
+        }, event.grade.correct ? 400 : 600);
+      } else if (race?.question?.id !== event.question?.id && !feedback) setAnswer("");
+      if (event.mine.finish !== null) setConfirming(false);
+      if (event.result && !settled.current && room) {
+        settled.current = true;
+        if (event.mine.finish === DNF_TIME) return;
+        const won = event.result.winnerId === room.seat;
+        if (!room.code && event.rival.finish !== DNF_TIME) recordMatch(state.factStats, won);
         announceRewards(touchDailyStreak());
-        if (message.winnerId === playerId) {
+        if (won) {
           confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
           addCoins(100);
-          addCareerPoints(POSITION_POINTS[1]);
-        } else {
-          addCareerPoints(POSITION_POINTS[2]);
         }
-        break;
-      // Power-ups events
-      case "power_ups_toggled":
-        setSetup(prev => ({ ...prev, powerUpsEnabled: message.enabled }));
-        if (typeof message.guestReady === "boolean") {
-          setGuestReady(message.guestReady);
-        }
-        break;
-      case "energy_sync":
-        if (isHostRef.current) {
-          setOvertakeEnergy(message.hostEnergy);
-          setOpponentEnergy(message.guestEnergy);
-        } else {
-          setOvertakeEnergy(message.guestEnergy);
-          setOpponentEnergy(message.hostEnergy);
-        }
-        break;
-      case "overtake_activated":
-        setOvertakeActive(true);
-        setOvertakeStartEnergy(message.energy);
-        setOvertakeEndTime(Date.now() + message.duration);
-        setShowBoostMessage("2X BOOST ACTIVE");
-        safeTimeout(() => setShowBoostMessage(null), 2000);
-        break;
-      case "opponent_overtake_activated":
-        // Opponent activated overtake - no effect on us, just informational
-        break;
-      case "overtake_ended":
-        // Only handle if it's for this player
-        if (message.player === (isHostRef.current ? "host" : "guest")) {
-          setOvertakeActive(false);
-          setOvertakeEndTime(null);
-          setOvertakeStartEnergy(0);
-          setOvertakeQuestion(null);
-          setOvertakeEnergy(message.remainingEnergy || 0);
-          setShowBoostMessage(null);
-        }
-        break;
-      case "aero_activated":
-        setAeroActive(true);
-        setAeroUsedZones(prev => {
-          const newSet = new Set(Array.from(prev));
-          newSet.add(message.zone);
-          return newSet;
-        });
-        setShowAeroMessage("AERO ACTIVE");
-        safeTimeout(() => setShowAeroMessage(null), 2000);
-        break;
-    }
-  };
-  
-  // Keep WS message handler ref in sync to avoid stale closures
-  useEffect(() => {
-    handleMessageRef.current = handleWebSocketMessage;
-  });
-
-  // Timer effect
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (gameStatus === "racing" && !connectionLost) {
-      interval = setInterval(() => {
-        if (raceStartTimeRef.current) {
-          setElapsedTime(Date.now() - raceStartTimeRef.current + penaltyTimeRef.current);
-        }
-      }, 10);
-    }
-    return () => clearInterval(interval);
-  }, [gameStatus, connectionLost]);
-
-  // OVERTAKE energy drain effect - drains energy over time while active
-  useEffect(() => {
-    if (!racing || !overtakeActive || !overtakeEndTime || overtakeStartEnergy <= 0) return;
-
-    const interval = setInterval(() => {
-      const now = Date.now();
-      const remaining = Math.max(0, overtakeEndTime - now);
-      const totalDuration = Math.round((overtakeStartEnergy / 100) * 5000);
-      const remainingEnergy = Math.round((remaining / totalDuration) * overtakeStartEnergy);
-
-      setOvertakeEnergy(remainingEnergy);
-
-      // Auto-deactivate when energy depletes
-      if (remaining <= 0) {
-        clearInterval(interval);
-        setOvertakeActive(false);
-        setOvertakeEndTime(null);
-        setOvertakeStartEnergy(0);
-        setOvertakeEnergy(0);
-        setOvertakeQuestion(null);
-        // Notify server of timeout deactivation
-        if (wsRef.current) {
-          wsRef.current.send(JSON.stringify({
-            type: "deactivate_overtake",
-            roomCode,
-            reason: "timeout",
-            remainingEnergy: 0
-          }));
-        }
-      }
-    }, 100);
-
-    return () => clearInterval(interval);
-  }, [racing, overtakeActive, overtakeEndTime, overtakeStartEnergy, roomCode]);
-
-  // Generate harder question when OVERTAKE becomes active
-  useEffect(() => {
-    if (overtakeActive && selectedCircuit && selectedDriver) {
-      // Generate a harder question for the current position
-      const harderDifficulty = getHarderDifficulty(dynamicDifficultyDisplay);
-      const harderQ = generateQuestion(selectedCircuit.id, harderDifficulty, false, 0, undefined, selectedOperation);
-      setOvertakeQuestion(harderQ);
-    } else {
-      setOvertakeQuestion(null);
-    }
-  }, [overtakeActive, selectedCircuit, selectedDriver, selectedOperation, dynamicDifficultyDisplay]);
-  
-  const enterRoom = async (request: { setup: MultiplayerSetup } | { code: string }) => {
-    const name = playerName.trim();
-    if (busy || !name) return;
-    const hosting = "setup" in request;
-    const controller = new AbortController();
-    roomRequest.current = controller;
-    setBusy(true);
-    setError("");
-    try {
-      const response = await fetch(hosting ? "/api/rooms" : "/api/rooms/" + request.code + "/join", {
-        method: "POST",
-        signal: controller.signal,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(hosting ? {
-          hostId: playerId, hostName: name, circuitId: request.setup.circuitId,
-          driverId: KARTING_DRIVER.id, raceLength: request.setup.raceLength,
-        } : { guestId: playerId, guestName: name }),
-      });
-      const data = await response.json();
-      if (controller.signal.aborted) return;
-      if (!response.ok) {
-        setError(data.error || "Room unavailable. Try again.");
-        return;
-      }
-      const code = hosting ? data.roomCode : request.code;
-      setRoomCode(code);
-      setIsHost(hosting);
-      isHostRef.current = hosting;
-      if (hosting) setSetup(request.setup);
-      else setOpponentName(data.room.hostName);
-      connectWebSocket(code, name, hosting ? request.setup : undefined);
-      setGameStatus("waiting");
-    } catch {
-      if (controller.signal.aborted) return;
-      setError(hosting ? "Could not create a room. Try again." : "Could not join the room. Try again.");
-    } finally {
-      roomRequest.current = null;
-      setBusy(false);
-    }
-  };
-
-  const sendRoomAction = (type: string, payload: Record<string, unknown> = {}) => {
-    if (wsRef.current?.readyState !== WebSocket.OPEN) {
-      setError("Connection lost. Leave the room and try again.");
-      setBusy(false);
-      return;
-    }
-    setError("");
-    setBusy(true);
-    wsRef.current.send(JSON.stringify({ type, roomCode, ...payload }));
-  };
-
-  const startRace = async () => {
-    if (busy || !roomReady || !isHost || !guestReady) return;
-    const socket = wsRef.current;
-    setBusy(true);
-    setError("");
-    const settings = { ...setup, driverId: KARTING_DRIVER.id, weather: "dry" };
-    try {
-      const response = await fetch("/api/rooms/" + roomCode + "/update", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
-      });
-      if (socket !== wsRef.current) return;
-      if (!response.ok) throw new Error();
-      sendRoomAction("start_countdown", {
-        ...settings, aeroZones: powerUpsEnabled ? getAeroZones(raceLength, state.simMode) : [],
-      });
-    } catch {
-      if (socket !== wsRef.current) return;
-      setError("Could not start the race. Try again.");
-      setBusy(false);
-    }
-  };
-
-  const setGuestReadyState = (ready: boolean) => {
-    if (!roomReady || isHost || wsRef.current?.readyState !== WebSocket.OPEN) return;
-    wsRef.current.send(JSON.stringify({ type: "set_guest_ready", roomCode, ready }));
-  };
-
-  const activateOvertake = () => {
-    if (confirmingLeave || wsRef.current?.readyState !== WebSocket.OPEN || !powerUpsEnabled) return;
-
-    // If already active, deactivate manually (preserves remaining energy)
-    if (overtakeActive) {
-      wsRef.current.send(JSON.stringify({
-        type: "deactivate_overtake",
-        roomCode,
-        reason: "manual",
-        remainingEnergy: overtakeEnergy
-      }));
-      setOvertakeActive(false);
-      setOvertakeEndTime(null);
-      setOvertakeStartEnergy(0);
-      setOvertakeQuestion(null);
-      // Energy is preserved - don't reset it
-      return;
-    }
-
-    // Activate - need energy and within range
-    if (overtakeEnergy <= 0) return;
-
-    // Check if within range of opponent (behind and within 2 sectors)
-    const behindOrEqual = progress <= opponentProgress;
-    const withinRange = Math.abs(opponentProgress - progress) <= 2;
-    if (!behindOrEqual || !withinRange) return;
-
-    wsRef.current.send(JSON.stringify({
-      type: "activate_overtake",
-      roomCode
-    }));
-  };
-
-  const activateAero = () => {
-    if (confirmingLeave || wsRef.current?.readyState !== WebSocket.OPEN || !powerUpsEnabled || aeroActive) return;
-
-    const currentZone = getCurrentAeroZone(progress, aeroZones);
-    if (currentZone === undefined || aeroUsedZones.has(currentZone)) return;
-
-    wsRef.current.send(JSON.stringify({
-      type: "activate_aero",
-      roomCode,
-      zone: currentZone
-    }));
-  };
-
-  // Check if AERO is available at current position
-  const isAeroAvailable = powerUpsEnabled &&
-    !aeroActive &&
-    getCurrentAeroZone(progress, aeroZones) !== undefined &&
-    !aeroUsedZones.has(getCurrentAeroZone(progress, aeroZones) || -1);
-
-  // Check if OVERTAKE can be activated
-  const canActivateOvertake = powerUpsEnabled &&
-    overtakeEnergy > 0 &&
-    !overtakeActive &&
-    progress <= opponentProgress &&
-    Math.abs(opponentProgress - progress) <= 2;
-  
-  const handleSubmit = () => {
-    if (confirmingLeave || feedback !== "idle" || gameStatus !== "racing" || wsRef.current?.readyState !== WebSocket.OPEN) return;
-
-    const val = parseInt(answer);
-    if (isNaN(val)) return;
-
-    // Use harder overtake question when active, otherwise use regular question
-    const currentQuestion = overtakeActive && overtakeQuestion
-      ? overtakeQuestion
-      : questions[currentQuestionIndex];
-    if (!currentQuestion) return;
-
-    // Calculate response time
-    const responseTime = Date.now() - questionStartTimeRef.current;
-
-    if (val === currentQuestion.answer) {
-      setFeedback("correct");
-
-      // F1-style competitive sector timing
-      const sectorIndex = progress;
-      const currentBest = sectorBestTimesRef.current[sectorIndex];
-
-      let sectorColor: 'green' | 'purple' | 'yellow' | 'red';
-      let speed: 'fast' | 'normal' | 'slow';
-
-      if (!currentBest || responseTime < currentBest.bestTime) {
-        sectorColor = 'purple';
-        speed = 'fast';
-      } else {
-        const threshold = currentBest.bestTime * 1.5;
-        if (responseTime <= threshold) {
-          sectorColor = 'green';
-          speed = 'fast';
-        } else {
-          sectorColor = 'yellow';
-          speed = 'slow';
-        }
-      }
-
-      // Red override: if player had retries on this question (realism mode)
-      if (questionAttempts > 0 && state.simMode) {
-        sectorColor = 'red';
-      }
-
-      // Update local sector best times optimistically
-      if (!currentBest || responseTime < currentBest.bestTime) {
-        const myRole = isHostRef.current ? 'host' : 'guest';
-        const newBestTimes = [...sectorBestTimesRef.current];
-        newBestTimes[sectorIndex] = { bestTime: responseTime, holder: myRole as 'host' | 'guest' };
-        sectorBestTimesRef.current = newBestTimes;
-      }
-
-      // Calculate progress increment (2x if AERO active OR OVERTAKE active)
-      const hasBonus = aeroActive || overtakeActive;
-      const progressIncrement = hasBonus ? 2 : 1;
-      const newProgress = Math.min(progress + progressIncrement, raceLength);
-      const actualGain = newProgress - progress;
-
-      // Push two lap result entries when bonus gives a 2-sector jump
-      const lapEntry = { result: 'correct' as const, speed, sectorColor, responseTime };
-      if (hasBonus && actualGain === 2) {
-        setLapResults(prev => [...prev, lapEntry, { ...lapEntry, isBonus: true }]);
-      } else {
-        setLapResults(prev => [...prev, lapEntry]);
-      }
-
-      // Harvest energy if power-ups enabled and NOT using overtake
-      if (powerUpsEnabled && !overtakeActive) {
-        const energyGain = calculateEnergyHarvest(responseTime, dynamicDifficultyDisplay, selectedOperation);
-        const newEnergy = Math.min(100, overtakeEnergy + energyGain);
-        setOvertakeEnergy(newEnergy);
-
-        // Send energy update to server
-        if (wsRef.current) {
-          wsRef.current.send(JSON.stringify({
-            type: "energy_update",
-            roomCode,
-            energy: newEnergy
-          }));
-        }
-      }
-
-      setProgress(newProgress);
-
-      // Reset AERO active state after using
-      if (aeroActive) {
-        setAeroActive(false);
-      }
-
-      // Send progress update with responseTime for sector best time tracking
-      if (wsRef.current) {
-        wsRef.current.send(JSON.stringify({
-          type: "progress_update",
-          roomCode,
-          progress: newProgress,
-          mistakes,
-          // A boost on the last lap only advances one. The server checks the exact increment.
-          aeroBonus: aeroActive && actualGain === 2,
-          overtakeBonus: overtakeActive && actualGain === 2,
-          sectorColor,
-          responseTime,
-          correct: true
-        }));
-      }
-
-      if (newProgress >= raceLength) {
-        // Race finished
-        const finishTime = Date.now() - (raceStartTimeRef.current || 0);
-        if (wsRef.current) {
-          wsRef.current.send(JSON.stringify({
-            type: "race_finished",
-            roomCode,
-            finishTime,
-            mistakes,
-            finalProgress: newProgress
-          }));
-        }
-      } else {
-        safeTimeout(() => {
-          setFeedback("idle");
-          setAnswer("");
-          setCurrentQuestionIndex(prev => prev + 1);
-          questionStartTimeRef.current = Date.now();
-          setQuestionAttempts(0);
-          // Generate new harder question if overtake still active
-          if (overtakeActive && selectedCircuit && selectedDriver) {
-            const harderDifficulty = getHarderDifficulty(dynamicDifficultyDisplay);
-            const harderQ = generateQuestion(selectedCircuit.id, harderDifficulty, false, 0, undefined, selectedOperation);
-            setOvertakeQuestion(harderQ);
-          }
-        }, 400);
-      }
-    } else {
-      setFeedback("incorrect");
-      const newMistakes = mistakes + 1;
-      setMistakes(newMistakes);
-
-      // Track retries for red sector override in realism mode
-      setQuestionAttempts(prev => prev + 1);
-
-      // Reset AERO active state on wrong answer
-      if (aeroActive) {
-        setAeroActive(false);
-      }
-
-      // Deactivate overtake on wrong answer - depletes ALL energy
-      if (overtakeActive && wsRef.current) {
-        wsRef.current.send(JSON.stringify({
-          type: "deactivate_overtake",
-          roomCode,
-          reason: "wrong_answer",
-          remainingEnergy: 0
-        }));
-        setOvertakeActive(false);
-        setOvertakeEndTime(null);
-        setOvertakeStartEnergy(0);
-        setOvertakeEnergy(0);
-        setOvertakeQuestion(null);
-      }
-
-      if (state.simMode) {
-        // Realism mode: must answer correctly before continuing
-        // Don't advance progress or lapResults, just count the mistake
-        // Penalties: 1-2 warnings, 3 black & white flag, then cycling +5/+10 penalties
-        // DNF threshold: mistakes > 50% of total laps
-        const dnfThreshold = Math.floor(raceLength * 0.5);
-
-        if (newMistakes <= 3) {
-          // Warnings only - no time penalty for first 3 mistakes
-        } else if (newMistakes <= dnfThreshold) {
-          // Cycling +5/+10 penalties (4=+5, 5=+10, 6=+5, 7=+10, etc.)
-          const cyclePosition = (newMistakes - 4) % 2; // 0 for +5, 1 for +10
-          const penalty = cyclePosition === 0 ? 5000 : 10000;
-          penaltyTimeRef.current += penalty;
-          // Show penalty flash with actual value
-          setShowPenaltyText(`+${penalty / 1000}s`);
-          safeTimeout(() => setShowPenaltyText(null), 1000);
-        }
-
-        // Check for crash when mistakes exceed 50% of laps
-        if (newMistakes > dnfThreshold) {
-          // Notify server/opponent of crash
-          if (wsRef.current) {
-            wsRef.current.send(JSON.stringify({
-              type: "race_finished",
-              roomCode,
-              finishTime: DNF_TIME,
-              mistakes: newMistakes,
-              finalProgress: progress,
-              crashed: true
-            }));
-          }
-          // Immediately transition to finished state locally
-          setGameStatus("finished");
-          setFeedback("idle");
-          // Result will be updated when opponent finishes or via race_complete message
-          return;
-        }
-        
-        // Send mistake update only (progress unchanged) - use dedicated message type
-        if (wsRef.current) {
-          wsRef.current.send(JSON.stringify({
-            type: "mistake_update",
-            roomCode,
-            mistakes: newMistakes,
-            responseTime
-          }));
-        }
-        
-        // Clear answer but keep same question - don't reset questionStartTimeRef
-        safeTimeout(() => {
-          setFeedback("idle");
-          setAnswer("");
-        }, 600);
-      } else {
-        // Standard mode: advance progress on incorrect
-        setLapResults(prev => [...prev, { result: 'incorrect', speed: 'normal', sectorColor: 'red', responseTime }]);
-        
-        const newProgress = progress + 1;
-        setProgress(newProgress);
-        
-        // Send progress update
-        if (wsRef.current) {
-          wsRef.current.send(JSON.stringify({
-            type: "progress_update",
-            roomCode,
-            progress: newProgress,
-            mistakes: newMistakes,
-            sectorColor: 'red',
-            responseTime,
-            correct: false
-          }));
-        }
-        
-        if (newProgress >= raceLength) {
-          const finishTime = Date.now() - (raceStartTimeRef.current || 0);
-          if (wsRef.current) {
-            wsRef.current.send(JSON.stringify({
-              type: "race_finished",
-              roomCode,
-              finishTime,
-              mistakes: newMistakes,
-              finalProgress: newProgress
-            }));
-          }
-        } else {
-          safeTimeout(() => {
-            setFeedback("idle");
-            setAnswer("");
-            setCurrentQuestionIndex(prev => prev + 1);
-            questionStartTimeRef.current = Date.now();
-            setQuestionAttempts(0);
-          }, 600);
-        }
+        addCareerPoints(POSITION_POINTS[won ? 1 : 2]);
       }
     }
-  };
-
-  const leaveRoom = () => {
-    closeConnection();
-    setConfirmingLeave(false);
-    setOvertakeActive(false);
-    setConnectionLost(false);
-    setOpponentDisconnected(false);
-    setOpponentDnf(false);
-    setOpponentName("");
-    setRoomCode("");
-    setSetup(initialSetup);
-    setRoomReady(false);
-    setGuestReady(false);
-    setRaceResult(null);
-    setBusy(false);
-    setError("");
+  }
+  const link = useMultiplayer(receive);
+  const disconnected = link.lost || !!(room && link.error);
+  const driving = !disconnected && (!!lit || race?.mine.finish === null);
+  const leave = () => {
+    link.close();
+    resetRace();
+    setMessage("");
+    setRoom(null);
     setMode("menu");
-    setGameStatus("lobby");
-  };
-  const roomError = connectionLost ? "Connection lost. Leave the room and try again."
-    : opponentDisconnected ? "Your rival left the room." : error;
-  const backFromSetup = () => {
-    if (busy) return;
-    setError("");
-    setMode("menu");
-    setGameStatus(gameStatus === "editing" ? "waiting" : "lobby");
   };
 
-  // A completed classification stays readable even if the room then closes.
-  if (connectionLost && !raceResult) {
-    return <ConnectionLost onLeave={leaveRoom} onPaddock={() => setLocation("/hub")} />;
+  useEffect(() => {
+    if (!driving) return;
+    window.dispatchEvent(new CustomEvent("racingStateChange", { detail: { racing: true, hideSoundToggle: confirming } }));
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.repeat) {
+        event.preventDefault();
+        setConfirming(open => !open);
+      }
+    };
+    window.addEventListener("keydown", escape);
+    const clock = window.setInterval(() => setNow(performance.now()), 32);
+    return () => {
+      clearInterval(clock);
+      window.removeEventListener("keydown", escape);
+      window.dispatchEvent(new CustomEvent("racingStateChange", { detail: { racing: false } }));
+    };
+  }, [driving, confirming]);
+  useEffect(() => () => clearTimeout(feedbackTimer.current), []);
+
+  const setup = room?.setup ?? initial;
+  const circuit = CIRCUITS.find(c => c.id === setup.circuitId) ?? MENU_CIRCUITS[0];
+  const roomError = disconnected ? "Connection lost. Leave the room and try again."
+    : room?.rivalLeft ? "Your rival left the room." : message;
+
+  if (disconnected && !race?.result) {
+    return <ConnectionLost onLeave={leave} onPaddock={() => navigate("/hub")} />;
+  }
+  if (link.searching) return <RivalSearch onCancel={leave} />;
+  if (mode === "editing" || mode === "create") {
+    const editing = mode === "editing";
+    return <HostSetup initial={setup} editing={editing} simMode={state.simMode} soundEnabled={state.soundEnabled}
+      busy={link.busy} error={link.error || message}
+      onSave={next => {
+        if (!editing) return link.enter({ kind: "host", setup: next });
+        link.send({ type: "setup", setup: next });
+        setMode("menu");
+      }}
+      onBack={editing ? () => setMode("menu") : leave} />;
+  }
+  if (mode === "join") {
+    return <JoinRace onJoin={code => link.enter({ kind: "join", code })} onBack={leave}
+      busy={link.busy} error={link.error} />;
+  }
+  if (!room) {
+    return <MultiplayerEntrance onBack={() => navigate("/hub")} service={link.service}
+      onRetry={link.retry} error={link.error} onChoose={choice => {
+        link.setError("");
+        if (choice === "find") return link.enter({ kind: "find", skill: Math.round(matchRating(state.factStats)) });
+        setMode(choice);
+      }} />;
   }
 
-  if (gameStatus === "editing" || (gameStatus === "lobby" && mode === "create")) {
-    const editing = gameStatus === "editing";
-    return (
-      <HostSetup initial={setup} editing={editing} simMode={state.simMode} soundEnabled={state.soundEnabled}
-        busy={busy} error={error}
-        onSave={next => editing ? sendRoomAction("set_race_setup", { setup: next }) : enterRoom({ setup: next })}
-        onBack={backFromSetup} />
-    );
-  }
-
-  if (gameStatus === "lobby") {
-    if (mode === "join") {
-      return <JoinRace onJoin={code => enterRoom({ code })} onBack={backFromSetup} busy={busy} error={error} />;
-    }
-    return <MultiplayerEntrance name={playerName} onName={setPlayerName} onChoose={setMode} onBack={() => setLocation("/hub")} />;
-  }
-
-  if (gameStatus === "waiting") {
-    return (
-      <MultiplayerLobby host={isHost} name={playerName.trim()} opponent={opponentName}
-        code={roomCode} circuit={selectedCircuit} setup={setup} connected={roomReady} ready={guestReady}
-        onReady={setGuestReadyState} onStart={startRace} onBack={leaveRoom} busy={busy || connectionLost || opponentDisconnected}
-        error={roomError} onEdit={() => { setError(""); setGameStatus("editing"); }} />
-    );
-  }
-
-  const leaveButton = canLeaveRace && (
+  const leaveButton = (
     <button type="button" aria-label="Leave race" title="Leave race" data-testid="button-leave-race"
       className="flex items-center justify-center gap-2 h-11 min-w-11 rounded-xl font-bold text-sm uppercase web-hover-glass sm:px-3"
-      disabled={confirmingLeave} onClick={() => setConfirmingLeave(true)}
+      disabled={confirming} onClick={() => setConfirming(true)}
       onKeyDown={event => { if (event.key === "Enter") event.stopPropagation(); }}>
       <LogOut size={19} aria-hidden /><span className="hidden sm:inline">Leave</span>
     </button>
   );
-  const leaveDialog = confirmingLeave && (
-    <ConfirmLeaveRace onStay={() => setConfirmingLeave(false)} onLeave={leaveRoom} />
-  );
-
-  // The server clock keeps running through the decision, including lights out.
-  if (gameStatus === "countdown") {
-    // countdownValue goes 5→1, so lights on = 6 - countdownValue
-    const lightsOn = 6 - countdownValue;
+  const leaveDialog = confirming && <ConfirmLeaveRace onStay={() => setConfirming(false)} onLeave={leave} />;
+  if (lit) {
     return <>
-      <StartLightsScreen lit={lightsOn} />
+      <StartLightsScreen lit={lit} />
       <div className="fixed top-[calc(env(safe-area-inset-top)+6px)] left-[calc(env(safe-area-inset-left)+12px)] text-white">
         {leaveButton}
       </div>
       {leaveDialog}
     </>;
   }
-  
-  // Racing
-  if (gameStatus === "racing") {
-    // Use harder overtake question when active, otherwise use regular question
-    const currentQuestion = overtakeActive && overtakeQuestion
-      ? overtakeQuestion
-      : questions[currentQuestionIndex];
-
-    return (
-      <RaceScreen
-        soundEnabled={state.soundEnabled}
-        mode="multiplayer"
-        desktop={isDesktop}
-        circuit={selectedCircuit?.name ?? ""}
-        elapsedTime={elapsedTime}
-        headerAction={leaveButton}
-        question={currentQuestion?.display ?? "..."}
-        answer={answer}
-        setAnswer={setAnswer}
-        onSubmit={handleSubmit}
-        disabled={confirmingLeave || !currentQuestion || progress >= raceLength}
-        feedback={feedback}
-        raceLength={raceLength}
-        player={lapResults}
-        currentSectorRed={state.simMode && questionAttempts > 0 && feedback !== "correct"}
-        mistakes={mistakes}
-        penalty={showPenaltyText}
-        level={difficultyLabel}
-        lockedLevel={difficultyMode === "locked"}
-        duel={{
-          playerName: playerName.trim() || "You",
-          opponentName: opponentName || "Opponent",
-          progress: opponentProgress,
-          mistakes: opponentMistakes,
-          colors: opponentSectorColors,
-          advanceOnMiss: !state.simMode,
-          status: opponentDisconnected ? "Opponent left" : opponentDnf ? "Opponent DNF" : undefined,
-          opponentDnf,
-        }}
-        powerUps={powerUpsEnabled ? {
-          aero: {
-            active: aeroActive,
-            disabled: !isAeroAvailable || aeroActive,
-            onActivate: activateAero,
-            message: showAeroMessage,
-          },
-          overtake: {
-            active: overtakeActive,
-            energy: overtakeEnergy,
-            disabled: !overtakeActive && !canActivateOvertake,
-            onActivate: activateOvertake,
-            message: showBoostMessage,
-          },
-        } : undefined}
-      >
-        {leaveDialog}
-      </RaceScreen>
-    );
+  const host = room.seat === "host";
+  if (!race) {
+    if (!room.code) return <RivalSearch onCancel={leave} />;
+    return <MultiplayerLobby host={host} name={room.name} opponent={room.rival}
+      code={room.code} circuit={circuit} setup={setup} connected={!!room.rival && !room.rivalLeft} ready={room.ready}
+      onReady={ready => link.send({ type: "ready", ready })} onStart={() => link.send({ type: "start" })}
+      onBack={leave} busy={room.rivalLeft} error={roomError} onEdit={() => setMode("editing")} />;
   }
 
-  // The final standings still come from the server after a local DNF.
-  if (gameStatus === "finished" && !raceResult) {
-    return <DnfReport kind="waiting" circuitName={selectedCircuit.name}
-      flagSrc={CIRCUIT_MENU_ART[selectedCircuit.id]?.flag} onExit={() => setLocation("/hub")} />;
+  const { mine, rival, question } = race;
+  const level = DRIVERS.find(d => d.difficulty === race.level)?.label ?? "Karting";
+  if (mine.finish !== null) {
+    if (!race.result && mine.finish === DNF_TIME) {
+      return <DnfReport kind="waiting" circuitName={circuit.name}
+        flagSrc={CIRCUIT_MENU_ART[circuit.id]?.flag} onExit={() => navigate("/hub")} />;
+    }
+    return <MultiplayerResults result={race.result} playerId={room.seat} host={host}
+      opponent={room.rival} circuit={circuit.name} operation={setup.operation} level={level}
+      error={roomError} busy={room.again} onAgain={() => link.send({ type: "again" })} onBack={leave} />;
   }
 
-  if (gameStatus === "classified" || gameStatus === "finished") {
-    return (
-      <MultiplayerResults result={raceResult} playerId={playerId} host={isHost}
-        opponent={opponentName} circuit={selectedCircuit.name} operation={selectedOperation} level={difficultyLabel}
-        error={roomError} busy={busy} onAgain={() => sendRoomAction("race_again")} onBack={leaveRoom} />
-    );
-  }
-
-  return null;
+  const delta = Math.max(0, now - race.received);
+  const boost = Math.max(0, race.boostMs - delta);
+  const gap = rival.sectors.length - mine.sectors.length;
+  const blocked = confirming || submitted || !!feedback;
+  const submit = () => {
+    if (!question || !answer || blocked) return;
+    gradedQuestion.current = question.display;
+    setSubmitted(true);
+    link.send({ type: "answer", id: question.id, value: Number(answer) });
+  };
+  return (
+    <RaceScreen
+      soundEnabled={state.soundEnabled} mode="multiplayer" desktop={desktop} circuit={circuit.name}
+      elapsedTime={Math.floor(race.elapsed + delta)} headerAction={leaveButton}
+      question={feedback?.question ?? question?.display ?? ""} answer={answer}
+      setAnswer={value => setAnswer(prev => (typeof value === "function" ? value(prev) : value).slice(0, 9))}
+      onSubmit={submit} disabled={confirming || !question} locked={submitted}
+      feedback={!feedback ? "idle" : feedback.correct ? "correct" : "incorrect"}
+      raceLength={setup.raceLength} player={mine.sectors} currentSectorRed={race.retry}
+      mistakes={mine.mistakes} penalty={feedback?.penalty ? "+" + feedback.penalty / 1000 + "s" : null}
+      level={level} lockedLevel={setup.difficultyMode === "locked"}
+      duel={{
+        playerName: room.name, opponentName: room.rival, progress: rival.sectors.length,
+        mistakes: rival.mistakes, colors: rival.sectors.map(s => s.sectorColor),
+        advanceOnMiss: setup.raceLength === RACE_LENGTH,
+        status: room.rivalLeft ? "Opponent left" : rival.finish === DNF_TIME ? "Opponent DNF" : undefined,
+        opponentDnf: rival.finish === DNF_TIME,
+      }}
+      powerUps={setup.powerUpsEnabled ? {
+        aero: {
+          active: race.aero === "active", disabled: blocked || race.aero !== "available",
+          onActivate: () => link.send({ type: "aero" }),
+        },
+        overtake: {
+          active: boost > 0, energy: race.boostMs ? Math.ceil(boost / 50) : race.energy,
+          disabled: blocked || (!boost && (!race.energy || gap < 0 || gap > 2)),
+          onActivate: () => link.send({ type: "overtake" }),
+        },
+      } : undefined}>
+      {leaveDialog}
+    </RaceScreen>
+  );
 }
