@@ -92,7 +92,8 @@
 }
 
 /* Keep the actions beside the car on a landscape phone. */
-@container (min-width: 460px) and (max-height: 600px) {
+@container (min-width: 460px) and (max-height: 600px),
+           (min-width: 650px) and (max-height: 700px) and (aspect-ratio > 1) {
   .welcome-panel {
     width: min(96%, 800px);
     display: grid;

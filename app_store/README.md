@@ -2,15 +2,22 @@
 
 ## Math Racer 2.0
 
+### Before submitting for review
+
+- [ ] Update the English (U.S.) **Description** in App Store Connect for Math Racer 2.0. Cover the current modes, online multiplayer, Track of the Day and iPhone Duo support. This is separate from **What's New in This Version**.
+
 The [2.0 folder](./2.0/) contains the current English screenshots, [release notes](./2.0/whats-new.txt) and [live URLs](./2.0/links.txt). Upload each folder's eight PNGs in filename order. The [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) cover these sizes.
 
-| Folder | Portrait size | iOS 26.5 simulator |
+| Folder | Screenshot sizes in pixels | Simulator |
 |---|---|---|
 | [iphone_6.9](./2.0/iphone_6.9/) | 1320 × 2868 | iPhone 17 Pro Max |
 | [iphone_6.3](./2.0/iphone_6.3/) | 1206 × 2622 | iPhone 17 Pro |
 | [ipad_13](./2.0/ipad_13/) | 2064 × 2752 | iPad Pro 13-inch (M5) |
+| [iphone_duo](./2.0/iphone_duo/) | 2853 × 2007 open, 2007 × 2853 tabletop, 1398 × 2034 folded | iPhone Duo (iOS 27.3) |
 
 To regenerate, use unframed simulator screenshots with the same filenames and device folders. The local originals are in `build/store-2.0/captures` and are excluded from Git. From the repository root, with Playwright and Chromium available, run `node app_store/tools/Overtake.cjs build/store-2.0/captures`. Set `CHROMIUM_PATH` if using a separate browser executable. The renderer uses the bundled Oxanium font, checks caption placement and verifies RGB output without transparency.
+
+The original three sets use iOS 26.5. To regenerate only the iPhone Duo set, run `node app_store/tools/Overtake.cjs build/store-2.0/captures --duo`. Keep the open, tabletop and folded screenshots together in the same iPhone Duo gallery.
 
 ## Previous releases
 

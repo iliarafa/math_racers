@@ -2214,6 +2214,7 @@ export default function Game({ boardOrigin }: { boardOrigin?: RaceBoardState['ra
       mode={finishMode}
       desktop={isDesktop}
       circuit={circuitName}
+      circuitId={circuitId}
       elapsedTime={elapsedTime}
       onMenu={openMenu}
       question={question?.display ?? ''}

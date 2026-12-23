@@ -6,6 +6,7 @@ import { RaceNotice } from "@/components/RaceNotice";
 import { StartFlag } from "@/components/StartFlag";
 import { RaceScreen } from "@/components/race/RaceScreen";
 import { useLayoutMode } from "@/hooks/use-layout-mode";
+import { featuredWeekend } from "@/lib/grandPrixWeekends";
 import { useStrayTapGuard } from "@/hooks/use-stray-tap-guard";
 import { ghostDigits, RADIO_HOLD_MS, revealsOnMiss } from "@/lib/answerReveal";
 import {
@@ -16,6 +17,7 @@ import { playCorrectSound, playIncorrectSound, playRadioChirp } from "@/lib/race
 
 export default function FirstLap() {
   const desktop = useLayoutMode() === "desktop";
+  const [demoTrack] = useState(() => featuredWeekend().circuitId);
   const { state: { soundEnabled, teamRadioEnabled }, toggleSound } = useGameState();
   const [lap, setLap] = useState(() => startFirstLap());
   const [graded, setGraded] = useState<DemoLap | null>(null);
@@ -116,6 +118,7 @@ export default function FirstLap() {
     <RaceScreen
       mode="quick-race"
       circuit="First Lap · Demo"
+      circuitId={demoTrack}
       desktop={desktop}
       soundEnabled={soundEnabled}
       elapsedTime={elapsed}

@@ -250,7 +250,7 @@ export default function Multiplayer() {
   };
   return (
     <RaceScreen
-      soundEnabled={state.soundEnabled} mode="multiplayer" desktop={desktop} circuit={circuit.name}
+      soundEnabled={state.soundEnabled} mode="multiplayer" desktop={desktop} circuit={circuit.name} circuitId={circuit.id}
       elapsedTime={Math.floor(race.elapsed + delta)} headerAction={leaveButton}
       question={feedback?.question ?? question?.display ?? ""} answer={feedback?.answer ?? answer}
       setAnswer={value => setAnswer(prev => (typeof value === "function" ? value(prev) : value).slice(0, 9))}

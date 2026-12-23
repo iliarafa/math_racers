@@ -221,7 +221,8 @@
   .pole-setup .setup-start { min-height: 48px; margin-top: 4px; }
   .pole-setup .setup-footer { margin-top: 2px; }
 }
-@container setup (min-width: 450px) and (max-height: 605px) {
+@container setup (min-width: 450px) and (max-height: 605px),
+                 setup (min-width: 580px) and (max-height: 700px) and (aspect-ratio > 1) {
   .pole-setup {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(226px, 1fr);
@@ -235,6 +236,10 @@
   .pole-setup .setup-circuit:has(+ .setup-controls + .setup-footer) { align-self: end; }
   .pole-setup h2 { font-size: min(11.5cqw, 10cqh, 38px); }
   .pole-setup .setup-map { height: clamp(84px, 40cqh, 176px); margin-block: 6px 0; }
+}
+@container setup (min-width: 580px) and (min-height: 490px) and (max-height: 700px) and (aspect-ratio > 1) {
+  .pole-setup { column-gap: 8%; }
+  .pole-setup .setup-map { height: min(38cqh, 220px); }
 }
 @container setup (max-height: 260px) {
   .pole-setup .setup-field, .pole-setup .setup-start { min-height: 44px; padding-block: 0; }

@@ -17,7 +17,7 @@ export function MenuSoundButton({ enabled, onToggle, inline, color = "text-white
       className={inline
         ? "grid size-11 shrink-0 place-items-center -mr-2.5 text-[#c3cede] web-hover-text"
         : `fixed z-50 p-2 hover:opacity-60 transition-opacity ${color}`}
-      style={inline ? undefined : { top: "calc(env(safe-area-inset-top) + 14px)", right: "16px" }}
+      style={inline ? undefined : { top: "calc(env(safe-area-inset-top) + 14px)", right: "calc(env(safe-area-inset-right) + 16px)" }}
     >
       <Icon size={inline ? 18 : 20} aria-hidden />
     </button>

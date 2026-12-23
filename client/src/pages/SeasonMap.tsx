@@ -255,7 +255,8 @@ export default function SeasonMap() {
         className="relative flex-1 min-h-0 overflow-hidden"
         // Break out of <main>'s width cap so the map always fills the window.
         style={{
-          width: 'var(--stage-w)', marginLeft: 'calc(50% - var(--stage-w) / 2)',
+          width: 'calc(var(--stage-w) - env(safe-area-inset-left) - env(safe-area-inset-right))',
+          marginLeft: 'calc(50% - (var(--stage-w) - env(safe-area-inset-left) - env(safe-area-inset-right)) / 2)',
           background: 'radial-gradient(ellipse at center, #112946, var(--color-school-navy) 78%)',
         }}
         data-testid="season-map"

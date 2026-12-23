@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils";
 import { RadioDigits } from "./RadioDigits";
 import { RaceKeypad, type RaceKeypadProps } from "./RaceKeypad";
 import { LapLabel, SectorProgressGrid, type ProgressProps } from "./SectorProgressGrid";
+import { RaceRoute } from "./RaceRoute";
+import { isIpad } from "@/lib/orientationLock";
+import "./RaceScreen.css";
 
 const accent: Record<RaceMode, string> = {
   "quick-race": "bg-red-500",
@@ -28,6 +31,7 @@ const raceFlash: Record<SectorColor, string> = {
 
 interface RaceScreenProps extends ProgressProps, RaceKeypadProps {
   circuit: string;
+  circuitId: string;
   elapsedTime: number;
   onMenu?: () => void;
   headerAction?: ReactNode;
@@ -39,11 +43,13 @@ interface RaceScreenProps extends ProgressProps, RaceKeypadProps {
 }
 
 export function RaceScreen({
-  desktop, soundEnabled, circuit, elapsedTime, onMenu, headerAction, question, answer, feedback, radio, flash,
+  desktop, soundEnabled, circuit, circuitId, elapsedTime, onMenu, headerAction, question, answer, feedback, radio, flash,
   disabled, locked, setAnswer, onSubmit, powerUps, children, ...progress
 }: RaceScreenProps) {
   const { mode, raceLength, player, duel } = progress;
   const raceDay = mode === "race-day";
+  const phone = !desktop && !isIpad();
+  const rival = duel?.progress ?? (mode === "quick-race" || mode === "daily" ? progress.bot?.length : undefined);
   const box = mode === "free-practice";
   const stackTitle = duel || mode === "daily";
   const title = mode === "multiplayer" ? "Multiplayer" : finishModeLabel(mode);
@@ -57,7 +63,8 @@ export function RaceScreen({
       backgroundColor: flash ? raceFlash[flash] : FOCUS_SHELL.backgroundColor,
       transition: "background-color 80ms linear",
     } : FOCUS_SHELL}>
-      <div className="relative flex-1 min-h-0 flex flex-col px-4 pb-[clamp(12px,calc(var(--stage-h)*0.03),36px)] select-none font-bold tabular-nums"
+      <div className={cn("relative flex-1 min-h-0 flex flex-col px-4 pb-[clamp(12px,calc(var(--stage-h)*0.03),36px)] select-none font-bold tabular-nums",
+        phone && "race-phone")}
         data-testid={`${mode}-screen`}>
         {children}
         <header className={cn(
@@ -99,11 +106,11 @@ export function RaceScreen({
         </header>
 
         <div className={cn(
-          "flex flex-1 min-h-0 w-full mx-auto flex-col gap-4",
+          "race-content flex flex-1 min-h-0 w-full mx-auto flex-col gap-4",
           desktop ? "max-w-[53rem] gap-6" : "portrait:max-w-md sm:portrait:max-w-xl landscape:flex-row landscape:gap-6",
         )}>
-          <div className="min-h-0 min-w-0 flex-1 flex flex-col">
-            <div className={cn("flex-1 min-h-0 flex flex-col items-center justify-center [container-type:size]", flash && "text-white")} data-testid="question-pane">
+          <div className="race-column min-h-0 min-w-0 flex-1 flex flex-col">
+            <div className={cn("race-question flex-1 min-h-0 flex flex-col items-center justify-center [container-type:size]", flash && "text-white")} data-testid="question-pane">
               <div className="leading-none whitespace-nowrap tracking-tight"
                 style={{ fontSize: `min(${raceDay ? "14rem,40cqh" : "12rem,36cqh"},${equationWidth}cqw)` }}
                 data-testid={desktop ? "desktop-question" : "display-question"}>
@@ -120,9 +127,12 @@ export function RaceScreen({
                 {radio ? <RadioDigits {...radio} /> : answer}
               </div>
             </div>
-            {!raceDay && <SectorProgressGrid {...progress} lap={lap} />}
+            <div className="race-track">
+              {phone && <RaceRoute circuitId={circuitId} completed={player.length} rival={rival} laps={raceLength} />}
+              {!raceDay && <SectorProgressGrid {...progress} lap={lap} />}
+            </div>
           </div>
-          <div className={cn("shrink-0", !desktop && "landscape:w-[46%] landscape:self-center")}>
+          <div className={cn("race-keys shrink-0", !desktop && "landscape:w-[46%] landscape:self-center")}>
             <RaceKeypad desktop={desktop} soundEnabled={soundEnabled} answer={answer} setAnswer={setAnswer} onSubmit={onSubmit}
               disabled={disabled} locked={locked || feedback !== "idle"} powerUps={powerUps} />
           </div>

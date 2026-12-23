@@ -62,7 +62,7 @@ export function RaceKeypad({ desktop, soundEnabled, answer, setAnswer, onSubmit,
         <KeyStrip onKey={handleKey} pressedKey={echo.key} pressSeq={echo.seq}
           disabled={!live} submitDisabled={!answer} />
       ) : (
-        <div className="grid grid-cols-3 gap-2">
+        <div className={cn("race-number-pad grid grid-cols-3 gap-2", powerUps && "with-power-ups")}>
           {keys.map(key => {
             const submit = key === "Enter";
             const remove = key === "Backspace";
@@ -79,7 +79,7 @@ export function RaceKeypad({ desktop, soundEnabled, answer, setAnswer, onSubmit,
                 onClick={event => { if (submit || event.detail === 0) handleKey(key); }}
                 className={cn(
                   "grid place-items-center rounded-xl font-bold text-2xl sm:text-3xl h-[clamp(44px,8dvh,80px)] transition-colors active:scale-95 touch-manipulation",
-                  submit ? "bg-green-600 text-white disabled:bg-flash-ink/10 disabled:text-flash-ink/40 web-hover-brighten"
+                  submit ? "race-submit bg-green-600 text-white disabled:bg-flash-ink/10 disabled:text-flash-ink/40 web-hover-brighten"
                     : "bg-flash-ink/10 text-flash-ink web-hover-glass",
                 )}
                 data-testid={`keypad-${submit ? "submit" : remove ? "delete" : key}`}

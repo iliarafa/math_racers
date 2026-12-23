@@ -62,7 +62,7 @@ const SectorRow = memo(function SectorRow({ name, position, colors, completed, l
   const compact = length > columns;
   const dense = columns >= 50;
   return (
-    <div className="flex items-center gap-2 sm:gap-4" role="img"
+    <div className="sector-row flex items-center gap-2 sm:gap-4" role="img"
       aria-label={`${name ?? "You"}${position ? ` ${position}` : ""}: ${completed} of ${length} laps completed`}>
       {name && (
         <span className={cn("flex gap-1 text-[11px] sm:text-sm tracking-wide", position ? "w-[32%] max-w-48" : "w-8 sm:w-10", rival && "text-flash-ink/65")}>
@@ -99,7 +99,7 @@ export function SectorProgressGrid({
   const columns = mode === "free-practice" ? raceLength : versusBot || duel ? Math.min(raceLength, 20) : 10;
   return (
     <div className="shrink-0 flex flex-col gap-1.5 sm:gap-2 uppercase px-0.5" data-testid="sector-progress-grid">
-      <div className="flex items-center justify-between h-7 sm:h-8 text-[10px] min-[360px]:text-xs sm:text-sm tracking-wide">
+      <div className="sector-caption flex items-center justify-between h-7 sm:h-8 text-[10px] min-[360px]:text-xs sm:text-sm tracking-wide">
         <LapLabel lap={lap} length={raceLength} />
         {level && !penalty && (
           <span className={cn("flex items-center gap-1", level === "ALL PURPLE" && "text-flash-purple")} data-testid="race-level">

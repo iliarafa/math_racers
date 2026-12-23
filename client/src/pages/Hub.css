@@ -114,8 +114,9 @@
   .paddock-start { margin-top: 16px; min-height: 48px; }
 }
 
-/* A short landscape phone has room for the menu beside the daily race. */
-@container (min-width: 450px) and (max-height: 500px) {
+/* Give each side of a wide phone its own destination group. */
+@container (min-width: 450px) and (max-height: 500px),
+           (min-width: 580px) and (max-height: 700px) and (aspect-ratio > 1) {
   .paddock-content {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -132,4 +133,12 @@
   .paddock-season { margin: 0; font-size: clamp(20px, 4cqw, 28px); flex-wrap: wrap; }
   .paddock-season + nav .paddock-row { min-height: 54px; }
   .paddock-season + nav .paddock-row span span { text-transform: none; font-size: 11px; margin-top: 1px; }
+}
+
+@container (min-width: 580px) and (height > 500px) and (max-height: 700px) and (aspect-ratio > 1) {
+  .paddock-content { width: min(100%, 860px); gap: 12px 9%; }
+  .paddock-start { margin-top: 28px; min-height: 56px; font-size: 18px; }
+  .paddock-row { min-height: 10.5cqh; }
+  .paddock-season + nav .paddock-row { min-height: 13cqh; }
+  .paddock-season + nav .paddock-row span span { font-size: 13px; }
 }

@@ -1,18 +1,28 @@
 // Run from the repository root with Playwright and Chromium available.
-// node app_store/tools/Overtake.cjs <directory of unframed captures> [output]
+// node app_store/tools/Overtake.cjs <directory of unframed captures> [output] [--duo]
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
-const formats = {
+const duo = process.argv.includes("--duo");
+const formats = duo ? { iphone_duo: [2853, 2007] } : {
   "iphone_6.9": [1320, 2868],
   "iphone_6.3": [1206, 2622],
   "ipad_13": [2064, 2752],
 };
 
 // Each screenshot is embedded in full, including the original iOS status bar.
-const slides = [
+const slides = duo ? [
+  ["01_quick_race", "Unfold the", "race", "See where you stand against the bot, lap by lap."],
+  ["02_simulator", "Race with", "math", "Solve the sum. Steer into the right lane."],
+  ["03_multiplayer", "Play", "online", "Invite a friend or find a rival at your level."],
+  ["04_tabletop", "Tabletop", "racing", "Follow the race up top. Tap your answers below."],
+  ["05_race_setup", "Set your", "pace", "Choose your track and race 10, 20 or 40 laps."],
+  ["06_reaction", "Lights", "out", "Can you launch in under 0.40 seconds?"],
+  ["07_season", "Race the", "world", "23 circuits. Four Regional Cups."],
+  ["08_paddock", "One tap to", "race", "A fresh 20-lap challenge every day."],
+] : [
   ["01_simulator", "Race with", "math", "Solve the sum. Steer into the right lane."],
   ["02_quick_race", "Beat the", "bot", "Each correct answer earns you a lap."],
   ["03_multiplayer", "Play", "online", "Invite a friend or find a rival at your level."],
@@ -24,8 +34,7 @@ const slides = [
 ];
 
 const font = fs.readFileSync("support/oxanium.woff2").toString("base64");
-const base = process.argv[2];
-const out = process.argv[3] || "app_store/2.0";
+const [base, out = "app_store/2.0"] = process.argv.slice(2).filter(arg => arg !== "--duo");
 
 function layout(tablet, index, shot) {
   const [, lead, accent, detail] = slides[index];
@@ -87,6 +96,17 @@ function layout(tablet, index, shot) {
     background:#030407; box-shadow:inset 0 0 0 .09vw #626570; z-index:-1;
   }
   img {width:100%; height:auto; display:block; border-radius:calc(var(--radius) - var(--bezel))}
+  ${duo ? `
+  body {--bezel:2vw; --radius:6.8vw}
+  figure {width:73vw}
+  @media (orientation:landscape) {
+    body {--bezel:1.23vw; --radius:5.1vw}
+    header {height:20vh; gap:.7vh}
+    h1 {font-size:6vw}
+    p {font-size:2.1vw}
+    figure {width:71vw; bottom:4vh}
+    .speed {transform:rotate(-16deg); height:10vw; top:${light ? 51 : 66}%}
+  }` : ""}
   </style></head><body>
     <div class="track"><div class="speed"></div></div>
     <header><h1>${lead} <span>${accent}</span></h1><p>${detail}</p></header>
@@ -95,16 +115,23 @@ function layout(tablet, index, shot) {
 }
 
 async function render() {
-  assert(base, "Supply a directory containing the three device folders");
+  assert(base, "Supply a directory containing the device folders");
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
-    for (const [device, [width, height]] of Object.entries(formats)) {
+    for (const [device, size] of Object.entries(formats)) {
       const folder = path.join(out, device);
       fs.mkdirSync(folder, { recursive: true });
-      const page = await browser.newPage({ viewport: { width, height } });
+      const page = await browser.newPage();
       for (const [index, [name]] of slides.entries()) {
         const source = fs.readFileSync(path.join(base, device, name + ".png"));
-        await page.setContent(layout(device === "ipad_13", index, source.toString("base64")));
+        // One Duo gallery can mix both displays and both orientations.
+        const [width, height] = duo ? [source.readUInt32BE(16), source.readUInt32BE(20)] : size;
+        if (duo) {
+          const dimensions = [Math.max(width, height), Math.min(width, height)].join("x");
+          assert(["2853x2007", "2034x1398"].includes(dimensions), "Invalid Duo size for " + name);
+        }
+        await page.setViewportSize({ width, height });
+        await page.setContent(layout(duo || device === "ipad_13", index, source.toString("base64")));
         const valid = await page.evaluate(async () => {
           await document.fonts.ready;
           const img = document.querySelector("img");

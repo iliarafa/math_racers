@@ -1,0 +1,71 @@
+.race-track { display: contents; }
+.race-route { display: none; }
+
+/* A race can change shape mid-answer. Rearrange the same controls in CSS
+   so a fold never resets the game, focus, clock or Multiplayer session. */
+.race-phone { container: hud / size; }
+
+@container hud (min-width: 530px) and (min-height: 500px) {
+  .race-phone > header { max-width: none; padding-inline: 1.6cqw; }
+  .race-content {
+    /* GameLayout has already removed the side status area. Shift the gap
+       by half the difference so it sits on the physical centre line. */
+    --centre: calc(50% + (env(safe-area-inset-right) - env(safe-area-inset-left)) / 2);
+    display: grid;
+    max-width: none;
+    grid-template: minmax(0, 1fr) auto / minmax(0, calc(var(--centre) - 4cqw)) minmax(0, 1fr);
+    gap: 2cqh 8cqw;
+    padding-inline: 1.6cqw;
+  }
+  .race-column { display: contents; }
+  .race-question { grid-area: 1 / 2; }
+  .race-track {
+    grid-area: 1 / 1 / 3 / 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 4cqh;
+    padding-block: 3cqh;
+  }
+  .race-route {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .race-keys { grid-area: 2 / 2; width: 100%; align-self: end; }
+  .race-keys button { min-height: 44px; }
+  .race-number-pad button { height: clamp(44px, 10cqh, 78px); }
+  .race-number-pad .race-submit:enabled {
+    background: var(--color-flash-ink);
+    color: var(--color-flash-page);
+  }
+  .race-track [role="status"] { letter-spacing: .045em; }
+  .race-track .sector-caption {
+    height: auto;
+    min-height: 30px;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    row-gap: 4px;
+  }
+  .race-track .sector-row { gap: 8px; }
+}
+
+/* Upright inner display. Keep the entire keypad on the flat lower half
+   and keep the circuit, question and timing strip clear of the fold. */
+@container hud (min-width: 530px) and (min-height: 500px) and (aspect-ratio < 1) {
+  .race-content {
+    grid-template-rows: minmax(0, 1fr) auto 52cqh;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 3cqw;
+    row-gap: 1.5cqh;
+  }
+  .race-track { display: contents; }
+  .race-route { grid-area: 1 / 1; height: 100%; }
+  .race-track > div { grid-area: 2 / 1 / 3 / 3; }
+  .race-keys { grid-area: 3 / 1 / 4 / 3; width: min(100%, 560px); justify-self: center; }
+  .race-number-pad button { height: clamp(44px, 8.7cqh, 86px); }
+  .race-number-pad.with-power-ups button {
+    height: clamp(44px, 7.3cqh, 78px);
+  }
+}
