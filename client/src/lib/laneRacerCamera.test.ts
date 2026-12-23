@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answerRow, chaseFrame, START_CAMERA } from './laneRacerCamera';
+import { overheadTrackSize } from './laneRacerHud';
 
 const cruising = { carX: 0, speedKmh: 120, flashAlpha: 0, flashColor: null };
+
+test('overhead view fits a short landscape road, including the full car after a correct answer', () => {
+  for (const [w, h] of [[568, 127], [568, 244], [844, 314], [932, 354], [390, 654], [1280, 540]]) {
+    const { width, height } = overheadTrackSize(w, h);
+    assert.equal(height, h);
+    assert.ok(width <= w && width > 0);
+    const halfCar = Math.round(width * 0.6 / 3 * 0.4);
+    assert.ok(height * 0.82 + halfCar * 1.14 < h);
+  }
+});
 
 test('chase eases to the same speed and lane framing across refresh rates', () => {
   const drive = (fps: number) => {
@@ -38,7 +49,7 @@ test('acceleration and braking give opposite impulses, disabled with reduced mot
 });
 
 test('all three answer faces fit without overlap from spawn to collision', () => {
-  for (const [width, height] of [[320, 500], [393, 659], [900, 1758], [1280, 627]]) {
+  for (const [width, height] of [[320, 500], [393, 659], [568, 244], [844, 314], [932, 354], [900, 1758], [1280, 627]]) {
     for (const px of [8, 20, 60, 100, 250]) {
       for (const x of [-2.4, 0, 2.4]) {
         const { board, center, gap } = answerRow(width, height, px, x);

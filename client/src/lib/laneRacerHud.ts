@@ -3,6 +3,11 @@
 
 import type { Difficulty } from './gameLogic';
 
+/** Use the whole available height. Cap the width because car and board sizes follow lane width. */
+export function overheadTrackSize(width: number, height: number) {
+  return { width: Math.min(width, Math.round(height * 1.35), Math.max(500, height)), height };
+}
+
 /**
  * Series start/max speeds — ordered Karting < F3 < F2 < F1, Pro = F1.
  *

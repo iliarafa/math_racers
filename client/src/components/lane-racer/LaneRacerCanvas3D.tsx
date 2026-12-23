@@ -24,7 +24,7 @@ interface LaneRacerCanvas3DProps {
   teamId: TeamId;
   setting: CircuitSetting;
   difficulty: Difficulty;
-  /** When true, game loop holds (used to prime WebGL under starting lights). */
+  /** Hold the scene under the starting lights or the pause menu. */
   paused?: boolean;
 }
 
@@ -190,6 +190,7 @@ export const LaneRacerCanvas3D = forwardRef<LaneRacerEngineRef, LaneRacerCanvas3
       <div className="relative w-full h-full" style={{ backgroundColor: setting.sky.fog }}>
         <Canvas
           className="w-full h-full block"
+          frameloop={paused ? 'demand' : 'always'}
           /* Measure in layout px (offsetWidth), not getBoundingClientRect: on a small desktop
              window #root is zoomed (applyDesktopStage), and the rect would shrink it twice. */
           resize={{ offsetSize: true }}

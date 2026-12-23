@@ -144,6 +144,7 @@ export default function Hub() {
                 const passed = licenceSteps[i];
                 return (
                   <Link key={row.href} href={row.href} data-testid={row.testId}
+                    state={{ from: 'school' }}
                     onClick={() => { if (state.soundEnabled) playCarouselClick(); }}
                     aria-current={next ? "step" : undefined}
                     className={`flex items-center gap-3 sm:gap-5 px-4 py-4 sm:py-5 rounded-xl active:scale-[.98] web-hover-brighten ${next ? "bg-school-yellow text-school-ink" : "bg-school-panel"}`}>

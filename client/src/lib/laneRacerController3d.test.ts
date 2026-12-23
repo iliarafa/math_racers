@@ -8,6 +8,29 @@ function race() {
   }, 58);
 }
 
+test('pausing mid-switch freezes Chase Cam and ignores steering until resume', () => {
+  const car = race();
+  car.spawnTokens(7, [4, 9]);
+  car.moveLeft();
+  car.tick(0.04);
+  const { carX, worldScrollZ } = car.renderState;
+  const rowZ = car.renderState.tokens[0].z;
+  assert.ok(carX < 0 && carX > -2.4);
+
+  car.pause();
+  car.moveRight();
+  for (let i = 0; i < 300; i++) car.tick(1 / 60);
+  assert.equal(car.renderState.carX, carX);
+  assert.equal(car.renderState.worldScrollZ, worldScrollZ);
+  assert.equal(car.renderState.tokens[0].z, rowZ);
+  assert.equal(car.needsTokens(), false);
+
+  car.resume();
+  car.tick(1 / 60);
+  assert.ok(car.renderState.carX < carX && car.renderState.carX > -2.4);
+  assert.ok(car.renderState.tokens[0].z > rowZ);
+});
+
 // Drive through the shuffled row with normal controls and a fixed frame time.
 function answer(car: LaneRacerController3D, correct = true) {
   car.spawnTokens(7, [4, 9]);

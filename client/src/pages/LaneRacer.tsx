@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
 import { Link } from "wouter";
-import { RotateCcw, Wrench } from "lucide-react";
+import { useHistoryState } from "wouter/use-browser-location";
+import { Pause, Play, RotateCcw, Wrench } from "lucide-react";
+import { RaceNotice } from "@/components/RaceNotice";
 import { StartLightsScreen } from "@/components/race/StartLights";
 import { SchoolLayout } from "@/components/SchoolLayout";
 import { LANE_RACER_NAME } from "@/lib/modeNames";
@@ -32,10 +34,12 @@ import { useKeyEcho } from "@/hooks/use-key-echo";
 import { LaneRacerEngine } from "@/lib/laneRacerEngine";
 import type { LaneRacerEngineRef } from "@/lib/laneRacerController3d";
 import { paceDifficultyForSpeed } from "@/lib/laneRacerHud";
+import { formatRaceTime } from "@/lib/raceReport";
 import { circuitSetting } from "@/components/lane-racer/atmosphere";
 import { TEAMS, TEAM_SVGS, type TeamId } from "@/lib/carSvgs";
 import { featuredWeekend } from "@/lib/grandPrixWeekends";
 import { CIRCUIT_MENU_ART, MENU_CIRCUITS } from "@/lib/circuitMenuArt";
+import "./LaneRacer.css";
 
 const LaneRacerCanvas3D = lazy(() =>
   import("@/components/lane-racer/LaneRacerCanvas3D").then(m => ({ default: m.LaneRacerCanvas3D })),
@@ -108,10 +112,15 @@ function playBeep(freq: number, duration: number, volume = 0.15) {
 
 export default function LaneRacer() {
   const { state, touchDailyStreak } = useGameState();
+  const fromSchool = useHistoryState<{ from?: string } | null>()?.from === 'school';
+  const exitHref = fromSchool ? '/hub?school=1' : '/hub';
   const [gameStatus, setGameStatus] = useState<GameStatus>('setup');
+  const [pausedAt, setPausedAt] = useState<number | null>(null);
+  const paused = pausedAt !== null;
+  const driving = gameStatus === 'racing' && !paused;
   // Desktop and laptop browsers: steering key legend over the canvas.
   const isDesktop = useLayoutMode() === 'desktop';
-  const keyEcho = useKeyEcho(isDesktop && gameStatus === 'racing');
+  const keyEcho = useKeyEcho(isDesktop && driving);
   const [initialCircuitIndex] = useState(defaultCircuitIndex);
   const [selectedCircuit, setSelectedCircuit] = useState(CIRCUIT_OPTIONS[initialCircuitIndex]);
   const [currentCircuitIndex, setCurrentCircuitIndex] = useState(initialCircuitIndex);
@@ -163,11 +172,10 @@ export default function LaneRacer() {
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<LaneRacerEngineRef | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const pauseButtonRef = useRef<HTMLButtonElement>(null);
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const startTimeRef = useRef(0);
   const prevDisplayRef = useRef<string | undefined>(undefined);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const difficultyLabel =
     DRIVERS.find(d => d.difficulty === dynamicDifficultyDisplay)?.label || 'Karting';
@@ -252,6 +260,7 @@ export default function LaneRacer() {
     setRaceLength(length);
     setGameStatus('countdown');
     setLightsOn(0);
+    setElapsedMs(0);
     setQuestionNum(0);
     setAnswers([]);
     setQuestionDisplay('');
@@ -274,7 +283,7 @@ export default function LaneRacer() {
     timeouts.push(setTimeout(() => {
       setLightsOn(0);
       if (state.soundEnabled) playBeep(1200, 0.2, 0.3);
-      setTimeout(() => setGameStatus('racing'), 300);
+      timeouts.push(setTimeout(() => setGameStatus('racing'), 300));
     }, lightsOutDelay));
     return () => timeouts.forEach(clearTimeout);
   }, [gameStatus, state.soundEnabled]);
@@ -282,7 +291,9 @@ export default function LaneRacer() {
   // Notify App.tsx when entering/leaving race states (hides video & pauses music)
   useEffect(() => {
     const isRacing = gameStatus === 'countdown' || gameStatus === 'racing' || gameStatus === 'finished';
-    window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: isRacing } }));
+    window.dispatchEvent(new CustomEvent('racingStateChange', {
+      detail: { racing: isRacing, hideSoundToggle: gameStatus === 'racing' },
+    }));
     return () => {
       window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: false } }));
     };
@@ -319,33 +330,11 @@ export default function LaneRacer() {
     const canvas = canvasRef.current;
     const wrapper = canvasWrapperRef.current;
 
-    const resize = () => {
-      if (!wrapper) return;
-      const wrapW = wrapper.clientWidth;
-      const h = Math.max(wrapper.clientHeight, 300);
-      const isTablet = Math.min(window.screen.width, window.screen.height) >= 700;
-      let w;
-      if (wrapW > wrapper.clientHeight) {
-        w = Math.min(wrapW, Math.round(h * 9 / 16));
-      } else {
-        w = isTablet ? wrapW : Math.min(wrapW, 500);
-      }
-      canvas.width = w;
-      canvas.height = h;
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-    };
-    resize();
-
-    const engine = new LaneRacerEngine(canvas, {
-      onCorrect: handleCorrect,
-      onWrong: handleWrong,
-      onMiss: handleWrong,
-      onFinished: handleFinished,
-    }, raceLength, selectedTeam, appliedPaceDifficultyRef.current);
-
+    if (!wrapper) return;
+    const engine = new LaneRacerEngine(canvas, engineCallbacks, raceLength, selectedTeam, appliedPaceDifficultyRef.current);
     engineRef.current = engine;
-    startTimeRef.current = Date.now();
+    const resize = () => engine.resize(wrapper.clientWidth, wrapper.clientHeight);
+    resize();
 
     const measureSafeBottom = () => {
       const probe = document.createElement('div');
@@ -358,47 +347,68 @@ export default function LaneRacer() {
     measureSafeBottom();
     engine.start();
 
-    window.addEventListener('resize', resize);
     window.addEventListener('resize', measureSafeBottom);
     const resizeObserver = new ResizeObserver(resize);
-    if (wrapper) resizeObserver.observe(wrapper);
+    resizeObserver.observe(wrapper);
     return () => {
       engine.destroy();
       engineRef.current = null;
-      window.removeEventListener('resize', resize);
       window.removeEventListener('resize', measureSafeBottom);
       resizeObserver.disconnect();
     };
-  }, [gameStatus, renderMode, raceLength, selectedTeam, handleCorrect, handleWrong, handleFinished]);
+  }, [gameStatus, renderMode, raceLength, selectedTeam, engineCallbacks]);
 
-  // Track race start time for 3D mode (2D sets this in its init effect above)
+  // Keep the active engine mounted, including any question already on the road.
+  const pause = useCallback(() => {
+    engineRef.current?.pause();
+    const now = Date.now();
+    setPausedAt(previous => previous ?? now);
+  }, []);
+
+  const resume = useCallback(() => {
+    if (pausedAt === null) return;
+    const stoppedMs = Date.now() - pausedAt;
+    startTimeRef.current += stoppedMs;
+    questionStartTimeRef.current += stoppedMs;
+    setPausedAt(null);
+    engineRef.current?.resume();
+    // Wait until React has removed inert from the header.
+    requestAnimationFrame(() => pauseButtonRef.current?.focus({ preventScroll: true }));
+  }, [pausedAt]);
+
+  // Returning from another app must not restart a race before the player is ready.
   useEffect(() => {
-    if (gameStatus === 'racing' && renderMode === '3d') {
-      startTimeRef.current = Date.now();
-    }
-    return () => {
-      if (gameStatus === 'racing' && renderMode === '3d') {
-        engineRef.current?.destroy();
-        engineRef.current = null;
-      }
+    if (gameStatus !== 'racing') return;
+    startTimeRef.current = Date.now();
+    const onVisibility = () => {
+      if (document.hidden) pause();
     };
-  }, [gameStatus, renderMode]);
+    onVisibility();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [gameStatus, pause]);
 
   // Spawn questions when engine needs them
   useEffect(() => {
-    if (gameStatus !== 'racing') return;
+    if (!driving) return;
     const interval = setInterval(() => {
       if (engineRef.current?.needsTokens() && !engineRef.current.isFinished()) {
         spawnQuestion();
       }
     }, 100);
     return () => clearInterval(interval);
-  }, [gameStatus, spawnQuestion]);
+  }, [driving, spawnQuestion]);
 
   // Keyboard controls
   useEffect(() => {
     if (gameStatus !== 'racing') return;
     const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) paused ? resume() : pause();
+        return;
+      }
+      if (paused) return;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
         engineRef.current?.moveLeft();
@@ -411,42 +421,28 @@ export default function LaneRacer() {
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [gameStatus, state.soundEnabled]);
+  }, [gameStatus, paused, pause, resume, state.soundEnabled]);
 
   // Touch controls
   useEffect(() => {
-    if (gameStatus !== 'racing') return;
+    if (!driving) return;
     const wrapper = canvasWrapperRef.current;
     if (!wrapper) return;
 
+    let startX: number | null = null;
     const handleTouchStart = (e: TouchEvent) => {
-      const touch = e.touches[0];
-      touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+      startX = e.touches[0].clientX;
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
-      const touch = e.changedTouches[0];
-      const start = touchStartRef.current;
-      if (!start) {
-        // Tap — use left/right half
-        const rect = wrapper.getBoundingClientRect();
-        const tapX = touch.clientX - rect.left;
-        if (tapX < rect.width / 2) {
-          engineRef.current?.moveLeft();
-        } else {
-          engineRef.current?.moveRight();
-        }
-        if (state.soundEnabled) playBeep(600, 0.03, 0.05);
-        return;
-      }
-
-      const dx = touch.clientX - start.x;
+      if (startX === null) return;
+      const dx = e.changedTouches[0].clientX - startX;
+      startX = null;
       if (Math.abs(dx) > 30) {
         if (dx < 0) engineRef.current?.moveLeft();
         else engineRef.current?.moveRight();
         if (state.soundEnabled) playBeep(600, 0.03, 0.05);
       }
-      touchStartRef.current = null;
     };
 
     wrapper.addEventListener('touchstart', handleTouchStart, { passive: true });
@@ -455,31 +451,16 @@ export default function LaneRacer() {
       wrapper.removeEventListener('touchstart', handleTouchStart);
       wrapper.removeEventListener('touchend', handleTouchEnd);
     };
-  }, [gameStatus, state.soundEnabled]);
+  }, [driving, state.soundEnabled]);
 
-  // Visibility change (pause/resume)
+  // Stop the clock and rival while the pause menu is open.
   useEffect(() => {
-    if (gameStatus !== 'racing') return;
-    const handleVisibility = () => {
-      if (document.hidden) {
-        engineRef.current?.pause();
-      } else {
-        engineRef.current?.resume();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [gameStatus]);
-
-  // Live timer (centisecond precision)
-  useEffect(() => {
-    if (gameStatus !== 'racing') return;
-    setElapsedMs(0);
+    if (!driving) return;
     const interval = setInterval(() => {
       setElapsedMs(Date.now() - startTimeRef.current);
     }, 16);
     return () => clearInterval(interval);
-  }, [gameStatus]);
+  }, [driving]);
 
   const rivalTargetMs = useMemo(
     () => estimateRivalRaceTimeMs(raceLength, paceDifficulty, selectedOperation),
@@ -585,7 +566,7 @@ export default function LaneRacer() {
 
     return (
       <RaceSetupCard
-        screen={{ backHref: '/hub', backLabel: 'Back to paddock', backTestId: 'lr-setup-back' }}
+        screen={{ backHref: exitHref, backLabel: fromSchool ? 'Back to Driving School' : 'Back to paddock', backTestId: 'lr-setup-back' }}
         motionKey="lr-setup-card"
         testId="lr-setup"
         header={{ eyebrow: LANE_RACER_NAME, title: selectedCircuit.name, flagSrc: CIRCUIT_MENU_ART[selectedCircuit.id]?.flag }}
@@ -604,61 +585,36 @@ export default function LaneRacer() {
     const isRacing = gameStatus === 'racing';
     const setting = circuitSetting(selectedCircuit.id);
     return (
-      <div ref={containerRef} className="fixed inset-0 z-50 flex flex-col bg-black">
-        {/* Fixed-height HUD strips keep the canvas size stable from first paint */}
-        <div
-          className="flex justify-between items-center px-3 py-2 shrink-0"
-          style={{ background: 'black', paddingTop: 'calc(env(safe-area-inset-top) + 8px)', minHeight: 44 }}
-        >
-          <div className="text-xs font-bold" style={{ fontFamily: 'Oxanium, sans-serif', color: 'white' }}>
-            Q {isRacing ? questionNum : 0}/{raceLength}
+      <div className="simulator">
+        <header className="simulator-hud" inert={!driving}>
+          <div className="simulator-count">
+            <span data-testid="simulator-count">Q {isRacing ? questionNum : 0}/{raceLength}</span>
+            <span className="text-green-400">✓ {isRacing ? correctCount : 0}</span>
           </div>
-          <div className="text-2xl font-bold" style={{ fontFamily: 'Oxanium, sans-serif', color: 'white' }}>
-            {isRacing
-              ? `${Math.floor(elapsedMs / 60000)}:${String(Math.floor((elapsedMs % 60000) / 1000)).padStart(2, '0')}.${String(elapsedMs % 1000).padStart(3, '0')}`
-              : '0:00.000'}
+          <span className="simulator-clock" data-testid="hud-clock">{formatRaceTime(elapsedMs)}</span>
+          {isRacing && (
+            <button type="button" ref={pauseButtonRef} aria-label="Pause" aria-keyshortcuts="Escape"
+              className="simulator-pause grid size-11 place-items-center rounded-xl web-hover-glass" data-testid="button-pause" onClick={pause}>
+              <Pause size={22} />
+            </button>
+          )}
+          <div className="simulator-level" style={{ color: difficultyColor }}>{difficultyLabel}</div>
+          <div className="simulator-question">
+            <strong data-testid="simulator-question" style={{ fontSize: `min(44px, ${150 / Math.max(questionDisplay.length, 1)}cqw)` }}>
+              {isRacing ? questionDisplay : '\u00A0'}
+            </strong>
           </div>
-          <div className="text-xs font-bold" style={{ fontFamily: 'Oxanium, sans-serif', color: '#22c55e' }}>
-            ✓ {isRacing ? correctCount : 0}
+          <div className="simulator-progress">
+            <div className="simulator-bar">
+              <div style={{ width: `${playerProgress * 100}%`, backgroundColor: progressColor, color: progressColor }} />
+              <img src={TEAM_PREVIEW_URLS[rivalTeamId]} alt="rival" style={{ left: `${rivalProg * 100}%` }} />
+              <img src={TEAM_PREVIEW_URLS[selectedTeam]} alt="you" style={{ left: `${playerProgress * 100}%` }} />
+            </div>
+            <span>P{isRacing ? position : 1}</span>
           </div>
-        </div>
+        </header>
 
-        <div
-          className="text-xs uppercase tracking-wider font-bold text-center py-1 shrink-0"
-          style={{ fontFamily: 'Oxanium, sans-serif', color: difficultyColor, background: 'black' }}
-        >
-          {difficultyLabel}
-        </div>
-
-        <div
-          className="w-full text-center py-4 font-bold shrink-0"
-          style={{
-            fontFamily: 'Oxanium, sans-serif',
-            fontSize: '2.8rem',
-            background: 'black',
-            color: 'white',
-            minHeight: 80,
-            lineHeight: 1.1,
-          }}
-        >
-          {isRacing ? (questionDisplay || '\u00A0') : '\u00A0'}
-        </div>
-
-        <div
-          className="shrink-0"
-          style={{ background: 'black', padding: '0 12px 8px', display: 'flex', alignItems: 'center', gap: 8, minHeight: 40 }}
-        >
-          <div style={{ position: 'relative', flex: 1, height: 6, background: 'rgba(255,255,255,0.16)', borderRadius: 4 }}>
-            <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(isRacing ? playerProgress : 0) * 100}%`, background: progressColor, borderRadius: 4, boxShadow: `0 0 6px ${progressColor}`, transition: isRacing ? 'width 0.4s ease-out' : 'none' }} />
-            <img src={TEAM_PREVIEW_URLS[rivalTeamId]} alt="rival" style={{ position: 'absolute', top: '50%', left: `${(isRacing ? rivalProg : 0) * 100}%`, height: 32, transform: 'translate(-50%, -50%) rotate(90deg)', transformOrigin: 'center', filter: 'drop-shadow(0 0 2px rgba(0,0,0,0.6))', pointerEvents: 'none', zIndex: 1 }} />
-            <img src={TEAM_PREVIEW_URLS[selectedTeam]} alt="you" style={{ position: 'absolute', top: '50%', left: `${(isRacing ? playerProgress : 0) * 100}%`, height: 32, transform: 'translate(-50%, -50%) rotate(90deg)', transformOrigin: 'center', filter: 'drop-shadow(0 0 2px rgba(0,0,0,0.6))', pointerEvents: 'none', zIndex: 2, transition: isRacing ? 'left 0.4s ease-out' : 'none' }} />
-          </div>
-          <span style={{ color: '#fff', fontWeight: 800, fontSize: 12, fontFamily: 'Oxanium, sans-serif' }}>
-            P{isRacing ? position : 1}
-          </span>
-        </div>
-
-        <div ref={canvasWrapperRef} className="relative flex-1 min-h-0 overflow-hidden bg-black">
+        <div ref={canvasWrapperRef} className="relative flex-1 min-h-0 overflow-hidden touch-none" data-testid="simulator-road" inert={!driving}>
           {renderMode === '3d' ? (
             <Suspense
               fallback={
@@ -676,7 +632,7 @@ export default function LaneRacer() {
                 teamId={selectedTeam}
                 setting={setting}
                 difficulty={paceDifficulty}
-                paused={!isRacing}
+                paused={!driving}
               />
             </Suspense>
           ) : (
@@ -690,6 +646,18 @@ export default function LaneRacer() {
           {isDesktop && isRacing && <LaneKeyHints pressedKey={keyEcho.key} pressSeq={keyEcho.seq} />}
         </div>
 
+        {paused && (
+          <RaceNotice variant="panel" title="Paused"
+            label={<><img src={CIRCUIT_MENU_ART[selectedCircuit.id]?.flag} alt="" />{selectedCircuit.name}</>}
+            actions={<>
+              <button type="button" autoFocus onClick={resume} className="notice-primary" data-testid="button-resume">
+                <Play size={20} /> Resume
+              </button>
+              <Link href={exitHref} replace className="notice-secondary notice-danger" data-testid="button-quit-race">
+                Exit race
+              </Link>
+            </>} />
+        )}
         {gameStatus === 'countdown' && (
           <div className="absolute inset-0 z-[60]">
             <StartLightsScreen lit={lightsOn} />

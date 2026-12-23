@@ -1,6 +1,7 @@
 import { TEAM_SVGS, type TeamId } from './carSvgs';
 import type { Difficulty } from './gameLogic';
 import {
+  overheadTrackSize,
   seriesBaseSpeed,
   seriesMaxSpeed,
   speedAfterCorrect,
@@ -18,7 +19,7 @@ export interface LaneRacerCallbacks {
 interface AnswerToken {
   lane: number; // 0, 1, 2
   value: number;
-  y: number;
+  y: number; // centre in reference track coordinates, independent of viewport size
   isCorrect: boolean;
 }
 
@@ -63,10 +64,11 @@ const carImages: Record<string, HTMLImageElement> = {};
 for (const [teamId, svg] of Object.entries(TEAM_SVGS)) {
   carImages[teamId] = createCarImage(svg);
 }
-const TOKEN_WIDTH = 70;
-const TOKEN_HEIGHT = 50;
+// Keep the approach time and collision point stable even during a phone rotation.
+const TRACK_HEIGHT = 667;
+const CAR_Y = TRACK_HEIGHT * 0.82;
 const LANE_TRANSITION_MS = 150;
-const CAR_HITBOX_HALF = 20;
+const CAR_HITBOX_HALF = 16;
 
 // Feedback timers, measured in normalized ~60fps frames (dt-decremented).
 const FLASH_FRAMES = 12;
@@ -91,8 +93,8 @@ export class LaneRacerEngine {
   private state: EngineState;
   private animFrameId: number | null = null;
   private lastTimestamp: number = 0;
-  private laneTransitionStart: number = 0;
-  private laneTransitionFrom: number = 0;
+  private laneTransitionMs = LANE_TRANSITION_MS;
+  private laneTransitionFrom = 1;
   private totalQuestions: number;
   private waitingForTokens: boolean = true;
   private kerbs: KerbSegment[] = [];
@@ -178,6 +180,15 @@ export class LaneRacerEngine {
     this.safeBottomInset = px;
   }
 
+  resize(availableWidth: number, availableHeight: number) {
+    const { width, height } = overheadTrackSize(availableWidth, availableHeight);
+    if (!width || !height || (this.canvas.width === width && this.canvas.height === height)) return;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    // Resizing clears the canvas, even while the race is paused.
+    if (this.state.paused) this.render();
+  }
+
   /** Apply series pace on next-question boundary (Adaptive promote/demote). Snaps to new base. */
   setPaceDifficulty(difficulty: Difficulty) {
     this.difficulty = difficulty;
@@ -185,14 +196,13 @@ export class LaneRacerEngine {
   }
 
   destroy() {
-    if (this.animFrameId !== null) {
-      cancelAnimationFrame(this.animFrameId);
-      this.animFrameId = null;
-    }
+    this.pause();
   }
 
   pause() {
     this.state.paused = true;
+    if (this.animFrameId !== null) cancelAnimationFrame(this.animFrameId);
+    this.animFrameId = null;
   }
 
   resume() {
@@ -204,17 +214,17 @@ export class LaneRacerEngine {
   }
 
   moveLeft() {
-    if (this.state.carLane > 0) {
+    if (!this.state.paused && this.state.carLane > 0) {
       this.laneTransitionFrom = this.state.carLaneVisual;
-      this.laneTransitionStart = performance.now();
+      this.laneTransitionMs = 0;
       this.state.carLane--;
     }
   }
 
   moveRight() {
-    if (this.state.carLane < 2) {
+    if (!this.state.paused && this.state.carLane < 2) {
       this.laneTransitionFrom = this.state.carLaneVisual;
-      this.laneTransitionStart = performance.now();
+      this.laneTransitionMs = 0;
       this.state.carLane++;
     }
   }
@@ -230,7 +240,7 @@ export class LaneRacerEngine {
     this.state.tokens = values.map((value, i) => ({
       lane: lanes[i],
       value,
-      y: -TOKEN_HEIGHT - 20, // start above canvas
+      y: -50, // start above the track
       isCorrect: value === correct,
     }));
     this.waitingForTokens = false;
@@ -250,22 +260,18 @@ export class LaneRacerEngine {
     const dt = Math.min((timestamp - this.lastTimestamp) / 16.667, 3); // normalize to ~60fps, cap at 3x
     this.lastTimestamp = timestamp;
 
-    this.update(dt, timestamp);
+    this.update(dt);
     this.render();
 
     this.animFrameId = requestAnimationFrame(this.loop);
   };
 
-  private update(dt: number, timestamp: number) {
+  private update(dt: number) {
     const s = this.state;
-    const w = this.canvas.width;
     const h = this.canvas.height;
 
-    // Scale speed to canvas size (reference: iPhone ~667px height)
-    const scale = h / 667;
-
     // Update road scroll
-    const scrollAmount = s.speed * dt * scale;
+    const scrollAmount = s.speed * dt * h / TRACK_HEIGHT;
     s.roadOffset = (s.roadOffset + scrollAmount) % 40;
     s.totalScroll += scrollAmount;
 
@@ -276,7 +282,8 @@ export class LaneRacerEngine {
     }
 
     // Lane transition interpolation
-    const transitionProgress = Math.min((timestamp - this.laneTransitionStart) / LANE_TRANSITION_MS, 1);
+    this.laneTransitionMs = Math.min(this.laneTransitionMs + dt * 16.667, LANE_TRANSITION_MS);
+    const transitionProgress = this.laneTransitionMs / LANE_TRANSITION_MS;
     const eased = 1 - Math.pow(1 - transitionProgress, 3); // ease-out cubic
     s.carLaneVisual = this.laneTransitionFrom + (s.carLane - this.laneTransitionFrom) * eased;
 
@@ -297,30 +304,17 @@ export class LaneRacerEngine {
       s.particles = s.particles.filter(p => p.life > 0);
     }
 
-    // Move tokens down
+    // The physics run on the reference track. Only rendering scales to the current viewport.
     for (const token of s.tokens) {
-      token.y += s.speed * dt * scale;
-    }
-
-    // Check collisions (proportional sizes)
-    const collRoadWidth = w * 0.6;
-    const collLaneWidth = collRoadWidth / 3;
-    const collTokenH = Math.round(collLaneWidth * 0.7 * 0.71);
-    const collHitboxHalf = Math.round(collLaneWidth * 0.2);
-    const carY = h * 0.82;
-    for (const token of s.tokens) {
-      const tokenCenterY = token.y + collTokenH / 2;
-      if (
-        Math.abs(tokenCenterY - carY) < collHitboxHalf &&
-        token.lane === s.carLane
-      ) {
+      token.y += s.speed * dt;
+      if (Math.abs(token.y - CAR_Y) < CAR_HITBOX_HALF && token.lane === s.carLane) {
         this.resolveAnswer(token);
         return;
       }
     }
 
     // Check if all tokens passed below canvas (miss)
-    if (s.tokens.length > 0 && s.tokens.every(t => t.y > h)) {
+    if (s.tokens.length > 0 && s.tokens.every(t => t.y > TRACK_HEIGHT)) {
       this.resolveMiss();
     }
   }
@@ -497,7 +491,7 @@ export class LaneRacerEngine {
     // Answer tokens
     for (const token of s.tokens) {
       const tokenX = roadLeft + token.lane * laneWidth + (laneWidth - tokenW) / 2;
-      const tokenY = token.y;
+      const tokenY = token.y * h / TRACK_HEIGHT - tokenH / 2;
 
       // Token box
       ctx.fillStyle = 'white';
@@ -511,12 +505,12 @@ export class LaneRacerEngine {
       ctx.font = `bold ${fontSize}px Oxanium, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(String(token.value), tokenX + tokenW / 2, tokenY + tokenH / 2);
+      ctx.fillText(String(token.value), tokenX + tokenW / 2, tokenY + tokenH / 2, tokenW - 6);
     }
 
     // Car (with punch-zoom on a correct catch)
     const carX = roadLeft + s.carLaneVisual * laneWidth + (laneWidth - carW) / 2;
-    const carY2 = h * 0.82 - carH / 2;
+    const carY2 = CAR_Y * h / TRACK_HEIGHT - carH / 2;
     const punch = s.carPunchFrames > 0 ? 1 + (s.carPunchFrames / CAR_PUNCH_FRAMES) * 0.14 : 1;
     if (punch !== 1) {
       const pcx = carX + carW / 2;

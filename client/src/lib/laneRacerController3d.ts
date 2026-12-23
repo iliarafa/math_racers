@@ -91,7 +91,7 @@ export class LaneRacerController3D {
   private carLaneVisual = 1;
   private carYaw = 0;
   private carRoll = 0;
-  private laneTransitionStart = performance.now();
+  private laneTransitionMs = LANE_EARLY_MS;
   private laneTransitionFrom = 1;
   private activeTransitionMs = LANE_EARLY_MS;
   private activeLeanYaw = LANE_EARLY_YAW;
@@ -175,14 +175,14 @@ export class LaneRacerController3D {
   }
 
   moveLeft() {
-    if (this.carLane > 0) {
+    if (!this.paused && this.carLane > 0) {
       this.beginLaneTransition();
       this.carLane--;
     }
   }
 
   moveRight() {
-    if (this.carLane < 2) {
+    if (!this.paused && this.carLane < 2) {
       this.beginLaneTransition();
       this.carLane++;
     }
@@ -195,7 +195,7 @@ export class LaneRacerController3D {
 
   private beginLaneTransition() {
     this.laneTransitionFrom = this.carLaneVisual;
-    this.laneTransitionStart = performance.now();
+    this.laneTransitionMs = 0;
     if (this.isLateSlideWindow()) {
       this.activeTransitionMs = LANE_LATE_MS;
       this.activeLeanYaw = LANE_LATE_YAW;
@@ -245,18 +245,16 @@ export class LaneRacerController3D {
       return;
     }
     const dt = Math.min((deltaSeconds * 1000) / 16.667, 3);
-    this.step(dt, performance.now());
+    this.step(dt);
   }
 
-  private step(dt: number, timestamp: number) {
+  private step(dt: number) {
     const scrollAmount = this.speed * dt * SCROLL_STEP;
     this.scrollDelta = scrollAmount;
     this.worldScrollZ += scrollAmount;
 
-    const transitionProgress = Math.min(
-      (timestamp - this.laneTransitionStart) / this.activeTransitionMs,
-      1,
-    );
+    this.laneTransitionMs = Math.min(this.laneTransitionMs + dt * 16.667, this.activeTransitionMs);
+    const transitionProgress = this.laneTransitionMs / this.activeTransitionMs;
     // Smoothstep (ease-in-out): soft leave + soft land — avoids ease-out "curb bounce".
     const eased =
       transitionProgress * transitionProgress * (3 - 2 * transitionProgress);
