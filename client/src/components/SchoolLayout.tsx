@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
+import { useMenuBack } from "@/hooks/use-menu-back";
 import { MathRacerLogo } from "@/components/MathRacerLogo";
 import track from "@assets/driving-school-bg.jpg";
 import "./school.css";
@@ -13,19 +14,14 @@ interface SchoolProps {
 }
 
 export function SchoolLayout({ children, solidBackground, onBack, backLabel = "Back to Driving School" }: SchoolProps) {
+  const school = useMenuBack("/hub?school=1", "Driving School");
   return (
     <div className="school flex flex-col relative h-[var(--stage-h)] overflow-hidden text-white"
       style={{ backgroundImage: solidBackground ? "none" : `linear-gradient(#080d17aa, #0b101bf5 60%, #0b101b), url(${track})` }}>
       <header className="relative flex justify-center items-center shrink-0 h-16 [@media(max-height:480px)]:h-11">
-        {onBack ? (
-          <button type="button" onClick={onBack} aria-label={backLabel} className="absolute left-2 size-11 grid place-items-center" data-testid="button-hub-back">
-            <ChevronLeft />
-          </button>
-        ) : (
-          <Link href="/hub?school=1" aria-label={backLabel} className="absolute left-2 size-11 grid place-items-center">
-            <ChevronLeft />
-          </Link>
-        )}
+        <button type="button" onClick={onBack ?? school.onBack} aria-label={backLabel} className="absolute left-2 size-11 grid place-items-center" data-testid="button-hub-back">
+          <ChevronLeft />
+        </button>
         <Link href="/"><MathRacerLogo className="h-8 md:h-10 [@media(max-height:480px)]:h-6" /></Link>
       </header>
       {children}

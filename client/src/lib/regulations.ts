@@ -4,7 +4,7 @@ import { MAX_PIT_STOPS, PIT_STOP_EVERY } from "./dailyStreak";
 import { CARDS_PER_STAGE, DRIVING_SCHOOL_STAGES, PURPLE_MAJORITY, PURPLE_TIME_FACTOR } from "./drivingSchool";
 import { REACTION_LICENCE_MS } from "./drivingSchoolLicence";
 import { GRAND_PRIX_PRACTICE_LENGTH, RACE_LENGTH } from "./gameLogic";
-import { LANE_RACER_NAME } from "./modeNames";
+import { DRIVER_STANDINGS, LANE_RACER_NAME, TRACK_OF_THE_DAY } from "./modeNames";
 import { DEFAULT_QUICK_RACE_LAPS, QUICK_RACE_LAPS } from "./quickRace";
 import { CURRENT_ROUND, CURRENT_SEASON, MAP_REGIONS, SEASON_CALENDAR } from "./seasonCalendar";
 
@@ -105,7 +105,7 @@ export const rules: Record<Topic, Rule> = {
     related: "overtake",
   },
   daily: {
-    title: "Track of the Day", caption: "Changes at midnight", metric: `${DAILY_RACE_LENGTH} laps`,
+    title: TRACK_OF_THE_DAY, caption: "Changes at midnight", metric: `${DAILY_RACE_LENGTH} laps`,
     question: "What changes each day?",
     steps: [
       ["New challenge", "Start in the Paddock. The circuit and maths change at local midnight. Junior races at F2 and Pro stays at Pro."],
@@ -171,7 +171,7 @@ export const rules: Record<Topic, Rule> = {
     related: "limits",
   },
   standings: {
-    title: "Driver Standings", caption: "Championship", metric: `${MAP_REGIONS.length} cups`,
+    title: DRIVER_STANDINGS, caption: "Championship", metric: `${MAP_REGIONS.length} cups`,
     question: "How do I earn Championship points?",
     steps: [
       [`Bronze · ${points.bronze} pts`, "Finish Race Day. Only Grand Prix weekends count towards the Championship."],

@@ -45,7 +45,8 @@ export function RaceScreen({
   const { mode, raceLength, player, duel } = progress;
   const raceDay = mode === "race-day";
   const box = mode === "free-practice";
-  const title = mode === "multiplayer" ? "Multiplayer" : mode === "daily" ? "Daily GP" : finishModeLabel(mode);
+  const stackTitle = duel || mode === "daily";
+  const title = mode === "multiplayer" ? "Multiplayer" : finishModeLabel(mode);
   const { lap, purple } = displayedLap(player, feedback, duel?.advanceOnMiss);
   // Leave enough width for Pro equations, e.g. "12(x + 13) = 240".
   const equationWidth = Math.min(raceDay ? 24 : 21, 165 / Math.max(question.length, 1));
@@ -70,12 +71,12 @@ export function RaceScreen({
           ) : (
             <h1 className={cn(
               "min-w-0 flex items-center gap-2 sm:gap-4 uppercase whitespace-nowrap text-[10px] min-[360px]:text-xs sm:text-base tracking-wide",
-              duel && "max-[480px]:flex-col max-[480px]:items-start max-[480px]:gap-0",
+              stackTitle && "max-[480px]:flex-col max-[480px]:items-start max-[480px]:gap-0",
             )}>
               {duel?.status ? <span role="alert" className="text-flash-red">{duel.status}</span> : (
                 <>
                   <span className="-skew-x-12">{title}</span>
-                  <span className={cn("shrink-0 h-[1em] w-1 -skew-x-12", accent[mode], duel && "max-[480px]:hidden")} aria-hidden="true" />
+                  <span className={cn("shrink-0 h-[1em] w-1 -skew-x-12", accent[mode], stackTitle && "max-[480px]:hidden")} aria-hidden="true" />
                   <span className="max-w-full truncate text-flash-ink/65">{circuit}</span>
                 </>
               )}

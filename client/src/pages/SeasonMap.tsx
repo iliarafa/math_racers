@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { Link, useLocation, useSearch } from "wouter";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, Trophy as TrophyIcon } from "lucide-react";
+import { useMenuBack } from "@/hooks/use-menu-back";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { MenuSoundButton } from "@/components/MenuSoundButton";
 import { TIER_COLORS } from "@/components/RewardStrip";
@@ -41,6 +42,7 @@ const LANDSCAPE_INSET = { top: 12, bottom: 60 };
 const PIN_SPACING = 64;
 /** A round pin's circle (px, border included) and the dot that marks a nudged pin's true spot. */
 const PIN_SIZE = 40;
+const PIN_WIDTH = 60;
 const LEADER_DOT = 3;
 const BUBBLE = { max: 72, min: 48, perWidth: 0.13, gap: 28 };
 const GLIDE = { duration: 0.7, ease: [0.4, 0, 0.2, 1] as const };
@@ -135,6 +137,7 @@ export default function SeasonMap() {
   const { state, toggleSound } = useGameState();
   const [, setLocation] = useLocation();
   const region = parseMapRegion(useSearch());
+  const { from, onBack, backLabel } = useMenuBack();
   const reduceMotion = useReducedMotion();
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -170,7 +173,7 @@ export default function SeasonMap() {
   const goRegion = (next: MapRegion | null) => {
     setHovered(null);
     setNotice(null);
-    setLocation(next ? `/map?region=${next}` : '/map', { replace: true });
+    setLocation(next ? `/map?region=${next}` : '/map', { replace: true, state: { from } });
   };
 
   useEffect(() => {
@@ -201,8 +204,12 @@ export default function SeasonMap() {
     const rows = roundsInRegion(region);
     const truePx = rows.map((r) => toPx(project(r.lng, r.lat), vb, size));
     const placed = spreadPins(truePx, PIN_SPACING);
-    // Spreading closely spaced rounds can nudge the northernmost pin under the header.
-    for (const pin of placed) pin.y = Math.max(pin.y, PIN_SIZE / 2 + 4);
+    // Keep the full button, including its label and focus ring, inside the map.
+    const edge = PIN_WIDTH / 2 + 2;
+    for (const pin of placed) {
+      pin.x = Math.max(edge, Math.min(size.w - edge, pin.x));
+      pin.y = Math.max(pin.y, PIN_SIZE / 2 + 4);
+    }
     return rows.map((row, i) => ({ row, at: truePx[i], pin: placed[i] }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [region, vbKey, size.w, size.h]);
@@ -241,7 +248,7 @@ export default function SeasonMap() {
       : `${racedCount} of ${openCount} raced · pick a region`);
 
   return (
-    <GameLayout hideGarageButton lockViewport darkBackground wideContent backHref="/hub" shellStyle={{ backgroundColor: NAVY }}
+    <GameLayout hideGarageButton lockViewport darkBackground wideContent onBack={onBack} backLabel={backLabel} shellStyle={{ backgroundColor: NAVY }}
       headerRight={<MenuSoundButton inline enabled={state.soundEnabled} onToggle={toggleSound} />}>
       <div
         ref={stageRef}
@@ -394,14 +401,14 @@ export default function SeasonMap() {
                 "absolute flex flex-col items-center gap-1 outline-none rounded-lg focus-visible:ring-2 focus-visible:ring-white",
                 s === 'upcoming' ? 'cursor-default' : 'web-hover-brighten',
               )}
-              style={{ left: pin.x - 30, top: pin.y - 20, width: 60, ...OXANIUM }}
+              style={{ left: pin.x - PIN_WIDTH / 2, top: pin.y - PIN_SIZE / 2, width: PIN_WIDTH, ...OXANIUM }}
               onClick={() => {
                 click();
                 if (s === 'upcoming') {
                   setNotice(`${titleCase(row.name)} opens race week${row.raceDate ? ` · ${formatRaceDate(row.raceDate)}` : ''}`);
                   return;
                 }
-                setLocation(`/game/grand-prix?round=${row.round}`);
+                setLocation(`/game/grand-prix?round=${row.round}`, { state: { from: "map" } });
               }}
               onMouseEnter={() => showHover(label)}
               onMouseLeave={() => setHovered(null)}
@@ -454,7 +461,7 @@ export default function SeasonMap() {
         </div>
 
         <Link
-          href="/championship"
+          href="/championship" state={{ from: "map" }}
           onClick={click}
           className="absolute right-4 top-3 md:right-8 md:top-5 z-10 flex h-10 items-center gap-1.5 rounded-xl bg-race-action px-3 text-xs font-bold uppercase tracking-wide text-school-ink web-hover-darken"
           style={OXANIUM}

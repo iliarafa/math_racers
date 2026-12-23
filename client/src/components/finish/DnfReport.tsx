@@ -45,7 +45,7 @@ export function DnfReport(props: DnfProps) {
   }, [props.kind]);
 
   const mode = props.kind === "waiting" ? "Multiplayer" : props.kind === "retired" ? finishModeLabel("race-day")
-    : props.mode === "daily" ? "Track of the Day" : finishModeLabel(props.mode);
+    : finishModeLabel(props.mode);
   const track = (
     <header className="report-track">
       {props.flagSrc && <img src={props.flagSrc} alt="" />}

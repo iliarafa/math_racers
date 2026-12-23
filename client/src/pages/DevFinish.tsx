@@ -4,6 +4,7 @@ import { useReducedMotion } from "framer-motion";
 import { BarChart3, Home, Map as MapIcon, RotateCcw } from "lucide-react";
 import { FlagSweep } from "@/components/finish/FlagSweep";
 import { RaceReport, type FinishAction } from "@/components/finish/RaceReport";
+import { TRACK_OF_THE_DAY } from "@/lib/modeNames";
 import {
   FINISH_TIMING,
   finishHeadline,
@@ -15,7 +16,7 @@ import {
 
 const FIXTURES: ReadonlyArray<{ mode: FinishMode; label: string; timeMs: number }> = [
   { mode: "quick-race", label: "Quick Race", timeMs: 53_713 },
-  { mode: "daily", label: "Daily GP", timeMs: 58_432 },
+  { mode: "daily", label: TRACK_OF_THE_DAY, timeMs: 58_432 },
   { mode: "race-day", label: "Race Day", timeMs: 192_408 },
   { mode: "qualifying", label: "Qualifying", timeMs: 48_905 },
   { mode: "gp-practice", label: "GP Practice", timeMs: 81_317 },

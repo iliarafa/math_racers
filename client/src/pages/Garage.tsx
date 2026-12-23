@@ -5,6 +5,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Flag, Headset, ListOrdered, Route,
 import { DriverSwitcher } from "@/components/DriverSwitcher";
 import { DRIVER_PROFILES } from "@/lib/driverProfiles";
 import { usePurchase } from "@/hooks/use-purchase";
+import { useMenuBack } from "@/hooks/use-menu-back";
 import { isNativePlatform } from "@/lib/purchases";
 import garageSound from "@/assets/garsound.m4a";
 import garageBackground from "@assets/garage_background.mp4";
@@ -22,6 +23,7 @@ const destinations = [
 const radioHint = "Shows the answer after a second miss, or on a red flashcard";
 
 export default function Garage() {
+  const { backLabel, onBack } = useMenuBack();
   const { state, activeProfile, toggleSound, toggleTeamRadio, resetAllData } = useGameState();
   const { defaultLabel: profileLabel, tagline } = DRIVER_PROFILES[activeProfile];
   const SoundIcon = state.soundEnabled ? Volume2 : VolumeX;
@@ -66,10 +68,10 @@ export default function Garage() {
         <main className="garage-content menu-frame">
           <header>
             <div className="relative flex h-11 items-center justify-center mb-4">
-              <Link href="/hub" aria-label="Back to Paddock" data-testid="button-back"
+              <button type="button" onClick={onBack} aria-label={backLabel} data-testid="button-back"
                 className="absolute -left-3 size-11 grid place-items-center text-[#c3cede] web-hover-text">
                 <ChevronLeft size={23} aria-hidden />
-              </Link>
+              </button>
               <h1 className="text-3xl font-extrabold uppercase tracking-wide">Garage</h1>
             </div>
             <DriverSwitcher />
@@ -78,7 +80,7 @@ export default function Garage() {
 
           <nav aria-label="Garage">
             {destinations.map(({ href, label, icon: Icon, testId }) => (
-              <Link key={href} href={href} data-testid={testId}
+              <Link key={href} href={href} state={{ from: "garage" }} data-testid={testId}
                 className="garage-row rounded-xl web-hover-glass active:bg-white/10">
                 <Icon size={20} className="text-white" aria-hidden />
                 <span className="flex-1">{label}</span>

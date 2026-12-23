@@ -14,7 +14,7 @@ import { getFpLeaderboard, getGpWeekendLeaderboard, getQuickRaceLeaderboard } fr
 import { globalHint, quickRaceSession, selectLocalBests, sessionLabel, type LocalBoard } from "@/lib/localBests";
 import { QUICK_RACE_LAPS, quickRaceLaps } from "@/lib/quickRace";
 import { ChevronDown, ChevronLeft, Search, X } from "lucide-react";
-import { Link } from "wouter";
+import { useMenuBack } from "@/hooks/use-menu-back";
 import { formatRaceTime } from "@/lib/raceReport";
 import { Trigger as FilterTrigger } from "@radix-ui/react-select";
 import { Select, SelectContent, SelectItem } from "@/components/ui/select";
@@ -74,8 +74,9 @@ function resultDetails(entry: Pick<LeaderboardEntry, "difficultyAchieved" | "tot
   ].filter(Boolean).join(" · ");
 }
 
-export default function Leaderboard() {
+export default function Leaderboard({ backTo }: { backTo?: "race setup" | "race result" }) {
   const { state } = useGameState();
+  const { backLabel, onBack } = useMenuBack("/garage", "Garage");
   const [featuredId] = useState(() => featuredWeekend().circuitId);
   const [pickerIds] = useState(() => leaderboardPickerIds(featuredId));
   const [initial] = useState(() => resolveLeaderboardView({
@@ -153,9 +154,10 @@ export default function Leaderboard() {
   return (
     <GameLayout hideHeader lockViewport shellStyle={{ background: "var(--color-school-navy)" }}>
       <div className="tower-scroll">
-        <Link href="/garage" className="tower-back" aria-label="Back to Garage" data-testid="button-back">
+        <button type="button" onClick={backTo ? () => window.history.back() : onBack} className="tower-back"
+          aria-label={backTo ? `Back to ${backTo}` : backLabel} data-testid="button-back">
           <ChevronLeft />
-        </Link>
+        </button>
         <div className="tower">
           <div className="tower-filters">
             <Select value={selectedCircuit} onValueChange={setSelectedCircuit}>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
 import { Link } from "wouter";
-import { useHistoryState } from "wouter/use-browser-location";
+import { useMenuBack } from "@/hooks/use-menu-back";
 import { Pause, Play, RotateCcw, Wrench } from "lucide-react";
 import { RaceNotice } from "@/components/RaceNotice";
 import { StartLightsScreen } from "@/components/race/StartLights";
@@ -112,8 +112,8 @@ function playBeep(freq: number, duration: number, volume = 0.15) {
 
 export default function LaneRacer() {
   const { state, touchDailyStreak } = useGameState();
-  const fromSchool = useHistoryState<{ from?: string } | null>()?.from === 'school';
-  const exitHref = fromSchool ? '/hub?school=1' : '/hub';
+  const { from, onBack, backLabel } = useMenuBack();
+  const fromSchool = from === 'school';
   const [gameStatus, setGameStatus] = useState<GameStatus>('setup');
   const [pausedAt, setPausedAt] = useState<number | null>(null);
   const paused = pausedAt !== null;
@@ -566,7 +566,7 @@ export default function LaneRacer() {
 
     return (
       <RaceSetupCard
-        screen={{ backHref: exitHref, backLabel: fromSchool ? 'Back to Driving School' : 'Back to paddock', backTestId: 'lr-setup-back' }}
+        screen={{ onBack, backLabel, backTestId: 'lr-setup-back' }}
         motionKey="lr-setup-card"
         testId="lr-setup"
         header={{ eyebrow: LANE_RACER_NAME, title: selectedCircuit.name, flagSrc: CIRCUIT_MENU_ART[selectedCircuit.id]?.flag }}
@@ -653,9 +653,9 @@ export default function LaneRacer() {
               <button type="button" autoFocus onClick={resume} className="notice-primary" data-testid="button-resume">
                 <Play size={20} /> Resume
               </button>
-              <Link href={exitHref} replace className="notice-secondary notice-danger" data-testid="button-quit-race">
+              <button type="button" onClick={onBack} className="notice-secondary notice-danger" data-testid="button-quit-race">
                 Exit race
-              </Link>
+              </button>
             </>} />
         )}
         {gameStatus === 'countdown' && (
@@ -680,16 +680,18 @@ export default function LaneRacer() {
         ? lockedDifficulty
         : (dynamicDifficultyRef.current?.currentDifficulty ?? dynamicDifficultyDisplay);
     const score = calculateLaneRacerScore(totalTime, correctCount, raceLength, achieved);
-    const rating = accuracy === 100 ? 'Perfect Race' : accuracy >= 80 ? 'Podium Finish' : accuracy >= 50 ? 'Points Finish' : 'Did Not Score';
+    const rating = accuracy === 100 ? 'Perfect Race' : accuracy >= 80 ? 'Podium Finish' : accuracy >= 50 ? 'Points Finish' : 'Keep practising';
     return (
-      <SchoolLayout solidBackground>
+      <SchoolLayout solidBackground onBack={onBack} backLabel={backLabel}>
         {showSuperlicenceSplash && (
           <SuperlicenceSplash secondaryLabel="See race result" onClose={() => setShowSuperlicenceSplash(false)} />
         )}
         <main className="flex-1 overflow-y-auto px-4 tabular-nums">
           <div className="lane-result mx-auto max-w-lg py-4">
             <div className="lane-heading">
-              <p className="school-label text-race-label mb-1">Driving School / Sector 03</p>
+              {(fromSchool || licenceWin === 'new') && (
+                <p className="school-label text-race-label mb-1">Driving School / Sector 03</p>
+              )}
               <div className="flex items-baseline justify-between gap-2">
                 <h1 className="school-title">{LANE_RACER_NAME}</h1>
                 <span className="school-label text-white/80">{selectedCircuit.name}</span>

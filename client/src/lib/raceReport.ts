@@ -1,4 +1,5 @@
 import { BADGES, type TrophyTier, type TrophyUpgrade } from './trophies';
+import { TRACK_OF_THE_DAY } from './modeNames';
 import type { ChampionshipSummary } from './championship';
 import { STREAK_LEVELS, streakLevel, weekdayName, type StreakChange, type StreakLevel } from './dailyStreak';
 import type { LayoutMode } from './layoutMode';
@@ -104,7 +105,7 @@ export function finishHeadline(i: { mode: FinishMode; position: number; pole: bo
 
 const MODE_LABELS: Record<FinishMode, string> = {
   'quick-race': 'QUICK RACE',
-  daily: 'DAILY GRAND PRIX',
+  daily: TRACK_OF_THE_DAY.toUpperCase(),
   'race-day': 'RACE DAY',
   qualifying: 'QUALIFYING',
   'gp-practice': 'PRACTICE',

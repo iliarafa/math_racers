@@ -4,9 +4,25 @@ import { quickRaceLaps } from './quickRace.ts';
 import {
   circuitPickerIds,
   leaderboardEmptyMessage,
+  raceBehindBoard,
   resolveLeaderboardView,
   shouldReplaceBest,
 } from './leaderboardRules.ts';
+
+test('leaderboard visits keep the original setup or weekend, independent of board filters', () => {
+  for (const path of ['/game', '/game/free-practice', '/game/quick-race', '/game/grand-prix']) {
+    const raceOrigin = { path, search: path.endsWith('grand-prix') ? 'round=11' : '' };
+    assert.deepEqual(raceBehindBoard('/leaderboard', { raceOrigin }), raceOrigin);
+    assert.equal(raceBehindBoard('/hub', { raceOrigin }), undefined);
+  }
+});
+
+test('direct board links and unrelated routes cannot mount a background race', () => {
+  assert.equal(raceBehindBoard('/leaderboard', null), undefined);
+  for (const path of ['/hub', '/game/daily', '/game/unknown', '/leaderboard', '//other.example']) {
+    assert.equal(raceBehindBoard('/leaderboard', { raceOrigin: { path, search: '' } }), undefined);
+  }
+});
 
 test('replace only when incoming score is strictly higher', () => {
   assert.equal(shouldReplaceBest(null, 100), true);

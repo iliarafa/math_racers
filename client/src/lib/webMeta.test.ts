@@ -8,22 +8,26 @@ test('landing page uses the bare app name and a dark toolbar', () => {
 
 test('menu pages are named after the screen and use the dark toolbar', () => {
   assert.equal(pageMetaFor('/hub').title, 'Paddock · Math Racer');
-  assert.equal(pageMetaFor('/championship').title, 'Championship · Math Racer');
+  assert.equal(pageMetaFor('/hub?season=1').title, 'Season · Math Racer');
+  assert.equal(pageMetaFor('/hub?school=1').title, 'Driving School · Math Racer');
+  assert.equal(pageMetaFor('/championship').title, 'Driver Standings · Math Racer');
+  assert.equal(pageMetaFor('/championship?tab=cups').title, 'Regional Cups · Math Racer');
+  assert.equal(pageMetaFor('/championship?tab=unknown').title, 'Driver Standings · Math Racer');
   assert.equal(pageMetaFor('/leaderboard').title, 'Leaderboard · Math Racer');
-  assert.equal(pageMetaFor('/map?region=europe').title, 'Map · Math Racer');
+  assert.equal(pageMetaFor('/map?region=europe').title, 'Season Map · Math Racer');
   assert.equal(pageMetaFor('/hub').themeColor, DARK_THEME_COLOR);
 });
 
 test('game routes are named after the mode', () => {
   assert.equal(pageMetaFor('/first-lap').title, 'First Lap · Math Racer');
   assert.equal(pageMetaFor('/game/quick-race').title, 'Quick Race · Math Racer');
-  assert.equal(pageMetaFor('/game/daily').title, 'Daily Grand Prix · Math Racer');
+  assert.equal(pageMetaFor('/game/daily').title, 'Track of the Day · Math Racer');
   assert.equal(pageMetaFor('/game/grand-prix').title, 'Grand Prix · Math Racer');
   assert.equal(pageMetaFor('/game').title, 'Free Practice · Math Racer');
   assert.equal(pageMetaFor('/game/unknown-mode').title, 'Race · Math Racer');
 });
 
-test('trailing slashes and query strings do not change the page', () => {
+test('trailing slashes and unrelated query strings do not change the page', () => {
   assert.equal(pageMetaFor('/garage/').title, 'Garage · Math Racer');
   assert.equal(pageMetaFor('/garage?tab=stats').title, 'Garage · Math Racer');
 });

@@ -112,7 +112,7 @@ export function LapReview(props: ReviewProps) {
             {practice ? <><Play size={18} /> Back to Track</> : <><ArrowLeft size={20} /> Back to result</>}
           </button>
           <div className="report-links">
-            {practice ? <Link href="/" className="report-action">End Session</Link> : (
+            {practice ? <Link href="/hub" replace className="report-action">End Session</Link> : (
               <button type="button" className="report-action" data-testid="button-share-debrief" onClick={props.onShare}>
                 <Share2 size={16} /> Share
               </button>

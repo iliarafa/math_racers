@@ -7,6 +7,7 @@ import { StartFlag } from '@/components/StartFlag';
 import { cn } from '@/lib/utils';
 import { playCarouselClick } from '@/lib/uiSound';
 import { MathRacerLogo } from '@/components/MathRacerLogo';
+import type { RaceBoardState } from '@/lib/leaderboardRules';
 import './RaceSetupCard.css';
 import type { SetupRowSpec } from './SetupRow';
 
@@ -31,7 +32,7 @@ export interface RaceSetupCardProps {
   readouts?: { label: string; value: string }[];
   start: { label: string; laps?: number; startsRace: boolean; onStart: () => void; disabled?: boolean; testId?: string };
   onBack?: () => void;
-  leaderboardHref?: string;
+  leaderboard?: { href: string; state: RaceBoardState };
   helpText?: string;
   soundEnabled?: boolean;
   children?: ReactNode;
@@ -135,7 +136,7 @@ export function RaceSetupCard({
   readouts,
   start,
   onBack,
-  leaderboardHref,
+  leaderboard,
   helpText,
   soundEnabled = true,
   children,
@@ -232,7 +233,7 @@ export function RaceSetupCard({
           </span>
         </motion.button>
       </div>
-      {(onBack || leaderboardHref) && (
+      {(onBack || leaderboard) && (
         <div className="setup-footer flex justify-around items-center text-xs font-semibold uppercase tracking-wider text-white/80">
           {onBack && (
             <button type="button" onClick={() => { click(); onBack(); }}
@@ -241,8 +242,8 @@ export function RaceSetupCard({
               <ChevronLeft size={16} /> Back
             </button>
           )}
-          {leaderboardHref && (
-            <Link href={leaderboardHref} onClick={click} className="flex items-center justify-center gap-1.5 min-h-11 px-2 hover:text-white">
+          {leaderboard && (
+            <Link {...leaderboard} onClick={click} className="flex items-center justify-center gap-1.5 min-h-11 px-2 hover:text-white">
               <Trophy size={16} /> Leaderboard
             </Link>
           )}

@@ -43,7 +43,7 @@ function SeasonPoints({ earned, current }: { earned: Trophy[]; current: boolean 
             <span>{earned.filter(t => t.tier === tier).length} × {POINTS[tier]} pts</span>
           </div>
         ))}
-        {current && <Link href="/championship" className="cabinet-cta">Standings <ChevronRight size={17} /></Link>}
+        {current && <Link href="/championship" state={{ from: "trophies" }} className="cabinet-cta">Driver Standings <ChevronRight size={17} /></Link>}
       </DialogContent>
     </Dialog>
   );

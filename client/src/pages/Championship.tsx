@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { ChevronLeft, ChevronRight, Info, Map as MapIcon } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
+import { useMenuBack } from "@/hooks/use-menu-back";
+import { championshipView, DRIVER_STANDINGS, REGIONAL_CUPS } from "@/lib/modeNames";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { MenuSoundButton } from "@/components/MenuSoundButton";
 import { TrophyCupSvg } from "@/components/TrophyArtwork";
@@ -60,7 +62,7 @@ function RegionalCups({ summary, trophies, onSelect }: {
   return (
     <div className="champ-cups" data-testid="regional-cups-grid">
       {summary.regionalCups.map(({ region, label, totalRounds, racedRounds, cupTier, points }) => (
-        <Link key={region} href={`/map?region=${region}`} onClick={onSelect}
+        <Link key={region} href={`/map?region=${region}`} state={{ from: "cups" }} onClick={onSelect}
           className="champ-cup web-hover-brighten" data-tier={cupTier ?? "open"} data-testid={`cup-${region}`}
           aria-label={`${label}, ${racedRounds} of ${totalRounds} rounds, ${points} points${cupTier ? ", " + cupTier + " cup" : ""}. Open region on the map`}>
           <ChevronRight className="absolute right-2 top-2 text-[#b6c3d6]" size={16} aria-hidden />
@@ -112,6 +114,9 @@ function Scoring({ summary }: { summary: ChampionshipSummary }) {
 
 export default function Championship() {
   const { state, activeProfile, toggleSound } = useGameState();
+  const { from, onBack, backLabel } = useMenuBack();
+  const [, navigate] = useLocation();
+  const tab = championshipView(useSearch());
   const summary = useMemo(
     () => computeChampionship(state.trophies, state.playerName),
     [state.trophies, state.playerName],
@@ -121,20 +126,24 @@ export default function Championship() {
   return (
     <GameLayout hideHeader lockViewport shellStyle={{ background: "var(--color-school-navy)" }}>
       <div className="tower-scroll championship-scroll">
-        <Tabs.Root className="tower championship" defaultValue="standings" onValueChange={click}>
+        <Tabs.Root className="tower championship" value={tab} onValueChange={next => {
+          click();
+          navigate(next === "cups" ? "/championship?tab=cups" : "/championship", { replace: true, state: { from } });
+        }}>
           <header>
-            <Link href="/hub" className="champ-back web-hover-text" aria-label="Back to Paddock" data-testid="button-back" onClick={click}>
+            <button type="button" className="champ-back web-hover-text" aria-label={backLabel} data-testid="button-back"
+              onClick={() => { click(); onBack(); }}>
               <ChevronLeft size={22} />
-            </Link>
+            </button>
             <div>
-              <div className="champ-season">{summary.season} · {DRIVER_PROFILES[activeProfile].defaultLabel}</div>
-              <h1>Championship</h1>
+              <div className="champ-season">{summary.season} Championship · {DRIVER_PROFILES[activeProfile].defaultLabel}</div>
+              <h1>{tab === "cups" ? REGIONAL_CUPS : DRIVER_STANDINGS}</h1>
             </div>
             <MenuSoundButton enabled={state.soundEnabled} onToggle={toggleSound} inline />
           </header>
           <Tabs.List className="tower-modes" aria-label="Championship views">
             <Tabs.Trigger value="standings" data-testid="tab-standings">Standings</Tabs.Trigger>
-            <Tabs.Trigger value="cups" data-testid="tab-regional-cups">Regional Cups</Tabs.Trigger>
+            <Tabs.Trigger value="cups" data-testid="tab-regional-cups">{REGIONAL_CUPS}</Tabs.Trigger>
           </Tabs.List>
           <Tabs.Content value="standings" className="champ-view">
             <div className="champ-meta" data-testid="championship-hero">
@@ -151,7 +160,7 @@ export default function Championship() {
             <RegionalCups summary={summary} trophies={state.trophies} onSelect={click} />
           </Tabs.Content>
           <footer>
-            <Link href="/map" className="champ-map web-hover-darken" data-testid="championship-map" onClick={click}>
+            <Link href="/map" state={{ from: tab }} className="champ-map web-hover-darken" data-testid="championship-map" onClick={click}>
               <MapIcon size={20} /> Season Map
             </Link>
             <Scoring summary={summary} />

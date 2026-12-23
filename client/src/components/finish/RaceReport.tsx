@@ -41,6 +41,7 @@ export type FinishAction = {
   startsRace?: boolean;
   /** Rendered as a wouter <Link>; Enter navigates with setLocation. */
   href?: string;
+  state?: unknown;
   onSelect?: () => void;
   testId: string;
 };
@@ -170,7 +171,7 @@ export function RaceReport(props: RaceReportProps) {
   const runPrimary = () => {
     const primary = actionsRef.current.find((a) => a.primary) ?? actionsRef.current[0];
     if (!primary) return;
-    if (primary.href) setLocation(primary.href);
+    if (primary.href) setLocation(primary.href, { state: primary.state });
     else primary.onSelect?.();
   };
 
@@ -440,7 +441,7 @@ export function ActionButton({ action, armed, beforeSelect }: { action: FinishAc
     </>
   );
   return action.href ? (
-    <Link href={action.href} onClick={onClick} className={className} data-testid={action.testId}>
+    <Link href={action.href} state={action.state} onClick={onClick} className={className} data-testid={action.testId}>
       {content}
     </Link>
   ) : (

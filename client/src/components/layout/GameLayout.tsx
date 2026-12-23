@@ -25,6 +25,7 @@ interface GameLayoutProps {
   headerRight?: React.ReactNode;
   headerAfterLogo?: React.ReactNode;
   backHref?: string;
+  backLabel?: string;
   /** When set, the back chevron calls this instead of navigating to backHref. */
   onBack?: () => void;
   shellStyle?: CSSProperties;
@@ -34,17 +35,15 @@ interface GameLayoutProps {
   menuFrame?: boolean;
 }
 
-export function GameLayout({ children, trackName, hideHeader = false, hideLogo = false, lockViewport = false, darkBackground = false, backdropSrc, hideGarageButton = false, centerHeader = false, headerRight, headerAfterLogo, backHref, onBack, shellStyle, wideContent = false, menuFrame = false }: GameLayoutProps) {
+export function GameLayout({ children, trackName, hideHeader = false, hideLogo = false, lockViewport = false, darkBackground = false, backdropSrc, hideGarageButton = false, centerHeader = false, headerRight, headerAfterLogo, backHref, backLabel = "Back", onBack, shellStyle, wideContent = false, menuFrame = false }: GameLayoutProps) {
   const backChevron = (className: string) =>
     onBack ? (
-      <button onClick={onBack} className={className} data-testid="button-back">
+      <button type="button" onClick={onBack} aria-label={backLabel} className={className} data-testid="button-back">
         <ChevronLeft size={24} />
       </button>
     ) : backHref ? (
-      <Link href={backHref}>
-        <button className={className} data-testid="button-back">
-          <ChevronLeft size={24} />
-        </button>
+      <Link href={backHref} aria-label={backLabel} className={className} data-testid="button-back">
+        <ChevronLeft size={24} />
       </Link>
     ) : null;
 

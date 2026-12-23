@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { Switch, Route, Redirect, useLocation } from "wouter";
+import { Switch, Route, Redirect, useLocation, useSearch } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
+import { raceBehindBoard, type RaceBoardState } from "@/lib/leaderboardRules";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -41,14 +43,17 @@ import Championship from "@/pages/Championship";
 const DevFinish = import.meta.env.DEV ? lazy(() => import("@/pages/DevFinish")) : null;
 
 function Router() {
+  // Keep the active Game mounted for a leaderboard detour. A direct link has no race to restore.
+  const [path] = useLocation();
+  const origin = raceBehindBoard(path, useHistoryState<RaceBoardState | null>());
   return (
-    <Switch>
+    <Switch location={origin?.path ?? path}>
       <Route path="/" component={Welcome} />
       <Route path="/first-lap" component={FirstLap} />
       <Route path="/hub" component={Hub} />
       <Route path="/dev/circuit-maps" component={DevCircuitMaps} />
-      <Route path="/game/:mode" component={Game} />
-      <Route path="/game" component={Game} />
+      <Route path="/game/:mode"><Game boardOrigin={origin} /></Route>
+      <Route path="/game"><Game boardOrigin={origin} /></Route>
       <Route path="/championship" component={Championship} />
       <Route path="/garage" component={Garage} />
       <Route path="/strategy" component={StrategyGuide} />
@@ -61,7 +66,7 @@ function Router() {
       <Route path="/racer-log" component={RacerLog} />
       <Route path="/trophies" component={TrophyCabinet} />
       <Route path="/map" component={SeasonMap} />
-      <Route path="/leaderboard" component={Leaderboard} />
+      <Route path="/leaderboard"><Leaderboard /></Route>
       <Route path="/lane-racer" component={LaneRacer} />
       {DevFinish && <Route path="/dev/finish"><Suspense fallback={null}><DevFinish /></Suspense></Route>}
       <Route component={NotFound} />
@@ -179,9 +184,10 @@ function MenuMusic() {
 /** Browser tab title and toolbar tint per route; a no-op inside the native app. */
 function WebMeta() {
   const [location] = useLocation();
+  const search = useSearch();
   useEffect(() => {
-    applyPageMeta(location);
-  }, [location]);
+    applyPageMeta(search ? `${location}?${search}` : location);
+  }, [location, search]);
   return null;
 }
 

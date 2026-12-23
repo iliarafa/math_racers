@@ -30,7 +30,7 @@ test('race headline: P1 is a win, any other place finishes', () => {
 });
 
 test('the daily report shows race position, accuracy and its own mode label', () => {
-  assert.equal(finishModeLabel('daily'), 'DAILY GRAND PRIX');
+  assert.equal(finishModeLabel('daily'), 'TRACK OF THE DAY');
   assert.equal(finishHeadline({ mode: 'daily', position: 1, pole: false }).win, true);
   assert.equal(finishStatsLine({ mode: 'daily', mistakes: 2, raceLength: 20 }), '2 MISTAKES · 90% ACCURACY');
 });

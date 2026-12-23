@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Link } from "wouter";
+import { useMenuBack } from "@/hooks/use-menu-back";
 import { StartLights, startLightsStyle } from "@/components/race/StartLights";
 import { SchoolLayout } from "@/components/SchoolLayout";
 import { useGameState } from "@/lib/gameLogic";
@@ -44,6 +44,7 @@ const playBeep = (frequency: number = 800, duration: number = 150) => {
 };
 
 export default function ReactionTest() {
+  const { onBack } = useMenuBack("/hub?school=1", "Driving School");
   const { state } = useGameState();
   const [gameState, setGameState] = useState<GameState>('idle');
   const [lightsOn, setLightsOn] = useState(0);
@@ -208,7 +209,7 @@ export default function ReactionTest() {
                 {bestMs < REACTION_LICENCE_MS && <span className="text-flash-green"> · Licence passed</span>}
               </>}
             </div>
-            {finished && <Link href="/hub?school=1" className="inline-block py-3 text-sm font-bold">Back to Driving School</Link>}
+            {finished && <button type="button" onClick={onBack} className="inline-block py-3 text-sm font-bold">Back to Driving School</button>}
           </div>
         </div>
       </main>

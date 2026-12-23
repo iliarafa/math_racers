@@ -10,6 +10,15 @@ export const LEADERBOARD_OPERATIONS = [
 
 export type LeaderboardTab = 'free-practice' | 'grand-prix' | 'quick-race';
 
+// Board filters belong to the shared URL. Only this visit knows about the race behind it.
+export type RaceBoardState = { raceOrigin: { path: string; search: string } };
+
+export function raceBehindBoard(path: string, state: RaceBoardState | null) {
+  const origin = state?.raceOrigin;
+  if (path !== '/leaderboard' || !origin || typeof origin.search !== 'string') return;
+  if (/^\/game(?:\/(?:quick-race|grand-prix|free-practice))?\/?$/.test(origin.path)) return origin;
+}
+
 export function shouldReplaceBest(existingScore: number | null, incomingScore: number): boolean {
   return existingScore === null || incomingScore > existingScore;
 }

@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useReducedMotion } from "framer-motion";
 import { useLocation, useParams, useSearch } from "wouter";
+import { useMenuBack } from "@/hooks/use-menu-back";
+import type { RaceBoardState } from "@/lib/leaderboardRules";
+import { TRACK_OF_THE_DAY } from "@/lib/modeNames";
+import Leaderboard from "./Leaderboard";
 import { RaceNotice } from "@/components/RaceNotice";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { getMapLapLength } from "@/components/LiveCircuitMap";
@@ -24,7 +28,7 @@ import { operationRow, levelRow } from "@/components/setup/setupRows";
 import { submitFpLeaderboardEntry, submitGpWeekendEntry, submitQuickRaceEntry, GpWeekendLeaderboardSubmission, QuickRaceLeaderboardSubmission } from "@/lib/supabase";
 import { localBestKey, fpSessionForLaps, quickRaceSession, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
 import { toast } from "@/hooks/use-toast";
-import { RotateCcw, Home, Play, BarChart3, ChevronLeft, RotateCw, Map as MapIcon, Wrench } from "lucide-react";
+import { RotateCcw, Home, Play, BarChart3, ChevronLeft, RotateCw, Map as MapIcon } from "lucide-react";
 import { usePurchase } from "@/hooks/use-purchase";
 import { Paywall } from "@/components/Paywall";
 import { grandPrixDevBypass } from "@/lib/drivingSchoolLicence";
@@ -154,7 +158,7 @@ const playAeroActivatedSound = () => {
   }
 };
 
-export default function Game() {
+export default function Game({ boardOrigin }: { boardOrigin?: RaceBoardState['raceOrigin'] }) {
   const { state, activeProfile, recordDailyCompletion, addCoins, incrementStreak, resetStreak, incrementLaps, addCareerPoints, incrementRacesWon, earnBadge, awardWeekendTrophy, touchDailyStreak, settleMilestones, ingestFactResults, updatePersonalBest, recordLocalBest, recordLapTime, setPlayerName } = useGameState();
   const { isPremium, isLoading: isPurchaseLoading } = usePurchase();
   const [path, setLocation] = useLocation();
@@ -175,7 +179,8 @@ export default function Game() {
    * A missing, unknown or not-yet-open round falls back to this week's round while a season runs;
    * between seasons there is no such round, so the screen sends the player to the map instead.
    */
-  const search = useSearch();
+  const locationSearch = useSearch();
+  const search = boardOrigin?.search ?? locationSearch;
   /**
    * The featured weekend (the track of the day between seasons), read once per visit, so a
    * session that crosses midnight keeps its track, board and personal best.
@@ -195,6 +200,7 @@ export default function Game() {
   const circuitName = daily?.name ?? gp.name;
   /** Leaving a weekend started on the map goes back to its region there, so the new medal shows. */
   const exitHref = mapWeekend ? `/map?region=${mapWeekend.region}` : '/hub';
+  const { from, onBack, backLabel } = useMenuBack(exitHref, mapWeekend ? 'Season Map' : 'Paddock');
   const [raceMode, setRaceMode] = useState<'solo' | 'bot' | 'multiplayer'>('bot');
   const [botProgress, setBotProgress] = useState(0);
   const [botLapResults, setBotLapResults] = useState<Array<{
@@ -328,6 +334,7 @@ export default function Game() {
     : isQuickRace
       ? `/leaderboard?mode=quick-race&circuit=${gp.circuitId}&operation=${encodeURIComponent(selectedOperation)}&laps=${quickLaps}`
       : `/leaderboard?mode=free-practice&circuit=${gp.circuitId}&operation=${encodeURIComponent(selectedOperation)}`;
+  const boardLink = { href: leaderboardHref, state: { raceOrigin: { path, search } } };
 
   const raceLength = (() => {
     if (daily) return daily.laps;
@@ -565,8 +572,9 @@ export default function Game() {
     }
   }, [selectedTab, isPracticeMode]);
 
-  // Handle mode query parameter from navigation
+  // Only the legacy /game entry accepts a mode override. Board filters also use "mode".
   useEffect(() => {
+    if (path !== '/game') return;
     const params = new URLSearchParams(window.location.search);
     const mode = params.get('mode');
     if (mode === 'practice') {
@@ -594,17 +602,24 @@ export default function Game() {
     }
   }, []);
 
+  // Browser Forward can revisit a previous setup's board after the driver has started.
+  // Never let it hide a running clock, the starting lights or a pending result.
+  const boardOpen = !!boardOrigin && (gameStatus === 'selecting' || (gameStatus === 'finished' && finishMomentDone));
+  useEffect(() => {
+    if (boardOrigin && !boardOpen) window.history.back();
+  }, [boardOrigin, boardOpen]);
+
   // Notify App.tsx when entering/leaving race states (hides video & pauses music).
   // Keep mute clear of the race controls. Bring it back on the pause overlay.
   const hudActive = gameStatus === 'racing' && !isPaused;
   useEffect(() => {
-    const isRacing = gameStatus === 'countdown' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed';
+    const isRacing = !boardOpen && (gameStatus === 'countdown' || gameStatus === 'racing' || gameStatus === 'finished' || gameStatus === 'crashed');
     const hideSoundToggle = hudActive || (isRacing && isGrandPrix && grandPrixPhase === 'rw_race');
     window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: isRacing, hideSoundToggle } }));
     return () => {
       window.dispatchEvent(new CustomEvent('racingStateChange', { detail: { racing: false, hideSoundToggle: false } }));
     };
-  }, [gameStatus, isGrandPrix, grandPrixPhase, hudActive]);
+  }, [gameStatus, isGrandPrix, grandPrixPhase, hudActive, boardOpen]);
 
   // Countdown sequence: 5 lights, then immediately start racing
   useEffect(() => {
@@ -692,6 +707,7 @@ export default function Game() {
 
   useEffect(() => () => {
     radioTokenRef.current += 1; // no reveal or chirp after leaving
+    if (overtakeTimerRef.current) clearTimeout(overtakeTimerRef.current);
   }, []);
 
   // Only Track of the Day bypasses setup. Changing a setup row never starts the lights.
@@ -1594,10 +1610,10 @@ export default function Game() {
     setRaceMode('solo');
   };
 
-  /** Leave the session entirely: reset, then back to the Paddock (or the map, for a weekend started there). */
+  /** Exit the session without leaving a race in the Back stack. */
   const quitToPaddock = () => {
-    restartRace();
-    setLocation(exitHref);
+    if (mapWeekend && from === 'map') onBack();
+    else setLocation(exitHref, { replace: true });
   };
 
   // Helper to reset race state and go back to selecting screen (for Grand Prix phase transitions)
@@ -1873,6 +1889,9 @@ export default function Game() {
     }
   }, [gpMissing, path, setLocation]);
 
+  if (boardOpen) {
+    return <Leaderboard backTo={gameStatus === 'finished' ? 'race result' : 'race setup'} />;
+  }
   if (gpMissing) return null;
 
   // The Grand Prix is open to everyone — the Superlicence is a badge, not a key.
@@ -1977,8 +1996,8 @@ export default function Game() {
         )}
         <RaceSetupCard
           screen={{
-            backHref: exitHref,
-            backLabel: mapWeekend ? 'Back to map' : 'Back to paddock',
+            onBack,
+            backLabel,
             backTestId: 'button-back-menu',
             video: chooseTrackVideo,
           }}
@@ -1986,7 +2005,7 @@ export default function Game() {
           testId={`hero-card-${isGrandPrix ? '' : isQuickRace ? 'qr-' : 'pst-'}${gp.circuitId}`}
           header={{
             eyebrow: isPreSeasonTesting && CURRENT_ROUND === null && gp.round === sessionWeekend.round
-              ? `${modeLabel} · Track of the day`
+              ? `${modeLabel} · ${TRACK_OF_THE_DAY}`
               : `${modeLabel} · Round ${gp.round}`,
             title: gp.name,
             flagSrc: gp.flagImage,
@@ -1995,7 +2014,7 @@ export default function Game() {
           mapImageSrc={setupDetailMap ?? gp.trackImage}
           invertMap={!setupDetailMap}
           mapStageClass={gp.mapStageClass}
-          leaderboardHref={leaderboardHref}
+          leaderboard={boardLink}
           rows={rows}
           start={{
             startsRace: true,
@@ -2030,11 +2049,9 @@ export default function Game() {
   }
 
   if (gameStatus === 'crashed') {
-    const exit: FinishAction = isQuickOrDaily
-      ? { id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-crash-paddock' }
-      : mapWeekend
-        ? { id: 'map', label: 'Back to Map', icon: MapIcon, onSelect: quitToPaddock, testId: 'button-crash-map' }
-        : { id: 'garage', label: 'Back to Garage', icon: Wrench, href: '/garage', testId: 'button-crash-garage' };
+    const exit: FinishAction = mapWeekend
+      ? { id: 'map', label: 'Back to Map', icon: MapIcon, onSelect: quitToPaddock, testId: 'button-crash-map' }
+      : { id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-crash-paddock' };
     return <DnfReport kind="crashed" mode={finishMode} circuitName={circuitName} flagSrc={flagSrc}
       lap={progress + 1} raceLength={raceLength} mistakes={mistakeLog}
       onRetry={isQuickOrDaily ? restartRace : undefined} exit={exit} />;
@@ -2069,7 +2086,7 @@ export default function Game() {
       startsRace: isDaily, onSelect: restartRace, testId: 'button-race-again',
     };
     const leaderboard: FinishAction = {
-      id: 'leaderboard', label: 'Leaderboard', href: leaderboardHref, testId: 'button-leaderboard',
+      id: 'leaderboard', label: 'Leaderboard', ...boardLink, testId: 'button-leaderboard',
     };
     const debrief: FinishAction = {
       id: 'debrief', label: 'Debrief', icon: BarChart3, onSelect: () => setShowAnalytics(true), testId: 'button-debrief',
@@ -2084,15 +2101,11 @@ export default function Game() {
       setIsPracticeMode(false);
       setRaceMode('bot');
     };
+    const exit: FinishAction = mapWeekend
+      ? { id: 'map', label: 'Back to Map', icon: MapIcon, onSelect: quitToPaddock, testId: 'button-back-to-map' }
+      : { id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu' };
     const actions: FinishAction[] =
-      isQuickOrDaily ? [raceAgain, ...(daily ? [] : [leaderboard]), debrief, {
-        id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
-      }]
-      : finishMode === 'race-day' ? [raceAgain, leaderboard, debrief, mapWeekend ? {
-        id: 'map', label: 'Back to Map', icon: MapIcon, onSelect: quitToPaddock, testId: 'button-back-to-map',
-      } : {
-        id: 'main-menu', label: 'Main Menu', icon: Home, href: '/', testId: 'button-main-menu',
-      }]
+      isQuickOrDaily || finishMode === 'race-day' ? [raceAgain, ...(daily ? [] : [leaderboard]), debrief, exit]
       : finishMode === 'qualifying' ? [{
         id: 'continue', label: 'Continue to Race', primary: true,
         onSelect: continueTo('rw_race'), testId: 'button-continue',
@@ -2101,11 +2114,7 @@ export default function Game() {
         id: 'continue', label: 'Continue to Qualifying', primary: true,
         onSelect: continueTo('rw_qualifying'), testId: 'button-continue',
       }, startOver]
-      : [{
-        id: 'leaderboard', label: 'View Leaderboard', primary: true, href: leaderboardHref, testId: 'button-leaderboard',
-      }, {
-        id: 'paddock', label: 'Back to Paddock', icon: Home, onSelect: quitToPaddock, testId: 'button-main-menu',
-      }];
+      : [{ ...leaderboard, label: 'View Leaderboard', primary: true }, exit];
 
     const submitName = () => {
       const trimmed = nameInput.trim();
@@ -2132,6 +2141,7 @@ export default function Game() {
           actions={actions}
           notes={notes}
           hold={showNamePrompt || trophyPending || showAnalytics}
+          forceReducedMotion={finishMomentDone}
           onMomentEnd={() => setFinishMomentDone(true)}
           soundEnabled={state.soundEnabled}
         />

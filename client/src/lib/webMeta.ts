@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { LANE_RACER_NAME } from './modeNames';
+import { championshipView, DRIVER_STANDINGS, hubView, LANE_RACER_NAME, REGIONAL_CUPS, TRACK_OF_THE_DAY } from './modeNames';
 
 /**
  * Browser-only page chrome: the tab title, the toolbar tint (`theme-color`) and the
@@ -26,8 +26,8 @@ const PAGES: Record<string, PageEntry> = {
   '/game/quick-race': { page: 'Quick Race' },
   '/game/free-practice': { page: 'Free Practice' },
   '/game/grand-prix': { page: 'Grand Prix' },
-  '/game/daily': { page: 'Daily Grand Prix' },
-  '/championship': { page: 'Championship' },
+  '/game/daily': { page: TRACK_OF_THE_DAY },
+  '/championship': { page: DRIVER_STANDINGS },
   '/garage': { page: 'Garage' },
   '/strategy': { page: 'Strategy Guide' },
   '/driving-school': { page: 'Flashcards' },
@@ -36,7 +36,7 @@ const PAGES: Record<string, PageEntry> = {
   '/regulations': { page: 'Regulations' },
   '/racer-log': { page: 'Racer Log' },
   '/trophies': { page: 'Trophies' },
-  '/map': { page: 'Map' },
+  '/map': { page: 'Season Map' },
   '/leaderboard': { page: 'Leaderboard' },
   '/lane-racer': { page: LANE_RACER_NAME },
   '/dev/circuit-maps': { page: 'Circuit Maps' },
@@ -50,12 +50,19 @@ export interface PageMeta {
   themeColor: string;
 }
 
-/** Tab title and toolbar tint for a wouter location (query string and trailing slash ignored). */
+/** Only a change of screen or tab changes the browser title. */
 export function pageMetaFor(location: string): PageMeta {
-  const path = location.replace(/[?#].*$/, '').replace(/\/+$/, '') || '/';
-  const entry = PAGES[path] ?? (path.startsWith('/game/') ? RACE : NOT_FOUND);
+  const [pathname, search = ''] = location.split('#')[0].split('?');
+  const path = pathname.replace(/\/+$/, '') || '/';
+  let { page } = PAGES[path] ?? (path.startsWith('/game/') ? RACE : NOT_FOUND);
+  if (path === '/hub') {
+    const view = hubView(search);
+    if (view === 'season') page = 'Season';
+    if (view === 'school') page = 'Driving School';
+  }
+  if (path === '/championship' && championshipView(search) === 'cups') page = REGIONAL_CUPS;
   return {
-    title: entry.page ? `${entry.page} · ${APP_NAME}` : APP_NAME,
+    title: page ? `${page} · ${APP_NAME}` : APP_NAME,
     themeColor: DARK_THEME_COLOR,
   };
 }

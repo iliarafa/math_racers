@@ -1,5 +1,5 @@
 import { STREAK_LEVELS } from './dailyStreak';
-import { LANE_RACER_NAME } from './modeNames';
+import { LANE_RACER_NAME, TRACK_OF_THE_DAY } from './modeNames';
 
 /**
  * Trophy cabinet: one trophy per Grand Prix weekend raced (Race Day finished),
@@ -133,7 +133,7 @@ export const BADGES: readonly Badge[] = [
   { id: BADGE_SUPERLICENCE, label: 'Superlicence', blurb: `Clear every flashcard stage, beat the Reaction Test target and win in ${LANE_RACER_NAME}.`, glyph: 'SL' },
   ...STREAK_BADGES,
   { id: 'facts-50', label: '50 Facts', blurb: 'Master fifty maths facts.', glyph: '50' },
-  { id: 'daily-5', label: 'Daily 5', blurb: 'Complete five Daily Grand Prix challenges.', glyph: 'D5' },
+  { id: 'daily-5', label: 'Daily 5', blurb: `Complete five ${TRACK_OF_THE_DAY} challenges.`, glyph: 'D5' },
   { id: 'regional-cup', label: 'Regional Cup', blurb: 'Complete every round in a region on the Season Map.', glyph: 'RC' },
   { id: 'season-champion', label: 'Season Champion', blurb: 'Finish every round and take first place in the championship.', glyph: 'WC' },
   { id: 'pro-win', label: 'Pro Winner', blurb: 'Beat the bot in Quick Race or Race Day with the Pro profile.', glyph: 'PRO' },
@@ -152,7 +152,7 @@ export type MilestoneContext = {
    * (it imports drivingSchool, which imports gameLogic, which imports this file).
    */
   superlicence: boolean;
-  /** Number of unique Daily Grand Prix days completed. */
+  /** Number of unique Track of the Day challenges completed. */
   dailyCompletions?: number;
   /** Number of Regional Cups won in the current season. */
   regionalCupsWon?: number;
