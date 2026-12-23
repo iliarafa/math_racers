@@ -6,7 +6,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Trophy } fro
 import { StartFlag } from '@/components/StartFlag';
 import { cn } from '@/lib/utils';
 import { playCarouselClick } from '@/lib/uiSound';
-import logoImage from '@assets/logo-white.svg';
+import { MathRacerLogo } from '@/components/MathRacerLogo';
 import './RaceSetupCard.css';
 import type { SetupRowSpec } from './SetupRow';
 
@@ -276,7 +276,7 @@ export function RaceSetupCard({
             <ChevronLeft size={22} />
           </Link>
         )}
-        <img src={logoImage} alt="Math Racer" />
+        <MathRacerLogo />
       </header>
       <main>{setup}</main>
     </div>

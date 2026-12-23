@@ -1,12 +1,12 @@
 import { Link } from "wouter";
 import { CirclePlay } from "lucide-react";
+import { MathRacerLogo } from "@/components/MathRacerLogo";
 import { MenuSoundButton } from "@/components/MenuSoundButton";
 import { StartFlag } from "@/components/StartFlag";
 import { useGameState } from "@/lib/gameLogic";
 import { CURRENT_SEASON } from "@/lib/seasonCalendar";
 import { playCarouselClick } from "@/lib/uiSound";
 import heroImage from "@assets/hero_tight_post.png";
-import logoWhiteImage from "@assets/logo-white.svg";
 import "./Welcome.css";
 
 export default function Welcome() {
@@ -31,7 +31,7 @@ export default function Welcome() {
         </header>
 
         <div className="welcome-hero">
-          <h1><img src={logoWhiteImage} alt="Math Racer" data-testid="img-logo" /></h1>
+          <h1><MathRacerLogo variant="wordmark" data-testid="img-logo" /></h1>
           <img src={heroImage} alt="" className="welcome-car" data-testid="img-hero" />
           <p>Solve the maths. Win the race.</p>
         </div>

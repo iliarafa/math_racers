@@ -16,7 +16,7 @@ import { DrivingSchoolWhatsNew } from "@/components/DrivingSchoolWhatsNew";
 import { DriverSwitcher } from "@/components/DriverSwitcher";
 import { MenuSoundButton } from "@/components/MenuSoundButton";
 import { StartFlag } from "@/components/StartFlag";
-import logoWhiteImage from "@assets/logo-white.svg";
+import { MathRacerLogo } from "@/components/MathRacerLogo";
 import { SchoolLayout, SchoolProgress } from "@/components/SchoolLayout";
 import { DRIVING_SCHOOL_STAGES, loadHighestClearedStage } from "@/lib/drivingSchool";
 
@@ -176,7 +176,7 @@ export default function Hub() {
         <main className="paddock-content menu-frame" aria-label="Paddock">
           <header className="flex items-center gap-2">
             <Link href="/" className="mr-auto flex min-h-11 items-center web-hover-fade">
-              <img src={logoWhiteImage} alt="Math Racer" className="w-[clamp(82px,27vw,106px)]" />
+              <MathRacerLogo className="w-[clamp(82px,27vw,106px)]" />
             </Link>
             <DriverSwitcher compact />
             <MenuSoundButton enabled={state.soundEnabled} onToggle={toggleSound} inline />

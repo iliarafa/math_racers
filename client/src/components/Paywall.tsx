@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trophy, Flag, Globe } from 'lucide-react';
 import { usePurchase } from '@/hooks/use-purchase';
-import logoImage from '@assets/1Asset_3@2x_1767902844976.png';
+import { MathRacerLogo } from '@/components/MathRacerLogo';
 
 interface PaywallProps {
   onBack: () => void;
@@ -46,11 +46,7 @@ export function Paywall({ onBack, onPurchaseSuccess }: PaywallProps) {
     <div className="h-dvh flex flex-col items-center bg-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>
       {/* Logo */}
       <div className="pt-6 pb-4 md:pb-8 flex justify-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 18px)' }}>
-        <img
-          src={logoImage}
-          alt="F1 Math Racer"
-          className="h-8 md:h-12 object-contain"
-        />
+        <MathRacerLogo background="light" className="h-8 md:h-12 object-contain" />
       </div>
 
       <div className="flex-1 flex flex-col items-center justify-center px-8 pb-24 max-w-sm w-full">

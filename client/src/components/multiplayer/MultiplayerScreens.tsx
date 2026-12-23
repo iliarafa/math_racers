@@ -9,7 +9,7 @@ import { useStrayTapGuard } from "@/hooks/use-stray-tap-guard";
 import { formatRaceTime } from "@/lib/raceReport";
 import { multiplayerResults } from "@/lib/multiplayerResults";
 import { CODE_LENGTH, DNF_TIME, type MultiplayerResult, type MultiplayerSetup } from "@shared/multiplayer";
-import logo from "@assets/logo-white.svg";
+import { MathRacerLogo } from "@/components/MathRacerLogo";
 import trackVideo from "@assets/choose_TRACK.mp4";
 import { DuelHelmets } from "./DuelHelmets";
 import "./Multiplayer.css";
@@ -32,7 +32,7 @@ function Frame({ onBack, backLabel, backId, children }: {
         <button type="button" aria-label={backLabel} data-testid={backId} onClick={onBack}>
           <ChevronLeft size={22} />
         </button>
-        <img src={logo} alt="Math Racer" />
+        <MathRacerLogo />
       </header>
       <main>{children}</main>
     </div>

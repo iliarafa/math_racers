@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Link } from "wouter";
-import logo from "@assets/logo-white.svg";
+import { MathRacerLogo } from "@/components/MathRacerLogo";
 import track from "@assets/driving-school-bg.jpg";
 import "./school.css";
 
@@ -26,7 +26,7 @@ export function SchoolLayout({ children, solidBackground, onBack, backLabel = "B
             <ChevronLeft />
           </Link>
         )}
-        <Link href="/"><img src={logo} alt="Math Racer" className="h-8 md:h-10 [@media(max-height:480px)]:h-6" /></Link>
+        <Link href="/"><MathRacerLogo className="h-8 md:h-10 [@media(max-height:480px)]:h-6" /></Link>
       </header>
       {children}
     </div>

@@ -2,8 +2,7 @@ import type { CSSProperties } from "react";
 import { Link } from "wouter";
 import { Wrench, Flag, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
-import logoWhiteImage from "@assets/logo-white.svg";
+import { MathRacerLogo } from "@/components/MathRacerLogo";
 
 /** Device-aware palette shared by Flashcards and the math racing HUD. */
 export const FOCUS_SHELL = {
@@ -80,9 +79,8 @@ export function GameLayout({ children, trackName, hideHeader = false, hideLogo =
             {!centerHeader && backChevron(cn("flex items-center justify-center w-10 h-10 transition-colors", darkBackground ? "text-white/60 hover:text-white" : "text-gray-500 hover:text-black"))}
             {!hideLogo && (
               <Link href="/">
-                <img
-                  src={darkBackground ? logoWhiteImage : logoImage}
-                  alt="Math Racer"
+                <MathRacerLogo
+                  background={darkBackground || overlayChrome ? "navy" : "light"}
                   className="h-8 md:h-10 w-auto cursor-pointer hover:opacity-70 transition-opacity"
                 />
               </Link>
