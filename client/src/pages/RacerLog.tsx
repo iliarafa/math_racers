@@ -1,129 +1,227 @@
-import { Link } from "wouter";
+import * as Tabs from "@radix-ui/react-tabs";
+import { Award, ChevronLeft, ChevronRight, Timer } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
 import { GameLayout } from "@/components/layout/GameLayout";
-import { useGameState, LapEntry } from "@/lib/gameLogic";
+import { MenuSoundButton } from "@/components/MenuSoundButton";
+import { DRIVER_PROFILES } from "@/lib/driverProfiles";
+import { DRIVERS, useGameState, type LapEntry } from "@/lib/gameLogic";
+import { ALL_WEEKENDS } from "@/lib/grandPrixWeekends";
+import { formatRaceTime } from "@/lib/raceReport";
 import { BADGES } from "@/lib/trophies";
-import { BadgeTile } from "@/components/BadgeTile";
+import { playCarouselClick } from "@/lib/uiSound";
+import "./Leaderboard.css";
+import "./RacerLog.css";
 
-const SERIES_ORDER = ['f1', 'f2', 'f3', 'karting'] as const;
+const PAGE_SIZE = 6;
+const SERIES = [...DRIVERS].reverse();
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-const SERIES_LABELS: Record<string, string> = {
-  f1: 'F1',
-  f2: 'F2',
-  f3: 'F3',
-  karting: 'KARTING',
-};
+// Older saves can use the circuit ID or the full circuit name instead of the calendar label.
+const circuits = new Map(ALL_WEEKENDS.flatMap(weekend =>
+  [weekend.name, weekend.circuitId, weekend.circuitName].map(name => [name.toUpperCase(), weekend] as const)
+));
 
-function formatTime(ms: number) {
-  const minutes = Math.floor(ms / 60000);
-  const seconds = Math.floor((ms % 60000) / 1000);
-  const milliseconds = ms % 1000;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}.${milliseconds.toString().padStart(3, '0')}`;
+function logEntry(lap: LapEntry, index: number) {
+  const name = lap.trackName.trim();
+  const circuit = circuits.get(name.toUpperCase());
+  const seriesName = lap.series?.trim() ?? "";
+  const series = SERIES.find(driver => driver.id === seriesName.toLowerCase());
+  return {
+    index,
+    track: circuit?.name ?? name,
+    flag: circuit?.flagImage,
+    series: series?.name ?? seriesName,
+    date: new Date(lap.timestamp),
+    time: formatRaceTime(lap.time).replace(/^0/, ""),
+  };
 }
 
-function formatDate(timestamp: number) {
-  const d = new Date(timestamp);
-  const day = d.getDate().toString().padStart(2, '0');
-  const month = (d.getMonth() + 1).toString().padStart(2, '0');
-  const year = d.getFullYear().toString().slice(-2);
-  return `${day}/${month}/${year}`;
+type Entry = ReturnType<typeof logEntry>;
+type LogView = { tab?: string; series?: string; entry?: number; page?: number };
+
+function CareerTotals({ laps, points, wins }: { laps: number; points: number; wins: number }) {
+  return (
+    <dl className="log-totals" aria-label="Career totals">
+      <div><dt>Total laps</dt><dd>{laps.toLocaleString()}</dd></div>
+      <div><dt>Career pts</dt><dd>{points.toLocaleString()}</dd></div>
+      <div><dt>Wins</dt><dd>{wins.toLocaleString()}</dd></div>
+    </dl>
+  );
+}
+
+function Circuit({ entry }: { entry: Entry }) {
+  return (
+    <span className="log-circuit">
+      {entry.flag && <img src={entry.flag} alt="" />}
+      <span>{entry.track.toLowerCase()}</span>
+    </span>
+  );
+}
+
+function SeriesList({ entries, onSelect }: { entries: Entry[]; onSelect: (name: string) => void }) {
+  const counts = new Map(SERIES.map(driver => [driver.name, 0]));
+  for (const entry of entries) counts.set(entry.series, (counts.get(entry.series) ?? 0) + 1);
+  return (
+    <div className="log-groups">
+      {Array.from(counts, ([name, count]) => count > 0 && (
+        <button key={name} type="button" data-series={name} onClick={() => onSelect(name)}>
+          <strong>{name || "No series"}</strong>
+          <span>{count} {count === 1 ? "entry" : "entries"}</span>
+          <ChevronRight size={17} aria-hidden />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Times({ entries, selected, page, onPage, onSelect }: {
+  entries: Entry[];
+  selected?: Entry;
+  page: number;
+  onPage: (page: number) => void;
+  onSelect: (entry: Entry) => void;
+}) {
+  const first = page * PAGE_SIZE;
+  const end = Math.min(first + PAGE_SIZE, entries.length);
+  const visible = entries.slice(first, end);
+  return (
+    <>
+      <div key={page} className="log-table" data-testid="racer-log-times" role="group" aria-label="Recorded times">
+        <div className="tower-line tower-labels">
+          {selected ? <><span>Date</span><span>Saved</span><span>Series</span></>
+            : <><span>Circuit</span><span>Series</span><span>Date</span></>}
+          <span>Time</span>
+        </div>
+        {visible.map(entry => {
+          const { index, series, date, time } = entry;
+          const day = shortDate.format(date);
+          const saved = clock.format(date);
+          const year = date.getFullYear();
+          return selected ? (
+            <div className="tower-line" key={index} data-highlight={index === selected.index}>
+              <span>{day} {year}</span>
+              <span>{saved}</span>
+              <span>{series || "—"}</span>
+              <strong>{time}</strong>
+            </div>
+          ) : (
+            <button type="button" key={index} className="tower-line" data-highlight={index === 0}
+              aria-label={`${entry.track}, ${series || "no series"}, ${day} ${year} at ${saved}, ${time}. Open circuit history`}
+              onClick={() => onSelect(entry)}>
+              <Circuit entry={entry} />
+              <span>{series || "—"}</span>
+              <span>{day}</span>
+              <strong>{time}</strong>
+            </button>
+          );
+        })}
+      </div>
+      {entries.length > PAGE_SIZE && (
+        <nav className="log-pages" aria-label="Recorded times">
+          <span aria-live="polite">{first + 1}–{end} of {entries.length}</span>
+          <button type="button" aria-label="Newer times" disabled={!first} onClick={() => onPage(page - 1)}>
+            <ChevronLeft size={20} />
+          </button>
+          <button type="button" aria-label="Older times" disabled={end === entries.length} onClick={() => onPage(page + 1)}>
+            <ChevronRight size={20} />
+          </button>
+        </nav>
+      )}
+    </>
+  );
 }
 
 export default function RacerLog() {
-  const { state } = useGameState();
-  const lapHistory = state.lapHistory;
-
-  const grouped: Record<string, LapEntry[]> = {};
-  for (const lap of lapHistory) {
-    const key = lap.series || 'legacy';
-    if (!grouped[key]) grouped[key] = [];
-    grouped[key].push(lap);
-  }
-
-  const orderedKeys = [
-    ...SERIES_ORDER.filter(s => grouped[s]),
-    ...(grouped['legacy'] ? ['legacy'] : []),
-  ];
-
-  const hasEntries = lapHistory.length > 0;
+  const { state, activeProfile, toggleSound } = useGameState();
+  const [, navigate] = useLocation();
+  // Replace tab/page changes, but push drill-downs so Back restores the exact list and page.
+  const view = useHistoryState<{ racerLog?: LogView } | null>()?.racerLog ?? {};
+  const entries = state.lapHistory.map(logEntry);
+  const selected = view.entry === undefined ? undefined : entries[view.entry];
+  const bySeries = view.series !== undefined;
+  const detail = !!selected || bySeries;
+  const results = selected ? entries.filter(e => e.track === selected.track)
+    : bySeries ? entries.filter(e => e.series === view.series) : entries;
+  const page = Math.min(view.page ?? 0, Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1));
+  const profile = DRIVER_PROFILES[activeProfile].defaultLabel;
+  const name = state.playerName.trim();
+  const badgeCount = BADGES.filter(b => state.earnedBadges.includes(b.id)).length;
+  const click = () => { if (state.soundEnabled) playCarouselClick(); };
+  const show = (next: LogView, replace = false) => {
+    click();
+    navigate("/racer-log", { replace, state: { racerLog: next } });
+  };
+  const back = () => { click(); window.history.back(); };
+  const backLabel = selected ? "History" : "All series";
+  const times = (
+    <Times entries={results} selected={selected} page={page}
+      onPage={page => show({ ...view, page }, true)}
+      onSelect={entry => {
+        const trackIndex = entries.filter(e => e.track === entry.track && e.index < entry.index).length;
+        show({ entry: entry.index, page: Math.floor(trackIndex / PAGE_SIZE) });
+      }} />
+  );
 
   return (
-    <GameLayout hideGarageButton lockViewport backHref="/garage" darkBackground menuFrame>
-      <div className="flex-1 overflow-y-auto p-4 md:p-8">
-        <h1 className="text-2xl md:text-3xl font-bold tracking-wider text-white text-center mb-6"
-            style={{ fontFamily: 'Oxanium, sans-serif' }}>RACER LOG</h1>
-        <div className="max-w-2xl md:max-w-4xl mx-auto">
-
-          <div className="mb-8">
-            <h2 className="text-xs font-bold tracking-widest uppercase text-white/40 mb-3 pb-2">
-              Badges
-            </h2>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2">
-              {BADGES.map((badge) => (
-                <BadgeTile key={badge.id} badge={badge} earned={state.earnedBadges.includes(badge.id)} />
-              ))}
+    <GameLayout hideHeader lockViewport shellStyle={{ background: "var(--color-school-navy)" }}>
+      <div className="tower-scroll log-scroll">
+        <div className="tower racer-log" data-testid="racer-log">
+          <header>
+            {detail ? (
+              <button type="button" aria-label={`Back to ${backLabel}`} onClick={back}><ChevronLeft /></button>
+            ) : (
+              <Link href="/garage" aria-label="Back to Garage" data-testid="button-back" onClick={click}><ChevronLeft /></Link>
+            )}
+            <div>
+              <div className="log-profile">
+                {bySeries ? "Racer Log" : <>{name && <><span>{name}</span> · </>}{profile}</>}
+              </div>
+              <h1>{bySeries ? view.series || "No series" : "Racer Log"}</h1>
             </div>
-          </div>
+            <MenuSoundButton inline enabled={state.soundEnabled} onToggle={toggleSound} />
+          </header>
 
-          {!hasEntries ? (
-            <p className="text-sm text-white/40 text-center py-12 font-mono">No data recorded.</p>
-          ) : (
-            <div className="space-y-8">
-              {orderedKeys.map(key => {
-                const entries = grouped[key];
-                const label = SERIES_LABELS[key] || 'LEGACY';
-                return (
-                  <div key={key}>
-                    <h2 className="text-xs font-bold tracking-widest uppercase text-white/40 mb-3 pb-2">
-                      {label}
-                    </h2>
-                    <div className="space-y-0">
-                      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_4.75rem_4rem] gap-1 pb-1 text-[10px] uppercase tracking-widest text-white/60 font-mono">
-                        <span>#</span>
-                        <span>Circuit</span>
-                        <span className="text-right">Time</span>
-                        <span className="text-right">Date</span>
-                      </div>
-                      {entries.map((lap, index) => (
-                        <div
-                          key={index}
-                          className="grid grid-cols-[1.5rem_minmax(0,1fr)_4.75rem_4rem] gap-1 py-2 text-sm"
-                        >
-                          <span className="text-white/30 font-mono text-xs leading-5">{index + 1}</span>
-                          <span className="text-white/80 [overflow-wrap:anywhere]">{lap.trackName}</span>
-                          <span className="text-white font-mono text-xs text-right leading-5">{formatTime(lap.time)}</span>
-                          <span className="text-white/40 font-mono text-xs text-right leading-5">{formatDate(lap.timestamp)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+          {selected && (
+            <div className="log-focus">
+              <Circuit entry={selected} />
+              <span>{results.length} {results.length === 1 ? "entry" : "entries"}</span>
             </div>
           )}
+          {!detail && <CareerTotals laps={state.totalLaps} points={state.careerPoints} wins={state.racesWon} />}
 
-        </div>
-      </div>
+          {detail ? <section className="log-pane" aria-label="History">{times}</section>
+            : !entries.length ? (
+              <section className="log-empty">
+                <Timer size={36} aria-hidden />
+                <h2>No times yet</h2>
+                <p>Finish a race to see your first time here.</p>
+              </section>
+            ) : (
+              <Tabs.Root className="log-tabs" value={view.tab ?? "recent"} onValueChange={tab => show({ tab }, true)}>
+                <Tabs.List className="tower-modes" aria-label="History view">
+                  <Tabs.Trigger value="recent">Recent</Tabs.Trigger>
+                  <Tabs.Trigger value="series">By series</Tabs.Trigger>
+                </Tabs.List>
+                <Tabs.Content value="recent" className="log-pane">{times}</Tabs.Content>
+                <Tabs.Content value="series" className="log-pane">
+                  <SeriesList entries={entries} onSelect={series => show({ series })} />
+                </Tabs.Content>
+              </Tabs.Root>
+            )}
 
-      <div className="shrink-0 bg-neutral-700/90 pt-4 px-4 pb-3">
-        <div className="max-w-2xl md:max-w-4xl mx-auto flex justify-between items-end">
-          <div className="text-center flex-1">
-            <div className="text-2xl md:text-3xl text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-              {state.totalLaps}
-            </div>
-            <div className="text-[10px] uppercase tracking-widest text-white/40 mt-1">Total Laps</div>
-          </div>
-          <div className="text-center flex-1">
-            <div className="text-2xl md:text-3xl text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-              {state.careerPoints}
-            </div>
-            <div className="text-[10px] uppercase tracking-widest text-white/40 mt-1">Career Pts</div>
-          </div>
-          <div className="text-center flex-1">
-            <div className="text-2xl md:text-3xl text-white" style={{ fontFamily: 'Oxanium, sans-serif' }}>
-              {state.racesWon}
-            </div>
-            <div className="text-[10px] uppercase tracking-widest text-white/40 mt-1">Races Won</div>
-          </div>
+          {detail ? (
+            <button type="button" className="log-return web-hover-brighten" onClick={back}>
+              <ChevronLeft size={19} /> {backLabel}
+            </button>
+          ) : (
+            <Link className="log-badges web-hover-brighten" href="/trophies?tab=badges" state={{ from: "racer-log" }}
+              onClick={click} data-testid="racer-log-badges">
+              <Award size={20} aria-hidden /> Badges <span>{badgeCount} / {BADGES.length}</span>
+              <ChevronRight size={18} aria-hidden />
+            </Link>
+          )}
         </div>
       </div>
     </GameLayout>

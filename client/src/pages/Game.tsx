@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useReducedMotion } from "framer-motion";
-import { Link, useLocation, useParams, useSearch } from "wouter";
+import { useLocation, useParams, useSearch } from "wouter";
 import { RaceNotice } from "@/components/RaceNotice";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { getMapLapLength } from "@/components/LiveCircuitMap";
@@ -23,7 +23,6 @@ import { RaceSetupCard, type SetupRowSpec } from "@/components/setup/RaceSetupCa
 import { operationRow, levelRow } from "@/components/setup/setupRows";
 import { submitFpLeaderboardEntry, submitGpWeekendEntry, submitQuickRaceEntry, GpWeekendLeaderboardSubmission, QuickRaceLeaderboardSubmission } from "@/lib/supabase";
 import { localBestKey, fpSessionForLaps, localTierNote, type LocalBestEntry, type LocalBoard, type LocalSession } from "@/lib/localBests";
-import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { RotateCcw, Home, Play, BarChart3, ChevronLeft, RotateCw, Map as MapIcon, Wrench } from "lucide-react";
 import { usePurchase } from "@/hooks/use-purchase";
@@ -59,7 +58,6 @@ import { featuredWeekend, weekendForRound, type GrandPrixWeekend } from "@/lib/g
 import { CURRENT_ROUND, openRounds, parseWeekendRound } from "@/lib/seasonCalendar";
 import { getGrandPrixHistory } from "@/lib/grandPrixHistory";
 import simplyLovelyAudio from "@/assets/simply_lovely.m4a";
-import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
 import chooseTrackVideo from "@assets/choose_TRACK.mp4";
 
 // Custom checkered flag icon component
@@ -1987,14 +1985,14 @@ export default function Game() {
     );
   }
 
-  // Pre-race setup — the pit-wall card. One screen for both modes; Free Practice and
-  // Grand Prix differ only in which rows they contribute.
+  // Grand Prix fixes the lap count per session. Free Practice lets the driver choose it.
   if (gameStatus === 'selecting') {
-    const GP_PHASES: { id: 'rw_practice' | 'rw_qualifying' | 'rw_race'; label: string; color: string; unlocked: boolean }[] = [
-      { id: 'rw_practice', label: 'Practice', color: '#22c55e', unlocked: true },
-      { id: 'rw_qualifying', label: 'Qualifying', color: '#f59e0b', unlocked: grandPrixPracticeCompleted || gpDevBypass },
-      { id: 'rw_race', label: 'Race', color: '#ef4444', unlocked: grandPrixQualifyingCompleted || gpDevBypass },
-    ];
+    const phases = [
+      { id: 'rw_practice', label: 'Practice', unlocked: true },
+      { id: 'rw_qualifying', label: 'Qualifying', unlocked: grandPrixPracticeCompleted || gpDevBypass },
+      { id: 'rw_race', label: 'Race', unlocked: grandPrixQualifyingCompleted || gpDevBypass },
+    ] as const;
+    const phase = phases.find(p => p.id === grandPrixPhase)!;
 
     const rows: SetupRowSpec[] = [
       // Free Practice starts on the featured circuit; TRACK picks any open round of the season.
@@ -2010,7 +2008,6 @@ export default function Game() {
       operationRow(selectedOperation, chooseOperation),
       // Junior locks after GP Practice; Pro stays locked for the whole weekend.
       ...(isGrandPrix ? [] : [levelRow(difficultyMode, lockedDifficulty, chooseLevel)]),
-      // Free Practice chooses its session length; Grand Prix laps stay a readout.
       ...(isGrandPrix
         ? []
         : [{
@@ -2022,14 +2019,6 @@ export default function Game() {
           }]),
     ];
 
-    const start = selectedTab === 'rw_qualifying'
-      ? { label: 'Start qualifying', tone: 'amber' as const }
-      : selectedTab === 'rw_race'
-        ? { label: 'Start race', tone: 'red' as const }
-        : selectedTab === 'rw_practice'
-          ? { label: 'Start practice', tone: 'green' as const }
-          : { label: 'Go to track', tone: 'green' as const };
-
     const helpText = isGrandPrix
       ? `${isPro ? 'Pro difficulty is locked for all three sessions.' : 'Practice (30 questions) adjusts difficulty as you go. Your difficulty locks at the end of Practice for the rest of the weekend.'} Beat the bot in Qualifying for Pole Position — a 2-sector head start on Race Day. ${gp.welcomeBlurb}`
       : `${CURRENT_ROUND === null ? 'Free Practice starts on the track of the day' : "Free Practice starts on this week's circuit"}. Use the arrows beside the map to choose any circuit of the ${gp.season} season. Choose 25, 50 or 100 laps with Adaptive difficulty (or locked to a series) and no penalties. Box at any time to end your current stint — go back on track to start a new one. Every finished session saves a personal best on this device; only full 100-lap sessions post to the global Leaderboard.`;
@@ -2040,40 +2029,30 @@ export default function Game() {
       getGrandPrixHistory(gp.circuitId)?.detailMapImage;
 
     const phaseTabs = isGrandPrix ? (
-      <div className="flex items-center justify-between gap-1" data-testid="gp-phase-tabs">
-        {GP_PHASES.map((p) => {
-          const active = selectedTab === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              disabled={!p.unlocked}
-              onClick={() => {
-                if (!p.unlocked) return;
-                setSelectedTab(p.id);
-                setGrandPrixPhase(p.id);
-                setIsPracticeMode(p.id === 'rw_practice');
-                setRaceMode(p.id === 'rw_practice' ? 'solo' : 'bot');
-                if (state.soundEnabled) playCarouselClick();
-              }}
-              className={cn("flex-1 min-h-11 font-bold uppercase tracking-widest transition-colors disabled:cursor-not-allowed", p.unlocked && !active && "web-hover-text")}
-              style={{
-                fontFamily: 'Oxanium, sans-serif',
-                fontSize: '10px',
-                color: active ? p.color : 'rgba(255,255,255,0.8)',
-                opacity: p.unlocked ? 1 : 0.55,
-              }}
-              data-testid={`gp-phase-${p.id}`}
-            >
-              {p.label}
-            </button>
-          );
-        })}
+      <div className="setup-phases" role="group" aria-label="Grand Prix session" data-testid="gp-phase-tabs">
+        {phases.map(p => (
+          <button
+            key={p.id}
+            type="button"
+            disabled={!p.unlocked}
+            aria-pressed={grandPrixPhase === p.id}
+            onClick={() => {
+              setSelectedTab(p.id);
+              setGrandPrixPhase(p.id);
+              setIsPracticeMode(p.id === 'rw_practice');
+              setRaceMode(p.id === 'rw_practice' ? 'solo' : 'bot');
+              if (state.soundEnabled) playCarouselClick();
+            }}
+            data-testid={`gp-phase-${p.id}`}
+          >
+            {p.label}
+          </button>
+        ))}
       </div>
     ) : undefined;
 
     return (
-      <div className="h-[var(--stage-h)] flex flex-col relative overflow-hidden" style={{ backgroundColor: '#000000' }}>
+      <>
         {awaitingLandscape && (
           <RaceNotice testId="flip-to-landscape" label={<RotateCw size={42} />} title="Turn your iPad"
             actions={
@@ -2085,52 +2064,37 @@ export default function Game() {
             <p>The lights will start in landscape.</p>
           </RaceNotice>
         )}
-        {/* Background Video */}
-        <video autoPlay loop muted playsInline className="absolute inset-0 w-full h-full object-cover opacity-30">
-          <source src={chooseTrackVideo} type="video/mp4" />
-        </video>
-
-        {/* Header: Back + Logo */}
-        <div className="relative z-10 flex items-center justify-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 18px)', paddingBottom: '16px' }}>
-          <Link href={exitHref}>
-            <button
-              onClick={() => { if (state.soundEnabled) playCarouselClick(); }}
-              className="absolute left-4 top-0 flex items-center justify-center w-10 h-10 text-white/60 hover:text-white transition-colors"
-              style={{ marginTop: 'calc(env(safe-area-inset-top) + 18px)' }}
-              aria-label={mapWeekend ? 'Back to map' : 'Back to paddock'}
-            >
-              <ChevronLeft size={24} />
-            </button>
-          </Link>
-          <img src={logoImage} alt="F1 Math Racer" className="h-8 md:h-12 object-contain" />
-        </div>
-
-        <div className="relative z-10 flex-1 flex flex-col items-center px-4 py-3 overflow-y-auto">
-          <RaceSetupCard
-            // Free Practice keeps one key so changing TRACK doesn't replay the card's entrance.
-            motionKey={isGrandPrix ? `gp-${gp.circuitId}-card` : 'fp-setup-card'}
-            testId={`hero-card-${isGrandPrix ? '' : 'pst-'}${gp.circuitId}`}
-            header={{
-              eyebrow: !isGrandPrix && CURRENT_ROUND === null && gp.round === sessionWeekend.round
-                ? 'Free Practice · Track of the day'
-                : `${isGrandPrix ? 'Grand Prix' : 'Free Practice'} · Round ${gp.round}`,
-              title: gp.name,
-              flagSrc: gp.flagImage,
-              phase: phaseTabs,
-            }}
-            mapImageSrc={setupDetailMap ?? gp.trackImage}
-            invertMap={!setupDetailMap}
-            mapStageClass={gp.mapStageClass}
-            leaderboardHref={leaderboardHref}
-            rows={rows}
-            readouts={isGrandPrix ? [{ label: 'Laps', value: String(raceLength) }] : undefined}
-            start={{ ...start, onStart: handleStartRace }}
-            onBack={() => setLocation(exitHref)}
-            helpText={helpText}
-            soundEnabled={state.soundEnabled}
-          />
-        </div>
-      </div>
+        <RaceSetupCard
+          screen={{
+            backHref: exitHref,
+            backLabel: mapWeekend ? 'Back to map' : 'Back to paddock',
+            backTestId: 'button-back-menu',
+            video: chooseTrackVideo,
+          }}
+          motionKey={isGrandPrix ? `gp-${gp.circuitId}-card` : 'fp-setup-card'}
+          testId={`hero-card-${isGrandPrix ? '' : 'pst-'}${gp.circuitId}`}
+          header={{
+            eyebrow: !isGrandPrix && CURRENT_ROUND === null && gp.round === sessionWeekend.round
+              ? 'Free Practice · Track of the day'
+              : `${isGrandPrix ? 'Grand Prix' : 'Free Practice'} · Round ${gp.round}`,
+            title: gp.name,
+            flagSrc: gp.flagImage,
+            phase: phaseTabs,
+          }}
+          mapImageSrc={setupDetailMap ?? gp.trackImage}
+          invertMap={!setupDetailMap}
+          mapStageClass={gp.mapStageClass}
+          leaderboardHref={leaderboardHref}
+          rows={rows}
+          start={{
+            label: isGrandPrix ? `Start ${phase.label.toLowerCase()}` : 'Go to track',
+            laps: isGrandPrix ? raceLength : undefined,
+            onStart: handleStartRace,
+          }}
+          helpText={helpText}
+          soundEnabled={state.soundEnabled}
+        />
+      </>
     );
   }
 

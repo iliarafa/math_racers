@@ -67,12 +67,13 @@ function Router() {
   );
 }
 
-const VIDEO_ROUTES = ['/hub', '/game', '/lane-racer'];
+// Grand Prix and Free Practice play their own track footage during setup.
+const VIDEO_ROUTES = ['/hub', '/lane-racer'];
 
 function PersistentVideo() {
   const [location] = useLocation();
   const [isRacing, setIsRacing] = useState(false);
-  // Driving School view (inside /hub) keeps the black backdrop but no footage.
+  // Driving School view (inside /hub) has no footage.
   const [isSchoolView, setIsSchoolView] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -101,7 +102,7 @@ function PersistentVideo() {
   }, [videoPlaying]);
 
   return (
-    <div className={`fixed inset-0 z-0 ${location === '/hub' ? 'paddock-backdrop' : 'bg-black'} ${visible ? '' : 'hidden'}`}>
+    <div className={`menu-backdrop fixed inset-0 z-0 ${visible ? '' : 'hidden'}`}>
       <video
         ref={videoRef}
         autoPlay
@@ -109,7 +110,7 @@ function PersistentVideo() {
         muted
         playsInline
         aria-hidden="true"
-        className={`w-full h-full object-cover opacity-40 ${videoPlaying ? '' : 'hidden'}`}
+        className={videoPlaying ? '' : 'hidden'}
       >
         <source src={backgroundVideo} type="video/mp4" />
       </video>
@@ -162,10 +163,12 @@ function MenuMusic() {
   }, [location, state.soundEnabled, userInteracted, isRacing]);
 
   // These screens position sound in their own headers or settings.
-  if (hideToggle || ['/garage', '/hub', '/championship', '/map'].includes(location)) return null;
+  if (hideToggle || ['/garage', '/hub', '/championship', '/map', '/racer-log'].includes(location)) return null;
 
-  // Multiplayer keeps mute accessible across the dark lobby and either race theme.
-  const toggleColor = location === '/driving-school' || location === '/reaction' ? 'text-white opacity-70'
+  // Match the setup header's Back control until the starting lights take over.
+  const inSetup = !isRacing && ['/game', '/game/grand-prix', '/game/free-practice', '/lane-racer'].includes(location);
+  const toggleColor = inSetup ? 'text-[#c3cede]'
+    : location === '/driving-school' || location === '/reaction' ? 'text-white opacity-70'
     : location === '/multiplayer' ? 'text-white mix-blend-difference opacity-50'
     : 'text-white opacity-30';
   return <MenuSoundButton enabled={state.soundEnabled} onToggle={toggleSound} color={toggleColor} />;

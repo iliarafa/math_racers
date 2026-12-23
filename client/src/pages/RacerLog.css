@@ -1,0 +1,228 @@
+.log-scroll {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+}
+.racer-log {
+  width: min(100%, 440px);
+  max-width: none;
+  height: min(100%, 696px);
+  min-height: 410px;
+  flex: none;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  --log-gap: clamp(8px, 2cqh, 16px);
+}
+.racer-log header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  text-align: center;
+  align-items: center;
+}
+.racer-log header > :is(button,a) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted-tower);
+  margin: 0;
+}
+.log-profile {
+  display: flex;
+  justify-content: center;
+  gap: .4em;
+  font-size: clamp(11px, 3.4cqw, 13px);
+  text-transform: uppercase;
+  white-space: nowrap;
+  letter-spacing: .115em;
+  font-weight: 700;
+  color: var(--color-school-yellow);
+}
+.log-profile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.racer-log h1 {
+  font-size: clamp(22px, 7.6cqw, 32px);
+  line-height: 1.1;
+  letter-spacing: -.025em;
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+.log-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+  margin: clamp(10px, 3cqh, 22px) 0;
+}
+.log-totals div { display: flex; flex-direction: column-reverse; gap: 5px; }
+.log-totals dt {
+  font-weight: 700;
+  font-size: clamp(10px, 3cqw, 12px);
+  color: var(--muted-tower);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+}
+.log-totals dd {
+  font-size: clamp(22px, 7cqw, 29px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.035em;
+}
+.log-totals div:last-child dd { color: var(--mint-tower); }
+.log-tabs { display: contents; }
+.racer-log .tower-modes { grid-template-columns: 1fr 1fr; }
+.racer-log .tower-modes button { font-size: clamp(13px,4cqw,16px); }
+.log-pane, .log-empty {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  margin-block: var(--log-gap);
+  container-type: inline-size;
+}
+.log-pane:not([hidden]) {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+}
+.log-table, .log-groups {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.racer-log .tower-line {
+  width: 100%;
+  grid-template-columns: minmax(0,1fr) 15% 18% max(24%, 62px);
+  gap: 4px;
+  padding: 0 clamp(6px, 2.5cqw, 11px);
+  /* Fit six rows between the 28px column header and 48px page controls. */
+  min-height: clamp(36px, (100cqh - 76px) / 6, 49px);
+  text-transform: none;
+  text-align: right;
+  font-size: clamp(13px, 4.1cqw, 16px);
+  border-radius: 11px;
+}
+.racer-log .tower-labels {
+  min-height: 28px;
+  top: 0;
+  text-transform: uppercase;
+  border-radius: 0;
+  font-size: clamp(10px, 3cqw, 11px);
+  letter-spacing: .06em;
+}
+.racer-log .tower-line > :first-child { text-align: left; }
+.racer-log .tower-line > :nth-child(2) { text-align: center; }
+.racer-log .tower-line:not(.tower-labels) > :is(:nth-child(2),:nth-child(3)) {
+  color: var(--muted-tower);
+  font-weight: 600;
+  font-size: clamp(11px, 3.6cqw, 14px);
+}
+.racer-log .tower-line > strong { letter-spacing: -.02em; overflow-wrap: normal; }
+.racer-log .tower-line[data-highlight=true] {
+  color: var(--mint-tower);
+  background: var(--color-school-panel);
+  box-shadow: inset 3px 0 var(--mint-tower);
+}
+.log-circuit { display: flex; align-items: center; gap: clamp(5px, 2cqw, 9px); text-transform: capitalize; }
+.log-circuit img { width: clamp(17px, 6.4cqw, 25px); aspect-ratio: 3/2; flex: none; border-radius: 3px; object-fit: cover; }
+.log-groups button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: clamp(44px, 16.66cqh, 64px);
+  padding: 0 6px;
+  gap: 11px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted-tower);
+}
+.log-groups button::before { content: ""; width: 4px; height: 24px; border-radius: 4px; background: currentColor; }
+.log-groups [data-series=Pro]::before { background: #ce99ff; }
+.log-groups [data-series=F1]::before { background: #ff616e; }
+.log-groups [data-series=F2]::before { background: #5cbaff; }
+.log-groups [data-series=F3]::before { background: var(--mint-tower); }
+.log-groups [data-series=Karting]::before { background: var(--color-school-yellow); }
+.log-groups strong { font-size: 17px; margin-right: auto; color: white; }
+.log-pages {
+  display: flex;
+  align-items: center;
+  flex: none;
+  color: var(--muted-tower);
+  font-weight: 600;
+  font-size: 13px;
+  padding-left: 8px;
+  margin-top: 4px;
+}
+.log-pages span { margin-right: auto; }
+.log-pages button { display: grid; place-items: center; width: 44px; height: 44px; color: white; border-radius: 10px; }
+.log-pages button:disabled { opacity: .26; }
+.racer-log button:focus-visible, .racer-log a:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+@media (hover: hover) {
+  .log-pages button:enabled:hover, .log-table button:hover, .log-groups button:hover { background: #223047; }
+}
+.log-badges, .log-return {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 700;
+  background: #151e2d;
+  border-radius: 13px;
+  padding: 0 13px;
+}
+.log-badges svg:first-child, .log-empty svg { color: var(--color-school-yellow); }
+.log-badges span { margin-left: auto; }
+.log-badges span, .log-badges svg:last-child { color: var(--muted-tower); font-size: 14px; font-weight: 600; }
+.log-return {
+  background: var(--color-school-yellow);
+  color: var(--color-school-ink);
+  font-weight: 800;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+.log-focus, .log-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.log-focus { margin-top: 24px; font-size: 14px; font-weight: 600; color: var(--muted-tower); }
+.log-focus .log-circuit { flex-direction: column; font-size: 24px; font-weight: 800; text-transform: uppercase; color: white; }
+.log-focus img { width: 46px; border-radius: 6px; }
+.log-empty h2 { font-size: 20px; font-weight: 800; }
+.racer-log .log-empty p { max-width: 25ch; font-size: 14px; color: var(--muted-tower); }
+
+@container (max-width: 320px) {
+  .racer-log .tower-line { padding-inline: 6px; gap: 3px; }
+  .racer-log .log-circuit { gap: 5px; }
+  .racer-log .tower-line .log-circuit { font-size: 12px; }
+  .log-totals dd { font-size: 20px; }
+}
+
+/* In landscape, leave the controls in place while the driver scrolls through results. */
+@media (max-height: 319px) {
+  .log-scroll { padding-block: 8px; }
+}
+@container (min-width: 480px) and (max-height: 460px) {
+  .racer-log {
+    display: grid;
+    width: min(100%, 800px);
+    grid-template-columns: minmax(196px, 40%) minmax(0,1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    min-height: 242px;
+    gap: 10px 4%;
+    align-items: center;
+  }
+  .racer-log header { align-self: end; }
+  .racer-log h1 { font-size: clamp(16px, 3.15cqw, 24px); }
+  .log-profile { font-size: 11px; }
+  .log-pane, .log-empty { grid-area: 1 / 2 / 5 / 3; align-self: stretch; margin: 0; }
+  .log-totals, .log-focus { margin: 0; }
+  .log-totals dt { font-size: 10px; letter-spacing: 0; }
+  .log-totals dd { font-size: clamp(15px, 2.8cqw, 22px); }
+  .racer-log .tower-modes button { font-size: 13px; }
+  .log-badges, .log-return { align-self: start; min-height: 46px; }
+  .log-return { grid-row: 4; }
+  .log-focus .log-circuit { font-size: 18px; }
+}

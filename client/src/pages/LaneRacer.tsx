@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
-import { Link, useLocation } from "wouter";
-import { ChevronLeft, RotateCcw, Wrench } from "lucide-react";
+import { Link } from "wouter";
+import { RotateCcw, Wrench } from "lucide-react";
 import { StartLightsScreen } from "@/components/race/StartLights";
 import { SchoolLayout } from "@/components/SchoolLayout";
 import { LANE_RACER_NAME } from "@/lib/modeNames";
@@ -35,7 +35,6 @@ import { paceDifficultyForSpeed } from "@/lib/laneRacerHud";
 import { circuitSetting } from "@/components/lane-racer/atmosphere";
 import { TEAMS, TEAM_SVGS, type TeamId } from "@/lib/carSvgs";
 import { featuredWeekend } from "@/lib/grandPrixWeekends";
-import logoImage from "@assets/1Asset_3@2x_1767902844976.png";
 import { CIRCUIT_MENU_ART, MENU_CIRCUITS } from "@/lib/circuitMenuArt";
 
 const LaneRacerCanvas3D = lazy(() =>
@@ -109,7 +108,6 @@ function playBeep(freq: number, duration: number, volume = 0.15) {
 
 export default function LaneRacer() {
   const { state, touchDailyStreak } = useGameState();
-  const [, navigate] = useLocation();
   const [gameStatus, setGameStatus] = useState<GameStatus>('setup');
   // Desktop and laptop browsers: steering key legend over the canvas.
   const isDesktop = useLayoutMode() === 'desktop';
@@ -586,40 +584,17 @@ export default function LaneRacer() {
     ];
 
     return (
-      <div className="h-[var(--stage-h)] flex flex-col relative overflow-hidden">
-
-        {/* Header: Back + Logo */}
-        <div className="relative z-10 flex items-center justify-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 18px)', paddingBottom: '8px' }}>
-          <Link href="/hub">
-            <button
-              className="absolute left-4 top-0 flex items-center justify-center w-10 h-10 text-white/60 hover:text-white transition-colors"
-              style={{ marginTop: 'calc(env(safe-area-inset-top) + 18px)' }}
-              aria-label="Back to paddock"
-              data-testid="lr-setup-back"
-            >
-              <ChevronLeft size={24} />
-            </button>
-          </Link>
-          <img src={logoImage} alt="F1 Math Racer" className="h-8 md:h-12 object-contain" />
-        </div>
-
-        <div className="relative z-10 flex-1 flex flex-col items-center px-4 py-2 overflow-y-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          <RaceSetupCard
-            /* Stable per-surface key: cycling TRACK must update the hero in place, not
-               remount the card and replay its entry animation on every tap. */
-            motionKey="lr-setup-card"
-            testId="lr-setup"
-            header={{ eyebrow: LANE_RACER_NAME, title: selectedCircuit.name, flagSrc: CIRCUIT_MENU_ART[selectedCircuit.id]?.flag }}
-            mapImageSrc={CIRCUIT_MENU_ART[selectedCircuit.id]?.image}
-            invertMap={CIRCUIT_MENU_ART[selectedCircuit.id]?.invert ?? true}
-            /* No per-circuit stage override — every silhouette uses the same stage (Spa's). */
-            rows={rows}
-            start={{ label: 'Start', tone: 'green', onStart: startGame }}
-            onBack={() => navigate('/hub')}
-            soundEnabled={state.soundEnabled}
-          />
-        </div>
-      </div>
+      <RaceSetupCard
+        screen={{ backHref: '/hub', backLabel: 'Back to paddock', backTestId: 'lr-setup-back' }}
+        motionKey="lr-setup-card"
+        testId="lr-setup"
+        header={{ eyebrow: LANE_RACER_NAME, title: selectedCircuit.name, flagSrc: CIRCUIT_MENU_ART[selectedCircuit.id]?.flag }}
+        mapImageSrc={CIRCUIT_MENU_ART[selectedCircuit.id]?.image}
+        invertMap={CIRCUIT_MENU_ART[selectedCircuit.id]?.invert ?? true}
+        rows={rows}
+        start={{ label: 'Start', onStart: startGame }}
+        soundEnabled={state.soundEnabled}
+      />
     );
   }
 

@@ -15,6 +15,7 @@ import { SuperlicenceSplash } from "@/components/SuperlicenceSplash";
 import { DrivingSchoolWhatsNew } from "@/components/DrivingSchoolWhatsNew";
 import { DriverSwitcher } from "@/components/DriverSwitcher";
 import { MenuSoundButton } from "@/components/MenuSoundButton";
+import { StartFlag } from "@/components/StartFlag";
 import logoWhiteImage from "@assets/logo-white.svg";
 import { SchoolLayout, SchoolProgress } from "@/components/SchoolLayout";
 import { DRIVING_SCHOOL_STAGES, loadHighestClearedStage } from "@/lib/drivingSchool";
@@ -196,11 +197,7 @@ export default function Hub() {
                   <p className="paddock-meta">{daily.operation} · {daily.laps} laps · {activeProfile === 'pro' ? 'Pro' : 'F2'}</p>
                   {dailyBest && <p className="paddock-best">Best · {dailyBest.score.toLocaleString()} pts</p>}
                   <span className="paddock-start group-active:scale-[.98] group-hover:brightness-105">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 21V4h16v12H4" />
-                      <path fill="currentColor" stroke="none" d="M4 4h4v4H4zm8 0h4v4h-4zM8 8h4v4H8zm8 0h4v4h-4zM4 12h4v4H4zm8 0h4v4h-4z" />
-                    </svg>
+                    <StartFlag />
                     {dailyBest ? 'Race again' : 'Start race'}
                   </span>
                 </Link>

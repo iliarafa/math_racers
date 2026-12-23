@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
 import { ChevronDown, ChevronLeft, ChevronRight, LockKeyhole } from "lucide-react";
 import { GameLayout } from "@/components/layout/GameLayout";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -123,7 +124,11 @@ function BadgeCollection({ earned }: { earned: string[] }) {
 }
 
 function Cabinet({ state, profile }: { state: GameState; profile: string }) {
-  const [tab, setTab] = useState<typeof TABS[number]>("Season");
+  const search = useSearch();
+  const fromLog = useHistoryState<{ from?: string } | null>()?.from === "racer-log";
+  const [tab, setTab] = useState<typeof TABS[number]>(() =>
+    new URLSearchParams(search).get("tab") === "badges" ? "Badges" : "Season"
+  );
   const [season, setSeason] = useState(CURRENT_SEASON);
   const [round, setRound] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -149,6 +154,11 @@ function Cabinet({ state, profile }: { state: GameState; profile: string }) {
       <header>
         {expanded ? (
           <button type="button" className="cabinet-back" aria-label="Back to season grid" onClick={closeShowcase}>
+            <ChevronLeft />
+          </button>
+        ) : fromLog ? (
+          <button type="button" className="cabinet-back" aria-label="Back to Racer Log" data-testid="button-back"
+            onClick={() => window.history.back()}>
             <ChevronLeft />
           </button>
         ) : (

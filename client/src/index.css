@@ -19,6 +19,27 @@
   --color-flash-red: var(--color-red-700);
 }
 
+/* Paddock and Simulator share a player. Grand Prix and Free Practice use track footage. */
+.menu-backdrop {
+  isolation: isolate;
+  pointer-events: none;
+  background: var(--color-school-navy);
+}
+.menu-backdrop video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) invert(1) brightness(1.58);
+  mix-blend-mode: screen;
+  opacity: .29;
+}
+.menu-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #0b101bc9, transparent 23%, #0b101b2a 39%, #0b101bc4 72%, #0b101bfa);
+}
+
 .flashcard-radio {
   --color-radio: #1d4ed8;
   --radio-ghost-opacity: 0.7;
@@ -226,7 +247,6 @@ body {
   html[data-web] .web-hover-fade:not(:disabled):not(:active):hover {
     opacity: 0.85;
   }
-  /* !important: one target (the Grand Prix phase tabs) sets its colour inline. */
   html[data-web] .web-hover-text:not(:disabled):hover {
     color: #fff !important;
   }

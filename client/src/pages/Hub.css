@@ -1,18 +1,6 @@
-/* The Hub shares the persistent player with the game menus. Only its footage
-   gets the light pencil lines and the navy wash. */
-.paddock-backdrop {
-  isolation: isolate;
-  background: var(--color-school-navy);
-}
-.paddock-backdrop video {
-  filter: grayscale(1) invert(1) brightness(1.58);
-  mix-blend-mode: screen;
-  opacity: .29;
-}
 .paddock {
   position: relative;
   height: var(--stage-h);
-  background: linear-gradient(180deg, #0b101bc9, transparent 23%, #0b101b2a 39%, #0b101bc4 72%, #0b101bfa);
   font-family: Oxanium, sans-serif;
   color: white;
 }
